@@ -78,18 +78,27 @@ class _RoutingPageState extends State<RoutingPage> {
           Fold(
             title: tr('rules.always.title'),
             sub: tr('rules.always.sub'),
-            child: RuleListPanel(
-              key: const ValueKey('all-proxy'),
-              bare: true,
-              state: s,
-              title: tr('rules.always.title'),
-              description: tr('rules.always.desc'),
-              domainsKey: 'routing.proxy_domains',
-              ipsKey: 'routing.proxy_ips',
-              hint: 'blocked.ru',
-              empty: tr('rules.list.empty'),
-              removeTip: tr('rules.list.remove'),
-              chipColor: accent,
+            // The popular services in one click here too: with Russian
+            // sites direct, YouTube is one of them.
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ServicePresetsPanel(state: s, bare: true),
+                const SizedBox(height: 16),
+                RuleListPanel(
+                  key: const ValueKey('all-proxy'),
+                  bare: true,
+                  state: s,
+                  title: tr('rules.always.title'),
+                  description: tr('rules.always.desc'),
+                  domainsKey: 'routing.proxy_domains',
+                  ipsKey: 'routing.proxy_ips',
+                  hint: 'blocked.ru',
+                  empty: tr('rules.list.empty'),
+                  removeTip: tr('rules.list.remove'),
+                  chipColor: accent,
+                ),
+              ],
             ),
           ),
         if (full) _blockPanel(),

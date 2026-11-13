@@ -21,12 +21,12 @@ const routingRu = <String, String>{
   'rules.list.remove': 'Убрать из списка',
   'rules.proxy.title': 'Сайты и адреса через VPN',
   'rules.proxy.desc': 'Только они идут через VPN. Всё остальное открывается напрямую, как без VPN.',
-  'rules.proxy.empty': 'Пока пусто — всё идёт напрямую',
+  'rules.proxy.empty': 'Пока ничего не выбрано',
   'rules.proxy.remove': 'Больше не через VPN',
   'rules.proxy.apps.desc': 'Весь трафик этих программ идёт через VPN, куда бы они ни подключались. Удобно для мессенджеров и игр, заблокированных целиком.',
   'rules.direct.title': 'Сайты и адреса без VPN',
   'rules.direct.desc': 'Можно указать IP-адрес или подсеть, например 10.8.0.0/16 для рабочей сети.',
-  'rules.direct.empty': 'Пока пусто — всё идёт через VPN',
+  'rules.direct.empty': 'Своих исключений пока нет',
   'rules.direct.remove': 'Снова через VPN',
   'rules.always.title': 'Всегда через VPN',
   'rules.always.sub': 'важнее исключений',
@@ -63,6 +63,16 @@ const routingRu = <String, String>{
   'rules.presets.abroad.desc':
       'Сайт на .ru за Cloudflare или у зарубежного хостинга пойдёт через VPN: напрямую такие часто тормозят. '
       'Если сервис не пускает из-за границы, добавьте его в «Сайты и адреса без VPN».',
+  'rules.presets.ads.title': 'Блокировка рекламы',
+  'rules.presets.ads.on': 'включена',
+  'rules.presets.ads.desc':
+      'Рекламные и следящие сайты (список category-ads-all) не открываются. Пока это не выключается. '
+      'Если из-за неё сломался сайт (кнопка оплаты, видео, ссылка из письма), добавьте его в «Сайты и адреса без VPN» '
+      'или «Всегда через VPN»: ваши списки важнее блокировки.',
+  'rules.presets.ads.desc.selected':
+      'Рекламные и следящие сайты (список category-ads-all) не открываются. Пока это не выключается. '
+      'Если из-за неё сломался сайт (кнопка оплаты, видео, ссылка из письма), добавьте его в «Сайты и адреса через VPN»: '
+      'ваши списки важнее блокировки.',
   'rules.geo.fold': 'Источник баз',
   'rules.block.title': 'Блокировать',
   'rules.block.sub': 'не открывать совсем',
@@ -208,12 +218,12 @@ const routingEn = <String, String>{
   'rules.list.remove': 'Remove from the list',
   'rules.proxy.title': 'Sites and addresses through VPN',
   'rules.proxy.desc': 'Only these go through the VPN. Everything else opens direct, as without a VPN.',
-  'rules.proxy.empty': 'Empty for now — everything goes direct',
+  'rules.proxy.empty': 'Nothing selected yet',
   'rules.proxy.remove': 'No longer through VPN',
   'rules.proxy.apps.desc': 'All traffic of these apps goes through the VPN, wherever they connect. Handy for messengers and games that are blocked entirely.',
   'rules.direct.title': 'Sites and addresses without VPN',
   'rules.direct.desc': 'You can enter an IP address or a subnet, for example 10.8.0.0/16 for a work network.',
-  'rules.direct.empty': 'Empty for now — everything goes through the VPN',
+  'rules.direct.empty': 'No exceptions of your own yet',
   'rules.direct.remove': 'Through VPN again',
   'rules.always.title': 'Always through VPN',
   'rules.always.sub': 'overrides exceptions',
@@ -250,6 +260,16 @@ const routingEn = <String, String>{
   'rules.presets.abroad.desc':
       'A .ru site behind Cloudflare or on foreign hosting goes through the VPN: direct, such sites are often slow. '
       'If a service does not let you in from abroad, add it to “Sites and addresses without VPN”.',
+  'rules.presets.ads.title': 'Ad blocking',
+  'rules.presets.ads.on': 'on',
+  'rules.presets.ads.desc':
+      'Ad and tracking sites (the category-ads-all list) do not open. This cannot be turned off for now. '
+      'If it breaks a site (a payment button, a video, a link from an email), add the site to “Sites and addresses without VPN” '
+      'or “Always through VPN”: your lists take precedence over the blocking.',
+  'rules.presets.ads.desc.selected':
+      'Ad and tracking sites (the category-ads-all list) do not open. This cannot be turned off for now. '
+      'If it breaks a site (a payment button, a video, a link from an email), add the site to “Sites and addresses through VPN”: '
+      'your lists take precedence over the blocking.',
   'rules.geo.fold': 'Database source',
   'rules.block.title': 'Block',
   'rules.block.sub': 'do not open at all',

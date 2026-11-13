@@ -522,7 +522,10 @@ const servicePresets = [
 /// mode, or takes it out again.
 class ServicePresetsPanel extends StatelessWidget {
   final AppState state;
-  const ServicePresetsPanel({super.key, required this.state});
+
+  /// Without its own panel: inside «Всегда через VPN», under a small title.
+  final bool bare;
+  const ServicePresetsPanel({super.key, required this.state, this.bare = false});
 
   List<String> _list(String key) => state.setting<List>('routing.$key', const []).cast<String>();
 
@@ -554,53 +557,52 @@ class ServicePresetsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    return Panel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PanelTitle(tr('rules.svc.title'), sub: tr('rules.svc.sub')),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final sp in servicePresets)
-                Builder(
-                  builder: (context) {
-                    final on = _on(sp);
-                    return Tooltip(
-                      message: [...sp.domains, if (sp.ips.isNotEmpty) tr('rules.svc.addresses'), ...sp.localApps].join(', '),
-                      waitDuration: const Duration(milliseconds: 600),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(10),
-                        onTap: () => _toggle(sp),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: on ? accent.withValues(alpha: .16) : p.surface2,
-                            borderRadius: BorderRadius.circular(99),
-                            border: Border.all(color: on ? accent : p.border),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(on ? Icons.check_circle : sp.icon, size: 16, color: on ? p.accentInk : p.muted),
-                              const SizedBox(width: 7),
-                              Text(
-                                sp.label,
-                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: on ? p.text : p.muted),
-                              ),
-                            ],
-                          ),
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (bare) SectionLabel(tr('rules.svc.title')) else PanelTitle(tr('rules.svc.title'), sub: tr('rules.svc.sub')),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final sp in servicePresets)
+              Builder(
+                builder: (context) {
+                  final on = _on(sp);
+                  return Tooltip(
+                    message: [...sp.domains, if (sp.ips.isNotEmpty) tr('rules.svc.addresses'), ...sp.localApps].join(', '),
+                    waitDuration: const Duration(milliseconds: 600),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => _toggle(sp),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: on ? accent.withValues(alpha: .16) : p.surface2,
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(color: on ? accent : p.border),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(on ? Icons.check_circle : sp.icon, size: 16, color: on ? p.accentInk : p.muted),
+                            const SizedBox(width: 7),
+                            Text(
+                              sp.label,
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: on ? p.text : p.muted),
+                            ),
+                          ],
                         ),
                       ),
-                    );
-                  },
-                ),
-            ],
-          ),
-        ],
-      ),
+                    ),
+                  );
+                },
+              ),
+          ],
+        ),
+      ],
     );
+    return bare ? body : Panel(child: body);
   }
 }

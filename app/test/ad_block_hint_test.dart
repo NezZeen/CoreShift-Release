@@ -25,10 +25,11 @@ void main() {
     return state;
   }
 
-  // The ad block has no switch for now: it is on, and the rules page shows
-  // no row for it in either mode, nor an empty panel of ready-made sets.
+  // The ad block has no switch for now: it is on. The rules page says so
+  // in either mode, with the way to let a broken site through, but offers
+  // nothing to turn it off.
   for (final (name, size) in [('phone', Size(390, 844)), ('desktop', Size(1400, 900))]) {
-    testWidgets('the ad block has no switch, and it is on ($name)', (tester) async {
+    testWidgets('the ad block has no switch, and it is on and said ($name)', (tester) async {
       final state = await pumpRules(tester, size);
       expect(state.setting('routing.block_ads', false), isTrue);
       expect(find.text('Блокировать рекламу'), findsNothing);
@@ -50,7 +51,12 @@ void main() {
       expect(find.text('Российские сайты напрямую'), findsOneWidget);
       await tester.runAsync(() => state.updateSettings((s) => s['routing']['mode'] = 'selected'));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Блокировать рекламу'), findsNothing);
+      expect(find.byKey(const ValueKey('ads-row')), findsOneWidget, reason: 'it blocks in this mode too');
+      expect(find.text('Российские сайты напрямую'), findsNothing);
+      // Turned off by an older app or by hand: no row, and no empty panel.
+      await tester.runAsync(() => state.updateSettings((s) => s['routing']['block_ads'] = false));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const ValueKey('ads-row')), findsNothing);
       expect(find.text('Готовые наборы'), findsNothing, reason: 'no empty panel in the «only selected» mode');
       expect(tester.takeException(), isNull, reason: 'no overflow at $size');
       await tester.pump(const Duration(seconds: 6));
