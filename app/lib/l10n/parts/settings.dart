@@ -92,8 +92,7 @@ const settingsRu = <String, String>{
   'settings.more.sub': 'подписки, User-Agent, DNS',
   'settings.subs.label': 'Подписки',
   'settings.reset.title': 'Вернуть настройки по умолчанию',
-  'settings.reset.desc':
-      'Подключение, DNS, ядра и обновление подписок — как после установки. Подписки, серверы, правила, тема и язык не меняются',
+  'settings.reset.desc': 'Подключение, DNS, ядра и обновление подписок — как после установки. Подписки, серверы, правила, тема и язык не меняются',
   'settings.reset.btn': 'Вернуть',
   'settings.reset.ask.title': 'Вернуть настройки по умолчанию?',
   'settings.reset.ask.text':
@@ -395,8 +394,7 @@ const settingsEn = <String, String>{
   'settings.more.sub': 'subscriptions, User-Agent, DNS',
   'settings.subs.label': 'Subscriptions',
   'settings.reset.title': 'Restore default settings',
-  'settings.reset.desc':
-      'Connection, DNS, cores and subscription updates as after installing. Subscriptions, servers, rules, theme and language stay',
+  'settings.reset.desc': 'Connection, DNS, cores and subscription updates as after installing. Subscriptions, servers, rules, theme and language stay',
   'settings.reset.btn': 'Restore',
   'settings.reset.ask.title': 'Restore default settings?',
   'settings.reset.ask.text':

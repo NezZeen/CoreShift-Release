@@ -67,13 +67,18 @@ func parseLink(link string) (node.Node, error) {
 // finish fills defaults shared by every source format and validates.
 func finish(n *node.Node) error {
 	n.Name = cleanName(n.Name)
+	// " example.com " or "[2001:db8::1]" as some generators write it.
+	n.Server = strings.Trim(strings.TrimSpace(n.Server), "[]")
 	if n.Transport.Network == node.NetTCP {
 		n.Transport.Network = ""
 	}
 	// Validate cleans the name, which may leave nothing of it: the default
 	// is chosen after.
 	if err := n.Validate(); err != nil {
-		return err
+		// Validate names the protocol; the caller says the scheme or type
+		// already ("vless: vless: missing uuid" otherwise).
+		return errors.New(strings.ReplaceAll(strings.TrimPrefix(err.Error(), string(n.Protocol)+": "),
+			"\n"+string(n.Protocol)+": ", "\n"))
 	}
 	if n.Name == "" {
 		n.Name = fmt.Sprintf("%s:%d", n.Server, n.Port)
@@ -343,7 +348,7 @@ func parseVMess(link string) (node.Node, error) {
 	payload := strings.TrimPrefix(link[strings.Index(link, "://")+3:], "/")
 	raw, err := decodeBase64(payload)
 	if err != nil {
-		if strings.Contains(payload, "@") {
+		if strings.Contains(payload, "@") && !strings.ContainsAny(payload, " \t") {
 			return parseVMessURL(link)
 		}
 		return node.Node{}, errors.New("payload is neither base64 JSON nor a URL")
@@ -380,6 +385,9 @@ func parseVMess(link string) (node.Node, error) {
 	case "h2", "http":
 		q.Set("host", strings.Split(f.str("host"), ",")[0])
 		q.Set("path", f.str("path"))
+	case "xhttp", "splithttp":
+		q.Set("path", f.str("path"))
+		q.Set("mode", f.str("type")) // v2rayN keeps the xhttp mode there
 	default:
 		q.Set("path", f.str("path"))
 		q.Set("headerType", f.str("type"))
