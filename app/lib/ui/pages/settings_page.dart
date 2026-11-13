@@ -59,6 +59,16 @@ class SettingsPage extends StatelessWidget {
 
   const SettingsPage({super.key, required this.state, required this.themeMode, required this.onThemeMode});
 
+  Future<void> _reset(BuildContext context) async {
+    final ok = await askChoice<bool>(
+      context,
+      title: tr('settings.reset.ask.title'),
+      text: tr('settings.reset.ask.text'),
+      choices: [(false, tr('settings.reset.ask.cancel')), (true, tr('settings.reset.ask.ok'))],
+    );
+    if (ok == true) await state.resetSettings();
+  }
+
   Widget _switch(String path, {bool enabled = true}) {
     final keys = path.split('.');
     return Switch(
@@ -411,6 +421,13 @@ class SettingsPage extends StatelessWidget {
           ),
           if (state.hasSetting('app_update.auto') && !platform.isAndroid && !platform.isLinux)
             SettingRow(title: tr('settings.updates.auto.title'), description: tr('settings.updates.auto.desc'), trailing: _switch('app_update.auto')),
+          // Everything turned that stopped the internet: back as installed.
+          SettingRow(
+            key: const ValueKey('settings-reset'),
+            title: tr('settings.reset.title'),
+            description: tr('settings.reset.desc'),
+            trailing: Btn(label: tr('settings.reset.btn'), small: true, onPressed: state.online ? () => _reset(context) : null),
+          ),
           SettingRow(
             title: tr('settings.disclaimer.title'),
             description: tr('settings.disclaimer.desc'),

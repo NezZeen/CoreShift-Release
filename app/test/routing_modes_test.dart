@@ -200,6 +200,38 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
+  testWidgets('«Вернуть настройки по умолчанию» asks, and leaves the rules and the subscriptions', (tester) async {
+    final state = await pumpApp(tester, const Size(1400, 900));
+    await tester.runAsync(
+      () => state.updateSettings((x) {
+        x['dns']['remote'] = '9.9.9.9';
+        (x['cores'] as Map)['health_failures'] = 9;
+        x['routing']['direct_domains'] = ['bank.example'];
+      }),
+    );
+    await go(tester, 'Настройки');
+    final row = find.byKey(const ValueKey('settings-reset'));
+    await tester.ensureVisible(row);
+    await tester.tap(find.descendant(of: row, matching: find.text('Вернуть')));
+    await tester.pump();
+    expect(find.text('Вернуть настройки по умолчанию?'), findsOneWidget);
+    await tester.tap(find.text('Отмена'));
+    await wait(tester);
+    expect(state.setting('dns.remote', ''), '9.9.9.9');
+
+    await tester.tap(find.descendant(of: row, matching: find.text('Вернуть')));
+    await tester.pump();
+    await tester.tap(find.descendant(of: find.byType(Dialog), matching: find.text('Вернуть')));
+    await wait(tester);
+    await wait(tester);
+    expect(state.setting('dns.remote', ''), 'https://1.1.1.1/dns-query');
+    expect(state.setting('cores.health_failures', 0), 3);
+    expect(state.setting<List>('routing.direct_domains', const []), ['bank.example'], reason: 'the rules stay');
+    expect(state.subscriptions, isNotEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('«Все приложения через VPN» off asks, offering the system proxy', (tester) async {
     final state = await pumpApp(tester, const Size(1400, 900));
     await go(tester, 'Настройки');

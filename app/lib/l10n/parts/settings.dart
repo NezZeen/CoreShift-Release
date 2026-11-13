@@ -91,6 +91,17 @@ const settingsRu = <String, String>{
   'settings.more.title': 'Дополнительно',
   'settings.more.sub': 'подписки, User-Agent, DNS',
   'settings.subs.label': 'Подписки',
+  'settings.reset.title': 'Вернуть настройки по умолчанию',
+  'settings.reset.desc':
+      'Подключение, DNS, ядра и обновление подписок — как после установки. Подписки, серверы, правила, тема и язык не меняются',
+  'settings.reset.btn': 'Вернуть',
+  'settings.reset.ask.title': 'Вернуть настройки по умолчанию?',
+  'settings.reset.ask.text':
+      'Станут как после установки: «Все приложения через VPN», IPv6, обход блокировок, DNS-серверы и защита от утечек, '
+      'ядра и их проверка, обновление подписок. Подписки, серверы, правила, тема и язык останутся. '
+      'Если VPN подключён, изменения применятся после переподключения.',
+  'settings.reset.ask.cancel': 'Отмена',
+  'settings.reset.ask.ok': 'Вернуть',
   'settings.subs.auto.title': 'Обновлять подписки сами',
   'settings.subs.auto.desc': 'С интервалом, который задаёт панель провайдера',
   'settings.ua.title': 'User-Agent',
@@ -383,6 +394,17 @@ const settingsEn = <String, String>{
   'settings.more.title': 'Advanced',
   'settings.more.sub': 'subscriptions, User-Agent, DNS',
   'settings.subs.label': 'Subscriptions',
+  'settings.reset.title': 'Restore default settings',
+  'settings.reset.desc':
+      'Connection, DNS, cores and subscription updates as after installing. Subscriptions, servers, rules, theme and language stay',
+  'settings.reset.btn': 'Restore',
+  'settings.reset.ask.title': 'Restore default settings?',
+  'settings.reset.ask.text':
+      'These become as after installing: “All apps through VPN”, IPv6, anti-censorship, DNS servers and leak protection, '
+      'the cores and their checks, subscription updates. Subscriptions, servers, rules, theme and language stay. '
+      'If the VPN is connected, the changes apply after reconnecting.',
+  'settings.reset.ask.cancel': 'Cancel',
+  'settings.reset.ask.ok': 'Restore',
   'settings.subs.auto.title': 'Update subscriptions automatically',
   'settings.subs.auto.desc': 'At the interval set by the provider panel',
   'settings.ua.title': 'User-Agent',

@@ -24,6 +24,7 @@ import (
 //	GET    /v1/info                            version, installed cores, TUN availability
 //	GET    /v1/settings
 //	PUT    /v1/settings                        the whole settings object
+//	GET    /v1/settings/defaults               the settings of a fresh install, for «Вернуть настройки по умолчанию»
 //	GET    /v1/subscriptions
 //	POST   /v1/subscriptions                   {"url": …} or {"content": …}, optional "name", "user_agent"
 //	GET    /v1/subscriptions/{id}
@@ -58,6 +59,7 @@ func (a *api) routeStore(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/app-update/install", a.installAppUpdate)
 	mux.HandleFunc("GET /v1/settings", a.withStore(a.getSettings))
 	mux.HandleFunc("PUT /v1/settings", a.withStore(a.putSettings))
+	mux.HandleFunc("GET /v1/settings/defaults", a.settingsDefaults)
 	mux.HandleFunc("GET /v1/subscriptions", a.withStore(a.listSubscriptions))
 	mux.HandleFunc("POST /v1/subscriptions", a.withStore(a.addSubscription))
 	mux.HandleFunc("GET /v1/subscriptions/{id}", a.withStore(a.getSubscription))
@@ -194,6 +196,12 @@ func (a *api) installAppUpdate(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) getSettings(w http.ResponseWriter, r *http.Request, st *store.Store) {
 	writeJSON(w, http.StatusOK, st.Settings())
+}
+
+// settingsDefaults answers the settings of a fresh install. Nothing is
+// changed: the app picks the parts it resets and saves them with PUT.
+func (a *api) settingsDefaults(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, store.Defaults())
 }
 
 func (a *api) putSettings(w http.ResponseWriter, r *http.Request, st *store.Store) {
