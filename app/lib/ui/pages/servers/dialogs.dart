@@ -2,6 +2,32 @@ part of '../servers_page.dart';
 
 // ------------------------------------------------------------------ dialogs
 
+/// What the add dialog's field holds.
+enum AddSource { empty, link, servers, content, unknown }
+
+/// The schemes of the server links the service reads
+/// (engine/internal/subscription/links.go).
+final _serverLinkRe = RegExp(r'^\s*(vless|vmess|trojan|ss|hy2|hysteria2|tuic|anytls|wireguard|wg)://\S', caseSensitive: false, multiLine: true);
+
+/// How many server links [text] holds, one per line.
+int serverLinkCount(String text) => _serverLinkRe.allMatches(text).length;
+
+/// Tells a subscription link from server links, a subscription's content
+/// (base64, Clash, sing-box or Xray JSON) and text that is none of them,
+/// such as a provider's whole message copied by mistake. The service has
+/// the last word; this is what the dialog says before it is asked.
+AddSource addSourceKind(String text) {
+  final t = text.trim();
+  if (t.isEmpty) return AddSource.empty;
+  if (RegExp(r'^https?://\S+$', caseSensitive: false).hasMatch(t)) return AddSource.link;
+  if (serverLinkCount(t) > 0) return AddSource.servers;
+  if (t.startsWith('{') || t.startsWith('[')) return AddSource.content;
+  if (t.startsWith('proxies:') || t.contains('\nproxies:')) return AddSource.content;
+  // Base64 of a list of links: one word of its alphabet, long enough.
+  if (t.length >= 16 && RegExp(r'^[A-Za-z0-9+/=_\-\s]+$').hasMatch(t) && !t.contains(' ')) return AddSource.content;
+  return AddSource.unknown;
+}
+
 Future<void> showAddSubscription(BuildContext context, AppState state) => showDialog(
   context: context,
   builder: (_) => _AddDialog(state: state),
@@ -47,13 +73,16 @@ class _AddDialogState extends State<_AddDialog> {
     super.dispose();
   }
 
-  String get _detected {
+  /// What the field holds, said under it as it is typed or pasted.
+  (String, bool) get _detected {
     final t = source.text.trim();
-    if (t.isEmpty) return '';
-    if (RegExp(r'^https?://\S+$').hasMatch(t)) return tr('servers.add.detected_link');
-    final links = RegExp(r'^[a-z0-9]+://', multiLine: true).allMatches(t).length;
-    if (links > 0) return tr('servers.add.detected_servers', {'n': links});
-    return tr('servers.add.detected_content');
+    return switch (addSourceKind(t)) {
+      AddSource.empty => (tr('servers.add.need_link'), false),
+      AddSource.link => (tr('servers.add.detected_link'), false),
+      AddSource.servers => (tr('servers.add.detected_servers', {'n': serverLinkCount(t)}), false),
+      AddSource.content => (tr('servers.add.detected_content'), false),
+      AddSource.unknown => (tr('servers.add.not_link'), true),
+    };
   }
 
   /// Fills the form from a QR code: a subscription link, a panel's button
@@ -96,6 +125,7 @@ class _AddDialogState extends State<_AddDialog> {
     final p = context.pal;
     final label = TextStyle(fontSize: 12, color: p.muted, fontWeight: FontWeight.w500);
     final compact = isCompact(context);
+    final (detected, warn) = _detected;
     return Dialog(
       // A phone: the dialog takes the width, the paste button its icon.
       insetPadding: compact ? const EdgeInsets.symmetric(horizontal: 14, vertical: 24) : null,
@@ -128,8 +158,12 @@ class _AddDialogState extends State<_AddDialog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (error != null) ...[const Icon(Icons.error_outline, size: 15, color: errColor), const SizedBox(width: 6)],
+                    if (error == null && warn) ...[Icon(Icons.warning_amber_rounded, size: 15, color: p.ink(warnColor)), const SizedBox(width: 6)],
                     Expanded(
-                      child: Text(error ?? _detected, style: TextStyle(fontSize: 12, color: error != null ? errColor : p.muted)),
+                      child: Text(
+                        error ?? detected,
+                        style: TextStyle(fontSize: 12, color: error != null ? errColor : (warn ? p.ink(warnColor) : p.muted)),
+                      ),
                     ),
                   ],
                 ),
