@@ -7,7 +7,8 @@ import '../../state/app_state.dart';
 import '../../state/import_link.dart' show ImportLink, linkFingerprint, parseImportLink;
 import '../../state/redact.dart';
 import '../countries.dart';
-import '../pages/servers_page.dart' show showAddSubscription;
+import '../../l10n/strings.dart';
+import '../pages/servers_page.dart' show AddSource, addSourceKind, showAddSubscription;
 import '../theme.dart';
 import '../widgets.dart';
 import 'wizard_modes.dart';
@@ -77,6 +78,7 @@ class _FirstRunWizardState extends State<FirstRunWizard> with WidgetsBindingObse
   ImportLink? _link;
   bool _prefilled = false;
   bool _busy = false;
+  bool _whatOpen = false;
   String? _error;
 
   // The servers step.
@@ -251,7 +253,9 @@ class _FirstRunWizardState extends State<FirstRunWizard> with WidgetsBindingObse
     if (err != null) {
       setState(() {
         _busy = false;
-        _error = redactForSupport(err);
+        // Typed text that is no link: say so, not what the service found
+        // missing in it.
+        _error = link == null && addSourceKind(source) == AddSource.unknown ? WizardStrings.addNotLink : redactForSupport(err);
       });
       return;
     }
@@ -437,7 +441,23 @@ class _FirstRunWizardState extends State<FirstRunWizard> with WidgetsBindingObse
       children: [
         header,
         const SizedBox(height: 18),
-        compact ? Expanded(child: SingleChildScrollView(child: body)) : Flexible(child: SingleChildScrollView(child: body)),
+        compact
+            ? Expanded(
+                child: LayoutBuilder(
+                  // On a phone the short steps stand in the middle of the
+                  // screen, not in its top third.
+                  builder: (context, box) => SingleChildScrollView(
+                    child: step == _Step.welcome || step == _Step.done
+                        ? Container(
+                            constraints: BoxConstraints(minHeight: box.maxHeight),
+                            alignment: Alignment.center,
+                            child: body,
+                          )
+                        : body,
+                  ),
+                ),
+              )
+            : Flexible(child: SingleChildScrollView(child: body)),
         const SizedBox(height: 18),
         footer,
       ],
@@ -602,23 +622,48 @@ class _FirstRunWizardState extends State<FirstRunWizard> with WidgetsBindingObse
           ),
         ],
         if (_error != null) _errorLine(_error!),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            Btn(label: WizardStrings.addPaste, icon: Icons.content_paste, onPressed: _busy ? null : _paste),
-            Btn(
-              label: WizardStrings.addManual,
-              icon: Icons.edit_outlined,
-              kind: BtnKind.ghost,
-              onPressed: _busy ? null : () => Navigator.of(context).pop(true),
-            ),
-          ],
-        ),
+        // The link is in: nothing more to paste.
+        if (link == null) ...[
+          const SizedBox(height: 14),
+          Btn(label: WizardStrings.addPaste, icon: Icons.content_paste, onPressed: _busy ? null : _paste),
+        ],
+        const SizedBox(height: 16),
+        // Many come without knowing that the servers are bought elsewhere.
+        _textLink(p, WizardStrings.addWhat, () => setState(() => _whatOpen = !_whatOpen), icon: _whatOpen ? Icons.expand_less : Icons.help_outline),
+        if (_whatOpen)
+          Container(
+            margin: const EdgeInsets.only(top: 6),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(10)),
+            child: Text(WizardStrings.addWhatText, style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.45)),
+          ),
+        const SizedBox(height: 6),
+        _textLink(p, WizardStrings.addManual, _busy ? null : () => Navigator.of(context).pop(true), icon: Icons.edit_outlined),
       ],
     );
   }
+
+  /// A quiet action in words, for what most do not need.
+  Widget _textLink(Palette p, String label, VoidCallback? onTap, {IconData? icon}) => Align(
+    alignment: Alignment.centerLeft,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[Icon(icon, size: 15, color: onTap == null ? p.dim : p.accentInk), const SizedBox(width: 6)],
+            Text(
+              label,
+              style: TextStyle(fontSize: 12.5, color: onTap == null ? p.dim : p.accentInk, decoration: TextDecoration.underline, decorationColor: p.accentInk.withValues(alpha: .4)),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   Widget _check(Palette p) {
     final sub = _sub;
@@ -703,8 +748,22 @@ class _FirstRunWizardState extends State<FirstRunWizard> with WidgetsBindingObse
           onTap: () => setState(() => _modeId = m.id),
           title: m.title,
           text: m.available(s) ? m.text : (m.unavailable(s).isEmpty ? WizardStrings.modeUnavailable : m.unavailable(s)),
+          detail: m.available(s) ? m.detail : '',
           leading: Icon(m.icon, size: 20, color: p.accentInk),
           badge: m.recommended ? WizardStrings.modeRecommended : null,
+        ),
+      // «Весь трафик» would not be the whole truth with Russian sites direct.
+      if (s.setting('routing.russia_direct', false) == true && s.setting('routing.mode', 'all') != 'selected')
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.info_outline, size: 15, color: p.muted),
+              const SizedBox(width: 6),
+              Expanded(child: Text(WizardStrings.modeRussiaDirect, style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.4))),
+            ],
+          ),
         ),
       if (_error != null) _errorLine(_error!),
     ],
@@ -754,11 +813,31 @@ class _FirstRunWizardState extends State<FirstRunWizard> with WidgetsBindingObse
               ),
               Divider(height: 1, color: p.border),
               row(WizardStrings.doneMode, Text(_mode?.title ?? '', style: const TextStyle(fontWeight: FontWeight.w600))),
+              Divider(height: 1, color: p.border),
+              row(WizardStrings.doneRules, Text(_rulesSummary(), style: const TextStyle(fontWeight: FontWeight.w600))),
             ],
           ),
         ),
+        const SizedBox(height: 10),
+        Text(WizardStrings.doneRulesHint, style: TextStyle(fontSize: 12, color: p.muted, height: 1.4)),
       ],
     );
+  }
+
+  /// What goes through the VPN, as the home page says it: the whole truth
+  /// before connecting, Russian sites direct among it.
+  String _rulesSummary() {
+    final tun = s.setting('tun', widget.android);
+    final systemProxy = !widget.android && s.setting('proxy.system', false) == true;
+    final key = !tun
+        ? (systemProxy ? 'home.device.rules.system_proxy' : 'home.device.rules.proxy')
+        : s.setting('routing.mode', 'all') == 'selected'
+        ? 'home.device.rules.selected'
+        : s.setting('routing.russia_direct', false) == true
+        ? 'home.device.rules.russia'
+        : 'home.device.rules.all';
+    final t = tr(key);
+    return t.isEmpty ? t : t[0].toUpperCase() + t.substring(1);
   }
 }
 
@@ -769,6 +848,7 @@ class _Choice extends StatelessWidget {
   final VoidCallback onTap;
   final String title;
   final String? text;
+  final String detail;
   final Widget? leading;
   final Widget? trailing;
   final String? badge;
@@ -779,6 +859,7 @@ class _Choice extends StatelessWidget {
     required this.onTap,
     required this.title,
     this.text,
+    this.detail = '',
     this.leading,
     this.trailing,
     this.badge,
@@ -824,6 +905,7 @@ class _Choice extends StatelessWidget {
                         ],
                       ),
                       if (text != null) ...[const SizedBox(height: 3), Text(text!, style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.4))],
+                      if (detail.isNotEmpty) ...[const SizedBox(height: 2), Text(detail, style: TextStyle(fontSize: 11, color: p.dim))],
                     ],
                   ),
                 ),

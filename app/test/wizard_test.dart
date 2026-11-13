@@ -94,6 +94,8 @@ void main() {
     expect(find.byKey(const ValueKey('wizard-link')), findsOneWidget);
     expect(find.textContaining(_token), findsNothing);
     expect(find.textContaining('sub.example.com'), findsOneWidget);
+    // The link is in: no «Вставить» beside it.
+    expect(text(WizardStrings.addPaste), findsNothing);
 
     await tester.tap(text(WizardStrings.addSubmit));
     await tester.pump(const Duration(milliseconds: 300));
@@ -117,6 +119,10 @@ void main() {
     expect(text(WizardStrings.modeProxyTitle), findsOneWidget);
     expect(text(WizardStrings.modeSystemProxyTitle), findsOneWidget);
     expect(text(WizardStrings.modeRecommended), findsOneWidget);
+    // Plain words first; the technical name small under them.
+    expect(text(WizardStrings.modeAllDetail), findsOneWidget);
+    // The demo sends Russian sites direct: said before connecting.
+    expect(text(WizardStrings.modeRussiaDirect), findsOneWidget);
     await tester.tap(text(WizardStrings.modeProxyTitle));
     await tester.pump();
     await tester.tap(text(WizardStrings.next));
@@ -127,6 +133,8 @@ void main() {
     // Done: connect.
     expect(text(WizardStrings.doneTitle), findsOneWidget);
     expect(text(WizardStrings.doneLater), findsOneWidget);
+    expect(text(WizardStrings.doneRules), findsOneWidget);
+    expect(text('В VPN только программы с ручным прокси'), findsOneWidget);
     await tester.tap(text(WizardStrings.doneConnect));
     await settle(tester, 2500);
     expect(find.byType(FirstRunWizard), findsNothing);
@@ -275,6 +283,26 @@ void main() {
       expect(find.textContaining(_token), findsNothing);
       // It can be tried again.
       expect(tester.widget<Btn>(find.widgetWithText(Btn, WizardStrings.addSubmit)).onPressed, isNotNull);
+    });
+
+    testWidgets('text that is no link is said so; «Что такое подписка?» explains', (tester) async {
+      clipboard(tester, null);
+      final s = await pump(tester, phone);
+      await tester.tap(text(WizardStrings.welcomeStart));
+      await settle(tester, 300);
+      expect(text(WizardStrings.addWhatText), findsNothing);
+      await tester.tap(text(WizardStrings.addWhat));
+      await tester.pump();
+      expect(text(WizardStrings.addWhatText), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('wizard-field')), 'п');
+      await tester.enterText(find.byKey(const ValueKey('wizard-field')), 'пр');
+      await tester.pump();
+      await tester.tap(text(WizardStrings.addSubmit));
+      await settle(tester, 1200);
+      expect(s.subscriptions, isEmpty);
+      expect(text(WizardStrings.addNotLink), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await finish(tester);
     });
 
     testWidgets('«Добавить сервер вручную» ends the wizard with the usual add dialog', (tester) async {

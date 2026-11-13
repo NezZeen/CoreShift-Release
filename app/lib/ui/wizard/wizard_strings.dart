@@ -25,6 +25,9 @@ abstract final class WizardStrings {
   static String get addClear => tr('wizard.add.clear');
   static String get addSubmit => tr('wizard.add.submit');
   static String get addManual => tr('wizard.add.manual');
+  static String get addWhat => tr('wizard.add.what');
+  static String get addWhatText => tr('wizard.add.whatText');
+  static String get addNotLink => tr('servers.add.not_link');
   static String get addFromClipboard => tr('wizard.add.fromClipboard');
   static String get addProgress => tr('wizard.add.progress');
   static String get addEmpty => tr('wizard.add.empty');
@@ -53,6 +56,9 @@ abstract final class WizardStrings {
   static String get modeRecommended => tr('wizard.mode.recommended');
   static String get modeAllTitle => tr('wizard.mode.all.title');
   static String get modeAllText => tr('wizard.mode.all.text');
+  static String get modeAllDetail => tr('wizard.mode.all.detail');
+  static String get modeProxyDetail => tr('wizard.mode.proxy.detail');
+  static String get modeRussiaDirect => tr('wizard.mode.russiaDirect');
   static String get modeProxyTitle => tr('wizard.mode.proxy.title');
   static String get modeProxyText => tr('wizard.mode.proxy.text');
   static String get modeSystemProxyTitle => tr('wizard.mode.systemProxy.title');
@@ -70,6 +76,8 @@ abstract final class WizardStrings {
   static String get doneHint => tr('wizard.done.hint');
   static String get doneServer => tr('wizard.done.server');
   static String get doneMode => tr('wizard.done.mode');
+  static String get doneRules => tr('wizard.done.rules');
+  static String get doneRulesHint => tr('wizard.done.rulesHint');
   static String get doneConnect => tr('wizard.done.connect');
   static String get doneLater => tr('wizard.done.later');
 }

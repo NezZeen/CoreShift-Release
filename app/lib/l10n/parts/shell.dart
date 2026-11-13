@@ -66,6 +66,11 @@ const shellRu = <String, String>{
   'wizard.add.clear': 'Изменить',
   'wizard.add.submit': 'Добавить',
   'wizard.add.manual': 'Добавить сервер вручную',
+  'wizard.add.what': 'Что такое подписка?',
+  'wizard.add.whatText':
+      'CoreShift — только программа: серверы VPN даёт провайдер, у которого вы покупаете или получаете доступ. '
+      'Он присылает ссылку на подписку — в Telegram-боте, в письме или в личном кабинете на сайте. Её и нужно вставить сюда. '
+      'Нет подписки сейчас — нажмите «Пропустить», добавить её можно потом на странице «Серверы».',
   'wizard.add.fromClipboard': 'Ссылка взята из буфера обмена. Проверьте и нажмите «Добавить».',
   'wizard.add.progress': 'Скачиваем подписку и читаем серверы…',
   'wizard.add.empty': 'Вставьте ссылку или список серверов',
@@ -91,13 +96,16 @@ const shellRu = <String, String>{
   'wizard.mode.hint': 'Это можно изменить потом в настройках.',
   'wizard.mode.recommended': 'Рекомендуем',
   'wizard.mode.all.title': 'Все приложения',
-  'wizard.mode.all.text': 'Через VPN идёт весь интернет-трафик компьютера, программам ничего настраивать не нужно. Режим TUN.',
+  'wizard.mode.all.text': 'Через VPN идёт интернет всех программ на компьютере, настраивать в них ничего не нужно.',
+  'wizard.mode.all.detail': 'Режим TUN',
   'wizard.mode.proxy.title': 'Только прокси',
-  'wizard.mode.proxy.text': 'Через VPN пойдут только программы, в которых указан прокси SOCKS5 или HTTP 127.0.0.1:17890. Остальные работают как раньше.',
+  'wizard.mode.proxy.text': 'Через VPN пойдут только программы, в настройках которых вы сами укажете прокси. Остальные работают как раньше.',
+  'wizard.mode.proxy.detail': 'SOCKS5 или HTTP 127.0.0.1:17890',
   'wizard.mode.systemProxy.title': 'Системный прокси',
   'wizard.mode.systemProxy.text':
-      'Если «Все приложения» не включаются: CoreShift сам пропишет прокси в системе. '
-      'Работает для браузеров и большинства программ, но не для игр и всего, что прокси не понимает.',
+      'Если «Все приложения» не включаются. Через VPN пойдут браузеры и большинство программ, '
+      'но не игры и не то, что не умеет работать через прокси.',
+  'wizard.mode.russiaDirect': 'Российские сайты при этом идут напрямую, остальное — через VPN. Это меняется на странице «Правила».',
   'wizard.mode.proxyOnly.title': 'Прокси без VPN',
   'wizard.mode.proxyOnly.text':
       'VPN не включается: через CoreShift идут только приложения, в которых указан прокси (Telegram, браузер). '
@@ -111,6 +119,8 @@ const shellRu = <String, String>{
   'wizard.done.hint': 'Осталось подключиться. Статус, скорость и смену сервера вы найдёте на главной странице.',
   'wizard.done.server': 'Сервер',
   'wizard.done.mode': 'Режим',
+  'wizard.done.rules': 'Трафик',
+  'wizard.done.rulesHint': 'Какие сайты идут напрямую, а какие через VPN, можно изменить на странице «Правила».',
   'wizard.done.connect': 'Подключить',
   'wizard.done.later': 'Позже',
 
@@ -261,6 +271,11 @@ const shellEn = <String, String>{
   'wizard.add.clear': 'Change',
   'wizard.add.submit': 'Add',
   'wizard.add.manual': 'Add a server manually',
+  'wizard.add.what': 'What is a subscription?',
+  'wizard.add.whatText':
+      'CoreShift is only a program: the VPN servers come from a provider you buy or get access from. '
+      'The provider sends a subscription link — in a Telegram bot, an email or your account on their site. Paste it here. '
+      'No subscription yet? Press “Skip”; you can add one later on the “Servers” page.',
   'wizard.add.fromClipboard': 'The link was taken from the clipboard. Check it and press “Add”.',
   'wizard.add.progress': 'Downloading the subscription and reading the servers…',
   'wizard.add.empty': 'Paste a link or a list of servers',
@@ -286,13 +301,16 @@ const shellEn = <String, String>{
   'wizard.mode.hint': 'You can change this later in the settings.',
   'wizard.mode.recommended': 'Recommended',
   'wizard.mode.all.title': 'All apps',
-  'wizard.mode.all.text': 'All of the computer’s internet traffic goes through the VPN; no app needs setting up. TUN mode.',
+  'wizard.mode.all.text': 'The internet of every program on the computer goes through the VPN; nothing needs setting up in them.',
+  'wizard.mode.all.detail': 'TUN mode',
   'wizard.mode.proxy.title': 'Proxy only',
-  'wizard.mode.proxy.text': 'Only programs set to use the SOCKS5 or HTTP proxy 127.0.0.1:17890 go through the VPN. The rest work as before.',
+  'wizard.mode.proxy.text': 'Only programs whose settings you point at the proxy yourself go through the VPN. The rest work as before.',
+  'wizard.mode.proxy.detail': 'SOCKS5 or HTTP 127.0.0.1:17890',
   'wizard.mode.systemProxy.title': 'System proxy',
   'wizard.mode.systemProxy.text':
-      'If “All apps” will not turn on: CoreShift sets the proxy in the system itself. '
-      'Works for browsers and most programs, but not for games or anything that does not understand a proxy.',
+      'If “All apps” will not turn on. Browsers and most programs go through the VPN, '
+      'but not games or anything that cannot work through a proxy.',
+  'wizard.mode.russiaDirect': 'Russian sites go direct meanwhile, the rest through the VPN. This is changed on the “Rules” page.',
   'wizard.mode.proxyOnly.title': 'Proxy without VPN',
   'wizard.mode.proxyOnly.text':
       'The VPN is not turned on: only apps set to use the proxy (Telegram, a browser) go through CoreShift. '
@@ -306,6 +324,8 @@ const shellEn = <String, String>{
   'wizard.done.hint': 'All that is left is to connect. You will find the status, speed and server switching on the home page.',
   'wizard.done.server': 'Server',
   'wizard.done.mode': 'Mode',
+  'wizard.done.rules': 'Traffic',
+  'wizard.done.rulesHint': 'Which sites go direct and which through the VPN can be changed on the “Rules” page.',
   'wizard.done.connect': 'Connect',
   'wizard.done.later': 'Later',
 

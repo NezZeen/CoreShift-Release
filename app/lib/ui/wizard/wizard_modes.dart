@@ -14,6 +14,10 @@ class WizardMode {
   final String text;
   final IconData icon;
 
+  /// The technical name, in small letters under [text]: for those who
+  /// know it, not needed by those who do not.
+  final String detail;
+
   /// The one marked «Рекомендуем» (and chosen first, when it is available).
   final bool recommended;
 
@@ -32,6 +36,7 @@ class WizardMode {
     required this.title,
     required this.text,
     required this.icon,
+    this.detail = '',
     this.recommended = false,
     this.available = _always,
     this.unavailable = _nothing,
@@ -81,6 +86,7 @@ List<WizardMode> wizardModes({required bool android}) {
       id: 'tun',
       title: WizardStrings.modeAllTitle,
       text: WizardStrings.modeAllText,
+      detail: WizardStrings.modeAllDetail,
       icon: Icons.devices_outlined,
       recommended: true,
       available: (s) => s.info.tunAvailable,
@@ -105,6 +111,7 @@ List<WizardMode> wizardModes({required bool android}) {
       id: 'proxy',
       title: WizardStrings.modeProxyTitle,
       text: WizardStrings.modeProxyText,
+      detail: WizardStrings.modeProxyDetail,
       icon: Icons.lan_outlined,
       isActive: (s) => !s.setting('tun', false) && s.setting('proxy.system', false) != true,
       apply: (j) {
