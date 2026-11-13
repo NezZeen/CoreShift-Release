@@ -16,8 +16,13 @@ import (
 // ParseLink parses one share link: vless://, vmess://, trojan://, ss://,
 // hysteria2:// (hy2://), tuic://, anytls:// or wireguard:// (wg://).
 //
-// Errors never quote the link, since it carries credentials.
+// Errors never quote the link, since it carries credentials. It never
+// panics: a parser bug is reported as an error.
 func ParseLink(link string) (node.Node, error) {
+	return safely(func() (node.Node, error) { return parseLink(link) })
+}
+
+func parseLink(link string) (node.Node, error) {
 	link = strings.TrimSpace(link)
 	scheme, _, ok := strings.Cut(link, "://")
 	if !ok {
@@ -427,9 +432,15 @@ func parseHysteria2(link string) (node.Node, error) {
 		return node.Node{}, err
 	}
 	var hop string
-	if strings.ContainsAny(p.Port, ",-") {
-		hop = p.Port
-		p.Port = strings.FieldsFunc(p.Port, func(r rune) bool { return r == ',' || r == '-' })[0]
+	switch {
+	case strings.TrimSpace(p.Port) == "":
+		p.Port = "443" // the hysteria2 URI default
+	case strings.ContainsAny(p.Port, ",-"):
+		if hop, err = node.NormalizePorts(p.Port); err != nil {
+			return node.Node{}, errors.New("invalid port")
+		}
+		p.Port, _, _ = strings.Cut(hop, ",")
+		p.Port, _, _ = strings.Cut(p.Port, "-")
 	}
 	n, err := base(node.Hysteria2, p)
 	if err != nil {
@@ -449,7 +460,12 @@ func parseHysteria2(link string) (node.Node, error) {
 	}
 	opts := node.Hysteria2Options{Obfs: q.Get("obfs"), ObfsPassword: q.Get("obfs-password"), Ports: hop}
 	if m := q.Get("mport"); m != "" {
-		opts.Ports = m
+		if opts.Ports, err = node.NormalizePorts(m); err != nil {
+			return n, err
+		}
+	}
+	if strings.EqualFold(opts.Obfs, "salamander") && opts.ObfsPassword == "" {
+		return n, errors.New("salamander obfuscation without a password")
 	}
 	if opts != (node.Hysteria2Options{}) {
 		n.Hysteria2 = &opts

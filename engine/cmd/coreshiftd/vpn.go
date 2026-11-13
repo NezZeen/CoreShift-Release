@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	stdlog "log"
 	"net"
 	"net/netip"
 	"os"
@@ -135,6 +136,9 @@ type serveOptions struct {
 
 func serveWith(ctx context.Context, cfg service.Config, apiAddr string, log io.Writer, o serveOptions) error {
 	verbose, withApp := o.verbose, o.exitWithoutApp
+	// What the engine's packages report through the standard logger (a
+	// recovered parser panic, say) belongs in the service log too.
+	stdlog.SetOutput(log)
 	addr, err := parseAddrPort(apiAddr)
 	if err != nil || !addr.Addr().IsLoopback() {
 		return fmt.Errorf("-api must be a loopback address, got %q", apiAddr)

@@ -106,14 +106,20 @@ func limitNodes(res *Result, max int) {
 		Reason: fmt.Sprintf("the subscription lists %d servers; only the first %d are kept, %d left out", max+extra, max, extra)})
 }
 
-// Parse detects the format of a subscription body and parses it.
-func Parse(body []byte) (Result, error) {
+// Parse detects the format of a subscription body and parses it. It never
+// panics: a parser bug fails the entry it met, or at worst the body, with
+// an error.
+func Parse(body []byte) (res Result, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			logPanic(r)
+			res, err = Result{}, errors.New("the subscription could not be read: it is malformed")
+		}
+	}()
 	body = bytes.TrimSpace(bytes.TrimPrefix(body, []byte("\xef\xbb\xbf")))
 	if len(body) == 0 {
 		return Result{}, errors.New("subscription is empty")
 	}
-	var res Result
-	var err error
 	switch {
 	case body[0] == '{' || body[0] == '[':
 		res, err = parseJSON(body)
@@ -209,7 +215,7 @@ func parseClash(b []byte) (Result, error) {
 	res := Result{Format: FormatClash}
 	for i, p := range doc.Proxies {
 		f := fields(p)
-		n, err := clashProxy(f)
+		n, err := safely(func() (node.Node, error) { return clashProxy(f) })
 		if err != nil {
 			res.skip(Skipped{Index: i + 1, Kind: f.str("type"), Reason: err.Error()})
 			continue
@@ -247,7 +253,7 @@ func parseJSON(b []byte) (Result, error) {
 		if singBoxGroupTypes[typ] {
 			continue
 		}
-		n, err := singBoxOutbound(o)
+		n, err := safely(func() (node.Node, error) { return singBoxOutbound(o) })
 		if err != nil {
 			res.skip(Skipped{Index: i + 1, Kind: typ, Reason: err.Error()})
 			continue

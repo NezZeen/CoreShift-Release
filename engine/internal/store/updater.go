@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"log"
+	"runtime/debug"
 	"time"
 )
 
@@ -37,10 +39,23 @@ func (s *Store) RefreshDue(ctx context.Context) int {
 		}
 		if s.due(&sub, set, s.opts.now()) {
 			tried++
-			s.Refresh(ctx, sub.ID) // the outcome is stored and reported
+			s.refreshSafely(ctx, sub.ID)
 		}
 	}
 	return tried
+}
+
+// refreshSafely is Refresh for the background updater, which runs on its
+// own goroutine: a panic there would take the whole service down, and down
+// again after every restart while the bad subscription stays. It is logged
+// and the subscription left as it was.
+func (s *Store) refreshSafely(ctx context.Context, id string) {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("store: refreshing a subscription panicked: %v\n%s", r, debug.Stack())
+		}
+	}()
+	s.Refresh(ctx, id) // the outcome is stored and reported
 }
 
 // Interval is how often sub is refreshed: what the panel asks for, else the
