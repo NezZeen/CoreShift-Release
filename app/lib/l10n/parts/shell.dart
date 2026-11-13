@@ -28,6 +28,8 @@ const shellRu = <String, String>{
   'shell.offline.startingApp': 'Запуск CoreShift…',
   'shell.offline.startingService': 'Запуск службы…',
   'shell.offline.connecting': 'Подключение к службе…',
+  'shell.offline.trouble': 'Служба CoreShift отвечает с ошибкой',
+  'shell.offline.troubleBody': 'Запускать службу не нужно: она уже работает. Окно само попробует снова через пару секунд.',
   'shell.offline.startingEngine': 'Запускаем движок',
   'shell.offline.lookingForService': 'Ищем службу CoreShift',
   'shell.offline.deniedBody':
@@ -240,6 +242,8 @@ const shellEn = <String, String>{
   'shell.offline.startingApp': 'Starting CoreShift…',
   'shell.offline.startingService': 'Starting the service…',
   'shell.offline.connecting': 'Connecting to the service…',
+  'shell.offline.trouble': 'The CoreShift service answers with an error',
+  'shell.offline.troubleBody': 'There is no need to start the service: it is running already. The window will try again in a couple of seconds by itself.',
   'shell.offline.startingEngine': 'Starting the engine',
   'shell.offline.lookingForService': 'Looking for the CoreShift service',
   'shell.offline.deniedBody':

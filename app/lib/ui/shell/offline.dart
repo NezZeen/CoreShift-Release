@@ -38,9 +38,14 @@ class _OfflineState extends State<_Offline> {
     // The spinner only while something is on its way: the app looks for the
     // service the first time, or it is being started. A service that is
     // known not to run is said so, with what to do.
-    final waiting = !denied && (platform.isAndroid || reason.isEmpty || state.daemonStarting || starting);
+    // The service runs but answered with an error: what it said, and no
+    // «Запустить службу».
+    final trouble = !denied && state.offlineServiceRuns && reason.isNotEmpty;
+    final waiting = !denied && !trouble && (platform.isAndroid || reason.isEmpty || state.daemonStarting || starting);
     final title = denied
         ? tr('shell.offline.denied')
+        : trouble
+        ? tr('shell.offline.trouble')
         : platform.isAndroid
         ? tr('shell.offline.startingApp')
         : state.daemonStarting || starting
@@ -51,15 +56,19 @@ class _OfflineState extends State<_Offline> {
     // Under the title: why, without repeating the title.
     final why = denied
         ? offlineDeniedText(reason)
+        : trouble
+        ? reason
         : waiting
         ? (reason.isNotEmpty && !state.daemonStarting
               ? reason
               : (platform.isAndroid ? tr('shell.offline.startingEngine') : tr('shell.offline.lookingForService')))
         : '';
     final command = denied ? offlineCommand(reason) : null;
-    final canStart = platform.canStartService && !state.daemonStarting && !denied;
+    final canStart = platform.canStartService && !state.daemonStarting && !denied && !trouble;
     final body = denied
         ? tr('shell.offline.deniedBody', {'group': platform.isLinux ? 'coreshift' : windowsGroup})
+        : trouble
+        ? tr('shell.offline.troubleBody')
         : platform.isAndroid
         ? tr('shell.offline.androidBody')
         : platform.isLinux
@@ -119,7 +128,7 @@ class _OfflineState extends State<_Offline> {
                 ],
                 const SizedBox(height: 16),
                 Text(body, style: TextStyle(color: p.muted, fontSize: 13, height: 1.5)),
-                if (!waiting && !denied && !platform.isAndroid) ...[
+                if (!waiting && !denied && !trouble && !platform.isAndroid) ...[
                   const SizedBox(height: 6),
                   Text(tr('shell.offline.autoConnect'), style: TextStyle(color: p.dim, fontSize: 12.5, height: 1.4)),
                 ],
