@@ -202,6 +202,10 @@ class AppState extends ChangeNotifier {
   DaemonInfo info = const DaemonInfo();
   Json settings = {};
   List<Subscription> subscriptions = [];
+
+  /// Subscriptions removed in the window but not yet in the service: the
+  /// toast's «Отменить» still brings them back (see removeSubscriptionLater).
+  final Set<String> _removingSubs = {};
   Selection selection = const Selection();
 
   /// The journal, oldest first.

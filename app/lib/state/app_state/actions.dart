@@ -335,6 +335,31 @@ extension AppStateActions on AppState {
     _notify();
   });
 
+  /// Removes subscription [id] from the list at once and from the service
+  /// after [grace], while the toast offers «Отменить»: a subscription
+  /// removed by mistake took its link, its favourites and the selected
+  /// server with it.
+  void removeSubscriptionLater(String id, {Duration grace = const Duration(seconds: 8)}) {
+    final at = subscriptions.indexWhere((s) => s.id == id);
+    if (at < 0) return;
+    final sub = subscriptions[at];
+    _removingSubs.add(id);
+    subscriptions = [...subscriptions]..removeAt(at);
+    _notify();
+    // Whichever comes first, the undo or the time, takes the id out.
+    toast(tr('app.sub.removed', {'name': sub.displayName}), ToastKind.info, (
+      tr('servers.undo'),
+      () {
+        if (!_removingSubs.remove(id)) return;
+        subscriptions = [...subscriptions]..insert(min(at, subscriptions.length), sub);
+        _notify();
+      },
+    ));
+    Timer(grace, () {
+      if (_removingSubs.remove(id)) removeSubscription(id);
+    });
+  }
+
   Future<void> removeSubscription(String id) => _act(() async {
     await backend.call('DELETE', '/v1/subscriptions/$id');
     subscriptions = subscriptions.where((s) => s.id != id).toList();
