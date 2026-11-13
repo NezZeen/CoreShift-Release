@@ -85,13 +85,7 @@ func (s *Store) load(ctx context.Context, sub *Subscription, content string) err
 	if content != "" {
 		f.Result, err = subscription.Parse([]byte(content))
 	} else {
-		s.fetchMu.Lock()
-		ua := sub.UserAgent
-		if ua == "" {
-			ua = s.Settings().Updates.UserAgent
-		}
-		f, err = s.opts.fetch(ctx, sub.URL, ua, sub.HWIDScope != HWIDPanel)
-		s.fetchMu.Unlock()
+		f, err = s.fetchLocked(ctx, sub)
 		if err != nil && len(f.Nodes) == 0 {
 			// A panel that sent a message instead of servers (subscription
 			// expired, device limit) still says until when and where its
@@ -117,6 +111,18 @@ func (s *Store) load(ctx context.Context, sub *Subscription, content string) err
 	sub.UpdatedAt = s.opts.now()
 	sub.CheckedAt, sub.LastError = sub.UpdatedAt, ""
 	return nil
+}
+
+// fetchLocked downloads sub with the fetch lock held; the lock is released
+// even if the fetch panics, so a recovered refresh cannot wedge later ones.
+func (s *Store) fetchLocked(ctx context.Context, sub *Subscription) (subscription.Fetched, error) {
+	s.fetchMu.Lock()
+	defer s.fetchMu.Unlock()
+	ua := sub.UserAgent
+	if ua == "" {
+		ua = s.Settings().Updates.UserAgent
+	}
+	return s.opts.fetch(ctx, sub.URL, ua, sub.HWIDScope != HWIDPanel)
 }
 
 func infoOf(i subscription.Info) Info {
