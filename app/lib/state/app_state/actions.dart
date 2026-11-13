@@ -400,6 +400,36 @@ extension AppStateActions on AppState {
     }
   }
 
+  /// The parts of the settings «Вернуть настройки по умолчанию» puts back
+  /// as on a fresh install: the connection, DNS, the cores and the
+  /// subscriptions' updates. The rules, the subscriptions and the app's own
+  /// preferences stay.
+  static const resetParts = ['tun', 'ipv6', 'dns', 'cores', 'updates'];
+
+  /// «Вернуть настройки по умолчанию»: [resetParts] and the system proxy as
+  /// the service has them on a fresh install (GET /v1/settings/defaults).
+  /// Returns the error said to the user, if any.
+  Future<String?> resetSettings() async {
+    Json defaults;
+    try {
+      defaults = await backend.call('GET', '/v1/settings/defaults') as Json;
+    } catch (e) {
+      // A service before 0.11.2 does not know the defaults' address.
+      final msg = e is ApiError && e.status == 404 ? tr('app.reset.old') : humanError('$e');
+      toast(msg, ToastKind.err);
+      return msg;
+    }
+    final err = await updateSettings((s) {
+      for (final k in resetParts) {
+        if (defaults.containsKey(k) && s.containsKey(k)) s[k] = defaults[k];
+      }
+      final proxy = s['proxy'], fresh = defaults['proxy'];
+      if (proxy is Map && fresh is Map && fresh.containsKey('system')) proxy['system'] = fresh['system'];
+    });
+    if (err == null) toast(tr('app.reset.done'), ToastKind.ok);
+    return err;
+  }
+
   Future<void> _reloadInfo() async {
     try {
       info = DaemonInfo.fromJson(await backend.call('GET', '/v1/info') as Json);

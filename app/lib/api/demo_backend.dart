@@ -49,6 +49,9 @@ class DemoBackend implements Backend {
   bool mobileData = false;
   final Map<String, String> _versions = {'xray': '26.3.27', 'sing-box': '1.14.2', 'mihomo': '1.19.31'};
 
+  /// The settings it started with: its fresh install (GET /v1/settings/defaults).
+  late final Json _defaults;
+
   Json _settings = {
     'tun': true,
     'ipv6': true,
@@ -175,6 +178,7 @@ class DemoBackend implements Backend {
   DemoBackend({bool empty = false, bool android = false}) {
     _android = android;
     if (android) _settings['cores']['latency_test'] = 'ping';
+    _defaults = jsonDecode(jsonEncode(_settings)) as Json;
     // A fresh install has nothing behind it, as the engine's: no traffic
     // counted, no earlier session in the journal.
     if (empty) return;
@@ -1017,6 +1021,8 @@ class DemoBackend implements Backend {
         return _statusJson();
       case 'GET /settings':
         return jsonDecode(jsonEncode(_settings));
+      case 'GET /settings/defaults':
+        return jsonDecode(jsonEncode(_defaults));
       case 'PUT /settings':
         final dns = (b['dns'] as Map?)?['remote'] as String? ?? '';
         if (!RegExp(r'^(https?|tls|udp|tcp|quic|h3)://|^\d').hasMatch(dns)) {

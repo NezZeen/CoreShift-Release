@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"slices"
 	"strings"
@@ -152,6 +153,21 @@ func TestAPISubscriptionLifecycle(t *testing.T) {
 	// Removing the subscription leaves the running connection alone.
 	if st := h.svc.Status(); st.State != Connected {
 		t.Errorf("status after delete = %+v", st)
+	}
+}
+
+func TestAPISettingsDefaults(t *testing.T) {
+	_, srv := newStoreAPI(t, nil)
+	var set store.Settings
+	if code := callJSON(t, srv, "PUT", "/v1/settings", map[string]any{"tun": false}, nil); code != http.StatusOK {
+		t.Fatalf("put: %d", code)
+	}
+	if code := callJSON(t, srv, "GET", "/v1/settings/defaults", nil, &set); code != http.StatusOK || !reflect.DeepEqual(set, store.Defaults()) {
+		t.Fatalf("defaults: %d %+v", code, set)
+	}
+	// Only answered: the saved settings stay as they are.
+	if code := callJSON(t, srv, "GET", "/v1/settings", nil, &set); code != http.StatusOK || set.TUN {
+		t.Errorf("settings after asking for the defaults: %d tun=%v", code, set.TUN)
 	}
 }
 
