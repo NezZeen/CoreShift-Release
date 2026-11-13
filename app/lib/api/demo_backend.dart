@@ -164,8 +164,8 @@ class DemoBackend implements Backend {
     return {'days': all.sublist(all.length - n.clamp(1, all.length))};
   }
 
-  /// [empty] starts as a fresh install, without subscriptions and a chosen
-  /// server, for the first-run wizard (`--dart-define=DEMO_EMPTY=true`).
+  /// [empty] starts as a fresh install, without subscriptions, a chosen
+  /// server, traffic or a journal, for the first-run wizard (`--dart-define=DEMO_EMPTY=true`).
   ///
   /// [android] starts with the phone's way to test latency, a TCP ping; the
   /// desktop's goes through the server, as the engine's defaults do.
@@ -175,9 +175,11 @@ class DemoBackend implements Backend {
   DemoBackend({bool empty = false, bool android = false}) {
     _android = android;
     if (android) _settings['cores']['latency_test'] = 'ping';
+    // A fresh install has nothing behind it, as the engine's: no traffic
+    // counted, no earlier session in the journal.
+    if (empty) return;
     _history.addAll(_makeHistory());
     _seedJournal();
-    if (empty) return;
     _subs.add(
       _makeSub(
         'a1b2c3',
