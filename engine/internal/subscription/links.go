@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"coreshift/engine/internal/node"
 )
@@ -64,6 +66,7 @@ func parseLink(link string) (node.Node, error) {
 
 // finish fills defaults shared by every source format and validates.
 func finish(n *node.Node) error {
+	n.Name = cleanName(n.Name)
 	if n.Transport.Network == node.NetTCP {
 		n.Transport.Network = ""
 	}
@@ -76,6 +79,33 @@ func finish(n *node.Node) error {
 		n.Name = fmt.Sprintf("%s:%d", n.Server, n.Port)
 	}
 	return nil
+}
+
+// maxNodeName is how many characters of a server's name are kept.
+const maxNodeName = 256
+
+// cleanName makes a server's name one line fit for a list: line breaks and
+// tabs become spaces, control and invisible formatting characters (text
+// direction overrides among them) go, except the joiners emoji are built
+// with, and a name too long to show is cut.
+func cleanName(s string) string {
+	s = strings.ToValidUTF8(s, "")
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case r == '\u200c' || r == '\u200d':
+			return r
+		case unicode.IsSpace(r):
+			return ' '
+		case unicode.IsControl(r) || unicode.Is(unicode.Cf, r):
+			return -1
+		}
+		return r
+	}, s)
+	s = strings.Join(strings.Fields(s), " ")
+	if utf8.RuneCountInString(s) > maxNodeName {
+		s = strings.TrimSpace(string([]rune(s)[:maxNodeName-1])) + "…"
+	}
+	return s
 }
 
 // linkParts is a share link split without net/url, which rejects the port

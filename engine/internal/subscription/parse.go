@@ -7,7 +7,6 @@
 package subscription
 
 import (
-	"bufio"
 	"bytes"
 	"encoding/json"
 	"errors"
@@ -129,6 +128,9 @@ func Parse(body []byte) (res Result, err error) {
 		res, err = parseClash(body)
 	default:
 		dec, derr := decodeBase64(string(body))
+		if derr != nil {
+			dec, derr = decodeBase64(base64Block(string(body)))
+		}
 		if derr != nil || !looksLikeLinks(bytes.TrimSpace(dec)) {
 			return Result{}, errors.New("unrecognized subscription format")
 		}
@@ -148,26 +150,112 @@ func Parse(body []byte) (res Result, err error) {
 	return res, nil
 }
 
-// looksLikeLinks reports whether the first line that is not blank or a
-// comment is a share link.
+// linkProbeLines is how many lines looksLikeLinks reads for a share link:
+// providers put a greeting, Shadowrocket's STATUS= / REMARKS= or a
+// generator's note above the links.
+const linkProbeLines = 20
+
+// looksLikeLinks reports whether the body is a list of share links: the
+// first line that is not blank or a comment is one, or one of the next few
+// is a link of a proxy scheme (not http, which a note may well quote).
 func looksLikeLinks(b []byte) bool {
-	var line string
-	for rest := string(b); rest != ""; {
-		line, rest, _ = strings.Cut(rest, "\n")
-		if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+	seen := 0
+	for _, line := range splitLines(string(b)) {
+		if line = strings.TrimSpace(line); line == "" || isComment(line) {
+			continue
+		}
+		scheme, ok := linkScheme(line)
+		if ok && (seen == 0 || proxySchemes[scheme]) {
+			return true
+		}
+		if seen++; seen >= linkProbeLines {
 			break
 		}
 	}
+	return false
+}
+
+// proxySchemes are the share link schemes known to carry a server, ours
+// and the ones panels emit that we do not support yet.
+var proxySchemes = map[string]bool{
+	"vless": true, "vmess": true, "trojan": true, "ss": true, "ssr": true,
+	"hysteria2": true, "hy2": true, "hysteria": true, "tuic": true, "anytls": true,
+	"wireguard": true, "wg": true, "socks": true, "socks5": true,
+}
+
+// linkScheme returns the lower-case scheme of a "scheme://…" line.
+func linkScheme(line string) (string, bool) {
 	scheme, _, ok := strings.Cut(line, "://")
-	if !ok || scheme == "" {
-		return false
+	if !ok || scheme == "" || len(scheme) > 16 {
+		return "", false
 	}
 	for _, r := range scheme {
 		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+			return "", false
+		}
+	}
+	return strings.ToLower(scheme), true
+}
+
+// isHeaderLine reports a "KEY=value" line, as Shadowrocket's STATUS= and
+// REMARKS= that panels put above the links.
+func isHeaderLine(line string) bool {
+	key, _, ok := strings.Cut(line, "=")
+	if !ok || key == "" || strings.Contains(line, "://") {
+		return false
+	}
+	for _, r := range key {
+		if !(r >= 'A' && r <= 'Z' || r == '_' || r == '-') {
 			return false
 		}
 	}
 	return true
+}
+
+// skipKind is what Skipped.Kind shows for a proxy type read from the
+// subscription: the type when it looks like one, else "unknown", so no
+// stray value (a password in the wrong field) is kept or shown.
+func skipKind(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if s == "" || len(s) > 20 {
+		return "unknown"
+	}
+	for _, r := range s {
+		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
+			return "unknown"
+		}
+	}
+	return s
+}
+
+func isComment(line string) bool {
+	return strings.HasPrefix(line, "#") || strings.HasPrefix(line, "//")
+}
+
+// splitLines splits on "\n", "\r\n" and a lone "\r" (classic Mac), with no
+// limit on a line's length: the body already has one.
+func splitLines(s string) []string {
+	return strings.FieldsFunc(s, func(r rune) bool { return r == '\n' || r == '\r' })
+}
+
+// base64Block returns the longest run of lines that consist of base64
+// characters only, for a base64 body a provider wrapped in a greeting or a
+// trailing note.
+func base64Block(s string) string {
+	var best, cur []string
+	size, curSize := 0, 0
+	for _, line := range splitLines(s) {
+		line = strings.TrimSpace(line)
+		if line != "" && strings.Trim(line, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=_-") == "" {
+			cur, curSize = append(cur, line), curSize+len(line)
+			if curSize > size {
+				best, size = cur, curSize
+			}
+			continue
+		}
+		cur, curSize = nil, 0
+	}
+	return strings.Join(best, "")
 }
 
 func looksLikeClash(b []byte) bool {
@@ -176,19 +264,26 @@ func looksLikeClash(b []byte) bool {
 
 func parseLinks(b []byte) Result {
 	res := Result{Format: FormatLinks}
-	sc := bufio.NewScanner(bytes.NewReader(b))
-	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	idx := 0
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "//") {
+	started := false
+	for _, line := range splitLines(string(b)) {
+		if line = strings.TrimSpace(line); line == "" || isComment(line) || isHeaderLine(line) {
 			continue
 		}
+		scheme, isLink := linkScheme(line)
+		if !isLink && !started {
+			continue // a greeting or note above the links
+		}
+		started = true
 		idx++
 		n, err := ParseLink(line)
 		if err != nil {
-			scheme, _, _ := strings.Cut(line, "://")
-			res.skip(Skipped{Index: idx, Kind: strings.ToLower(scheme), Reason: unwrapScheme(err)})
+			// Never the line itself: it may be a link with a typo, carrying
+			// a password.
+			if !isLink {
+				scheme = "unknown"
+			}
+			res.skip(Skipped{Index: idx, Kind: scheme, Reason: unwrapScheme(err)})
 			continue
 		}
 		res.Nodes = append(res.Nodes, n)
@@ -217,7 +312,7 @@ func parseClash(b []byte) (Result, error) {
 		f := fields(p)
 		n, err := safely(func() (node.Node, error) { return clashProxy(f) })
 		if err != nil {
-			res.skip(Skipped{Index: i + 1, Kind: f.str("type"), Reason: err.Error()})
+			res.skip(Skipped{Index: i + 1, Kind: skipKind(f.str("type")), Reason: err.Error()})
 			continue
 		}
 		res.Nodes = append(res.Nodes, n)
@@ -255,7 +350,7 @@ func parseJSON(b []byte) (Result, error) {
 		}
 		n, err := safely(func() (node.Node, error) { return singBoxOutbound(o) })
 		if err != nil {
-			res.skip(Skipped{Index: i + 1, Kind: typ, Reason: err.Error()})
+			res.skip(Skipped{Index: i + 1, Kind: skipKind(typ), Reason: err.Error()})
 			continue
 		}
 		res.Nodes = append(res.Nodes, n)
