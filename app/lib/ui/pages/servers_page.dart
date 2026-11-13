@@ -86,6 +86,19 @@ class _ServersPageState extends State<ServersPage> {
 
   void _picked() => setState(() {});
 
+  /// Whether the phone's swipe hint shows: on the first visit only, and
+  /// until the user swipes, picks or closes it. Seen once it counts as
+  /// read ('seen'), so it no longer pushes the servers down the screen on
+  /// every visit after; used or closed, the pref is true.
+  bool? _hint;
+  bool _hintOnce() {
+    if (_hint == null) {
+      _hint = s.prefs[serverHintPref] == null;
+      if (_hint!) WidgetsBinding.instance.addPostFrameCallback((_) => s.setPref(serverHintPref, 'seen'));
+    }
+    return _hint! && s.prefs[serverHintPref] != true;
+  }
+
   /// The search's text, cleared when the selected server is shown.
   final _search = TextEditingController();
 
@@ -422,7 +435,8 @@ class _ServersPageState extends State<ServersPage> {
     final speed = !s.speedSupported
         ? null
         : Btn(
-            label: compact ? null : (testing ? tr('servers.speed.stop') : tr('servers.speed.button')),
+            // A phone names it too: a lone arrow down read as «download the list».
+            label: testing ? (compact ? null : tr('servers.speed.stop')) : tr('servers.speed.button'),
             icon: testing ? Icons.stop_rounded : Icons.download_rounded,
             small: !compact,
             tooltip: testing ? tr('servers.speed.stop_tip') : tr('servers.speed.start_tip', {'n': rows.length}),
@@ -430,7 +444,8 @@ class _ServersPageState extends State<ServersPage> {
           );
     final Widget toolbar;
     if (compact) {
-      // A phone: the search with the ping as an icon, then the filters.
+      // A phone: the search with the ping and the speed under short
+      // names (icons alone were taken one for the other), then the filters.
       toolbar = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -438,7 +453,7 @@ class _ServersPageState extends State<ServersPage> {
             children: [
               Expanded(child: search),
               const SizedBox(width: 8),
-              Btn(icon: ping.icon, tooltip: ping.tooltip, loading: ping.loading, onPressed: ping.onPressed),
+              Btn(label: tr('servers.ping.short'), icon: ping.icon, tooltip: ping.tooltip, loading: ping.loading, onPressed: ping.onPressed),
               if (speed != null) ...[const SizedBox(width: 8), speed],
             ],
           ),
@@ -510,7 +525,7 @@ class _ServersPageState extends State<ServersPage> {
           ],
         ),
         if (testing) ...[const SizedBox(height: 10), _SpeedBar(state: s)],
-        if (compact && rows.isNotEmpty && s.prefs[serverHintPref] != true) _SwipeHint(onClose: () => s.setPref(serverHintPref, true)),
+        if (compact && rows.isNotEmpty && _hintOnce()) _SwipeHint(onClose: () => s.setPref(serverHintPref, true)),
         // Kept while picking, only idle: gone, it would move the rows under
         // the finger.
         if (current != null) ...[

@@ -314,7 +314,11 @@ class _Fact extends StatelessWidget {
   final String note;
   final Color? color;
   final double? progress;
-  const _Fact({required this.label, required this.value, this.note = '', this.color, this.progress});
+
+  /// The note on the value's line, as the traffic's «из 500 ГБ»: a phone's
+  /// card is a line shorter, and the servers start higher.
+  final bool inline;
+  const _Fact({required this.label, required this.value, this.note = '', this.color, this.progress, this.inline = false});
 
   @override
   Widget build(BuildContext context) {
@@ -331,7 +335,7 @@ class _Fact extends StatelessWidget {
                 text: value,
                 style: figures(17, weight: FontWeight.w600, color: color == null ? p.text : p.ink(color!)),
               ),
-              if (note.isNotEmpty && progress != null)
+              if (note.isNotEmpty && (progress != null || inline))
                 TextSpan(
                   text: ' $note',
                   style: TextStyle(fontSize: 12, color: p.muted),
@@ -348,7 +352,7 @@ class _Fact extends StatelessWidget {
             child: LinearProgressIndicator(value: progress, minHeight: 5, backgroundColor: p.surface3, color: color ?? accent),
           ),
         ],
-        if (note.isNotEmpty && progress == null)
+        if (note.isNotEmpty && progress == null && !inline)
           Text(
             note,
             style: TextStyle(fontSize: 11.5, color: p.muted),
