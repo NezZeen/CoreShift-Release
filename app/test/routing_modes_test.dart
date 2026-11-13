@@ -122,6 +122,38 @@ void main() {
     });
   }
 
+  testWidgets('the rules page: the ad block said, services in «Всегда через VPN», lists kept for the other mode', (tester) async {
+    final state = await pumpApp(tester, const Size(1400, 900));
+    await go(tester, 'Правила');
+    // «Российские сайты напрямую» is on in the demo: no «everything through the VPN».
+    expect(find.text('Своих исключений пока нет'), findsOneWidget);
+    expect(find.textContaining('всё идёт через VPN'), findsNothing);
+
+    // The ad block is said, with no switch (taken out for rework).
+    expect(find.byKey(const ValueKey('ads-row')), findsOneWidget);
+
+    // The popular services, folded under «Всегда через VPN».
+    await tester.ensureVisible(find.text('Всегда через VPN'));
+    await tester.tap(find.text('Всегда через VPN'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('YouTube'));
+    await tester.tap(find.text('YouTube'));
+    await wait(tester);
+    expect(state.setting<List>('routing.proxy_domains', const []), contains('youtube.com'));
+
+    // «Только выбранное»: the «без VPN» lists are said to be kept.
+    await tester.runAsync(() => state.updateSettings((x) => x['routing']['direct_apps'] = ['qbittorrent.exe']));
+    await tester.ensureVisible(find.text('Только выбранное').first);
+    await tester.tap(find.text('Только выбранное').first);
+    await wait(tester);
+    expect(state.setting('routing.mode', ''), 'selected', reason: 'YouTube is chosen: nothing to ask');
+    expect(find.textContaining('Ваши сайты и программы без VPN (1) сохранены'), findsOneWidget);
+    // The ad block is said in this mode too.
+    expect(find.byKey(const ValueKey('ads-row')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('«Все приложения через VPN» off asks, offering the system proxy', (tester) async {
     final state = await pumpApp(tester, const Size(1400, 900));
     await go(tester, 'Настройки');

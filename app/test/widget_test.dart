@@ -607,6 +607,9 @@ void main() {
     expect(find.text('Популярные сервисы'), findsNothing);
 
     await tester.tap(find.text('Только выбранное'));
+    await tester.pump();
+    // Nothing is chosen yet, which would send everything direct: asked.
+    await tester.tap(find.text('Переключить'));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
     expect(state.setting('routing.mode', ''), 'selected');
@@ -621,6 +624,7 @@ void main() {
     await tester.pump();
     expect(list('proxy_domains'), contains('telegram.org'));
     expect(list('proxy_ips'), containsAll(['91.108.4.0/22', '149.154.160.0/20', '2001:67c:4e8::/48']));
+    await tester.ensureVisible(find.text('Discord'));
     await tester.tap(find.text('Discord'));
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
