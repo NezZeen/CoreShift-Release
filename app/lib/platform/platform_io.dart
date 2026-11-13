@@ -348,7 +348,9 @@ class HttpBackend implements Backend {
         final decoded = text.trim().isEmpty ? null : jsonDecode(text);
         if (resp.statusCode >= 400) {
           final msg = decoded is Map && decoded['error'] is String ? decoded['error'] as String : 'HTTP ${resp.statusCode}';
-          throw ApiError(resp.statusCode, msg);
+          final code = decoded is Map && decoded['error_code'] is String ? decoded['error_code'] as String : '';
+          final args = decoded is Map && decoded['error_args'] is Map ? (decoded['error_args'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
+          throw ApiError(resp.statusCode, msg, code: code, args: args);
         }
         return decoded;
       } on SocketException {

@@ -219,7 +219,7 @@ class _AppPickerState extends State<_AppPicker> {
       final apps = await widget.state.runningApps();
       if (mounted) setState(() => _apps = apps);
     } catch (e) {
-      if (mounted) setState(() => _error = humanError('$e'));
+      if (mounted) setState(() => _error = humanApiError(e));
     }
   }
 

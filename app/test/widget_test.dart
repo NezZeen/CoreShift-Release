@@ -224,7 +224,7 @@ void main() {
     expect(speedTestError('download: 429 Too Many Requests'), contains('ограничил'));
     expect(speedTestError('upload: nothing went through'), contains('отдачу'));
     expect(speedTestError('download: EOF'), isNot(contains('ядра')));
-    expect(humanError('xray: download: EOF'), contains('ядра'));
+    expect(humanError('xray: download: EOF'), contains('GitHub'));
   });
 
   test('daemon errors read as Russian', () {
@@ -239,7 +239,9 @@ void main() {
       contains('Порт 17890'),
     );
     expect(humanError('every compatible core failed: sing-box: listen address 127.0.0.1:17890 is already in use'), contains('занят'));
-    expect(humanError('something new'), 'something new');
+    // Not known: no English for a Russian reader, the journal has it.
+    expect(humanError('something new'), 'Что-то пошло не так. Подробности в журнале.');
+    expect(journalError('something new'), 'something new');
   });
 
   testWidgets('speed graph fills while connected', (tester) async {
@@ -1905,12 +1907,13 @@ void main() {
     // The cause a translation sends to the journal for is in the journal.
     expect(
       journalError('start TUN layer: wintun: access denied'),
-      'Не удалось создать сетевой адаптер VPN. Подробности: start TUN layer: wintun: access denied',
+      allOf(startsWith('Не удалось создать сетевой адаптер VPN.'), endsWith(' Подробности: start TUN layer: wintun: access denied')),
     );
     final (title, body) = AppState.serverProblemText('unknown', 'Финляндия');
     expect(title, 'Связь через «Финляндия» не проходит');
     expect(body, contains('виноват сервер или сеть'));
-    await tester.pump(const Duration(seconds: 6));
+    // A long error stays up longer, to be read to its end.
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets('a rule set that was not updated or was damaged still works: no toast', (tester) async {
@@ -1925,7 +1928,8 @@ void main() {
     // One that could not be had at all: its sites go through the tunnel.
     state.injectEvent(Event(time: t, kind: 'rules', reason: 'geoip-ru', error: 'база geoip-ru не загрузилась, её сайты пойдут через туннель: offline'));
     expect(state.toasts.single.message, contains('не загрузились'));
-    await tester.pump(const Duration(seconds: 6));
+    // A long error stays up longer, to be read to its end.
+    await tester.pump(const Duration(seconds: 10));
   });
 
   testWidgets('the journal on a phone: the title first, the search under it', (tester) async {

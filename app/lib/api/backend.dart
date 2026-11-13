@@ -23,7 +23,13 @@ abstract class Backend {
 class ApiError implements Exception {
   final int status;
   final String message;
-  const ApiError(this.status, this.message);
+
+  /// A sentence of CoreShift's own (engine/internal/msg): its code and
+  /// arguments, for the app to say it in its language; [message] is then
+  /// its Russian. Empty for any other error.
+  final String code;
+  final Map<String, dynamic> args;
+  const ApiError(this.status, this.message, {this.code = '', this.args = const {}});
 
   @override
   String toString() => message;

@@ -1,3 +1,4 @@
+import '../api/backend.dart';
 import '../l10n/engine_strings.dart';
 import '../l10n/strings.dart';
 import '../platform/platform.dart' as platform;
@@ -9,6 +10,13 @@ String humanCodedError(String code, Map<String, dynamic> args, String raw) {
   final t = code.isEmpty ? null : engineMessage(code, args);
   return t == null ? humanError(raw) : sentence(t);
 }
+
+/// [humanCodedError] of a failed request: the service's answer with its
+/// code, or any other error by its text.
+String humanApiError(Object e) => e is ApiError ? humanCodedError(e.code, e.args, e.message) : humanError('$e');
+
+/// [journalCodedError] of a failed request.
+String journalApiError(Object e) => e is ApiError ? journalCodedError(e.code, e.args, e.message) : journalError('$e');
 
 /// [humanCodedError] for the journal: as the engine says it, else
 /// [journalError].
@@ -48,108 +56,260 @@ String speedTestError(String raw) {
 }
 
 /// Turns the daemon's English errors into the app's language a user can act
-/// on. The journal keeps the original text; this is for toasts, dialogs and
-/// status.
+/// on. The journal keeps the original text ([journalError]); this is for
+/// toasts, dialogs and status. A text it does not know is not shown in
+/// English to a Russian reader: «Что-то пошло не так», and the journal has
+/// it as it came.
 String humanError(String raw) {
   final e = raw.trim();
   if (e.isEmpty) return e;
+  final known = _human(e);
+  if (known != null) return known.text;
+  // Said in Russian by the service, as a line of its journal: a sentence here.
+  if (_cyrillic.hasMatch(e)) return _russianLine.hasMatch(e) ? sentence(e) : e;
+  return lang == Lang.ru ? tr('err.unknown') : e;
+}
+
+/// Whether [humanError] knows [raw]: false where it says «Что-то пошло не
+/// так» or passes the text on as it came.
+bool knownError(String raw) => _human(raw.trim()) != null;
+
+/// A known error's words, and whether the journal should keep the
+/// original beside them: what each core answered, the system's own error.
+typedef _Known = ({String text, bool details});
+
+_Known _say(String text, {bool details = false}) => (text: text, details: details);
+
+_Known? _human(String e) {
+  if (e.isEmpty) return null;
   final low = e.toLowerCase();
   bool has(String s) => low.contains(s);
 
   final settings = _settingsErrors(e);
-  if (settings != null) return settings;
+  if (settings != null) return _say(settings);
 
   final panelMsg = RegExp(r'the panel sent a message instead of servers: (.+)$', caseSensitive: false).firstMatch(e);
-  if (panelMsg != null) return tr('err.panelMessage', {'msg': panelMsg.group(1)});
+  if (panelMsg != null) return _say(tr('err.panelMessage', {'msg': panelMsg.group(1)}));
 
   final status = RegExp(r'server returned (\d{3})').firstMatch(e);
   if (status != null) {
     final code = int.parse(status.group(1)!);
-    return switch (code) {
+    return _say(switch (code) {
       401 || 403 => tr('err.panel.denied', {'code': code}),
       404 => tr('err.panel.notFound'),
       429 => tr('err.panel.tooMany'),
       >= 500 => tr('err.panel.down', {'code': code}),
       _ => tr('err.panel.other', {'code': code}),
-    };
+    });
   }
 
   if (has('fetch subscription')) {
-    if (has('no such host')) return tr('err.fetch.noHost');
-    if (has('timeout') || has('deadline exceeded')) return tr('err.fetch.timeout');
-    if (has('certificate') || has('x509') || has('tls')) return tr('err.fetch.tls');
-    if (has('larger than')) return tr('err.fetch.tooLarge');
-    return tr('err.fetch.noLink');
+    if (has('no such host')) return _say(tr('err.fetch.noHost'));
+    if (has('timeout') || has('deadline exceeded')) return _say(tr('err.fetch.timeout'));
+    if (has('certificate') || has('x509') || has('tls')) return _say(tr('err.fetch.tls'));
+    if (has('larger than')) return _say(tr('err.fetch.tooLarge'));
+    return _say(tr('err.fetch.noLink'), details: true);
   }
 
-  if (has('servers are already added')) return tr('err.serversAlready');
-  if (has('already added')) return tr('err.subAlready');
+  if (has('servers are already added')) return _say(tr('err.serversAlready'));
+  if (has('already added')) return _say(tr('err.subAlready'));
   if (has('invalid subscription url') || has('subscription url starts with') || has('url cannot contain spaces')) {
-    return tr('err.badSubUrl');
+    return _say(tr('err.badSubUrl'));
   }
-  if (has('subscription is empty')) return tr('err.subEmpty');
+  if (has('subscription is empty')) return _say(tr('err.subEmpty'));
   if (has('no usable nodes') || has('unrecognized subscription format')) {
-    return tr('err.noUsableNodes');
+    return _say(tr('err.noUsableNodes'), details: true);
   }
-  if (has('no node selected')) return tr('err.noNodeSelected');
-  if (has('is no longer in its subscription')) return tr('err.nodeGone');
-  if (has('nothing to reconnect')) return tr('err.nothingToReconnect');
+  // What the panel sent (subscription/xray.go, parse.go).
+  if (has('remnawave template')) return _say(tr('err.subTemplate'));
+  // A server's link pasted or opened (subscription/links.go, node.go):
+  // the scheme said first, "vless: missing uuid".
+  if (has('not a node link')) return _say(tr('err.link.isSub'));
+  if (low == 'not a share link') return _say(tr('err.link.notLink'));
+  final scheme = RegExp(r'^unsupported scheme "([^"]*)"$').firstMatch(e);
+  if (scheme != null) return _say(tr('err.link.scheme', {'scheme': scheme[1]}));
+  if (RegExp(
+    r'^(?:[a-z0-9]+: )?(?:missing (?:server|port|or invalid port|uuid|password|cipher|private key)|reality: missing public key|unsupported (?:transport|security)|malformed ipv6|payload is neither|invalid json payload|legacy payload|userinfo is not base64|invalid address|invalid reserved|unknown protocol)',
+  ).hasMatch(low)) {
+    return _say(tr('err.link.broken'), details: true);
+  }
+  if (low.startsWith('invalid json') || low.startsWith('invalid clash yaml')) return _say(tr('err.subBroken'), details: true);
+  // The store's own refusals (store/fetch.go, edit.go, hidden.go).
+  if (has('a pasted list has nothing to refresh')) return _say(tr('err.sub.pastedRefresh'));
+  if (has('a pasted list has no url')) return _say(tr('err.sub.pastedNoUrl'));
+  if (has('come from its panel')) return _say(tr('err.sub.fromPanel'));
+  if (has('too many hidden servers')) return _say(tr('err.sub.tooManyHidden'));
+  if (low == 'no such subscription') return _say(tr('err.sub.gone'));
+  if (has('subscription has no node')) return _say(tr('err.nodeGone'));
+  // The service without its data, or the window it does not let in.
+  if (has('runs without a store') || low == 'no store' || low.startsWith('store: ')) return _say(tr('err.noStore'), details: true);
+  if (low == 'missing or wrong token' || low == 'forbidden host') return _say(tr('err.apiAccess'), details: true);
+
+  if (has('no node selected')) return _say(tr('err.noNodeSelected'));
+  if (has('is no longer in its subscription')) return _say(tr('err.nodeGone'));
+  if (has('nothing to reconnect')) return _say(tr('err.nothingToReconnect'));
   // The core's local port: taken by another program, or reserved by
   // Windows for Hyper-V, WSL or Docker (netsh int ipv4 show
   // excludedportrange protocol=tcp), which changes after a reboot.
-  if (has('already in use') || has('forbidden by its access permissions') || has('only one usage of each socket address')) {
+  // "another program holds it": a core's port answered, but not from it
+  // (supervisor/launch.go).
+  if (_portTaken(low)) {
     final port = RegExp(r'127\.0\.0\.1:(\d+)').firstMatch(e)?.group(1) ?? '17890';
-    if (platform.isAndroid) return tr('err.port.android', {'port': port});
-    if (platform.isLinux) return tr('err.port.linux', {'port': port});
-    return tr('err.port.windows', {'port': port});
+    final text = platform.isAndroid
+        ? tr('err.port.android', {'port': port})
+        : platform.isLinux
+        ? tr('err.port.linux', {'port': port})
+        : tr('err.port.windows', {'port': port});
+    return _say(text, details: true);
   }
   // Android's VpnService (engine/mobile).
-  if (has('android turned the vpn off')) return tr('err.android.off');
-  if (has('vpn permission is not granted')) return tr('err.android.noPermission');
-  if (has('the vpn service did not start')) return tr('err.android.notStarted');
-  if (has('the network reported no dns servers')) return tr('err.android.noDns');
-  if (has('every compatible core failed')) return tr('err.coresFailed');
-  if (has('tun mode needs the sing-box')) return tr('err.tunNeedsSingbox');
-  if (has('tun layer stopped')) return tr('err.tunStopped');
-  if (has('start tun layer')) return tr('err.tunStart');
-  if (has('redirect system dns')) return tr('err.dnsRedirect', {'os': platform.isLinux ? tr('err.os.system') : 'Windows'});
+  if (has('android turned the vpn off')) return _say(tr('err.android.off'));
+  if (has('vpn permission is not granted')) return _say(tr('err.android.noPermission'));
+  if (has('the vpn service did not start')) return _say(tr('err.android.notStarted'));
+  if (has('the network reported no dns servers')) return _say(tr('err.android.noDns'));
+  // No core takes the server: one switched on alone and missing, or none
+  // of those installed knows its protocol or transport.
+  final manual = RegExp(r'no installed core supports this node: "([^"]+)" is not installed').firstMatch(e);
+  if (manual != null) return _say(tr('err.noCoreManual', {'core': manual[1]}), details: true);
+  if (has('no installed core supports this node')) return _say(tr('err.noCore'), details: true);
+  // Every core tried: the server did not answer, or answered and turned
+  // the connection down (a REALITY key that is not the server's).
+  if (has('every compatible core failed')) {
+    if (_rejected.any(has)) return _say(tr('err.serverRejects'), details: true);
+    return _say(tr('err.coresFailed'), details: true);
+  }
+  if (has('tun mode needs the sing-box')) return _say(tr('err.tunNeedsSingbox'));
+  if (has('tun layer stopped')) return _say(tr('err.tunStopped'), details: true);
+  if (has('start tun layer')) return _say(tr(platform.isLinux ? 'err.tunStart.linux' : 'err.tunStart'), details: true);
+  if (has('redirect system dns')) {
+    return _say(tr('err.dnsRedirect', {'os': platform.isLinux ? tr('err.os.system') : 'Windows'}), details: true);
+  }
   // Services before 0.7.2; later ones say it in Russian themselves.
   if (has('resolve server')) {
-    if (has('no such host')) return tr('err.resolve.noHost');
-    return tr('err.resolve.noAnswer');
+    if (has('no such host')) return _say(tr('err.resolve.noHost'));
+    return _say(tr('err.resolve.noAnswer'), details: true);
   }
+  // A connection that took its two minutes (service/api.go), or that the
+  // user stopped (service/connect.go).
+  if (low == 'context deadline exceeded') return _say(tr('err.timeout'));
+  if (low == 'context canceled') return _say(tr('err.canceled'));
+  if (low == 'disconnected while connecting') return _say(tr('err.connectCanceled'));
 
   // Cores: returning to the primary, updates.
-  if (has('already on the primary')) return tr('err.core.alreadyPrimary');
-  if (has('not connected')) return tr('err.core.notConnected');
-  if (has('switching right now')) return tr('err.core.switching');
-  if (has('another core is being updated')) return tr('err.core.otherUpdating');
-  if (has('checksum mismatch')) return tr('err.core.checksum');
-  if (has('does not start, kept the old one')) return tr('err.core.notStarted');
+  if (has('already on the primary')) return _say(tr('err.core.alreadyPrimary'));
+  if (has('not connected')) return _say(tr('err.core.notConnected'));
+  if (has('switching right now')) return _say(tr('err.core.switching'));
+  if (has('another core is being updated')) return _say(tr('err.core.otherUpdating'));
+  if (has('checksum mismatch')) return _say(tr('err.core.checksum'));
+  if (has('does not start, kept the old one')) return _say(tr('err.core.notStarted'), details: true);
+  final unknownCore = RegExp(r'unknown core "([^"]*)"').firstMatch(e);
+  if (unknownCore != null) return _say(tr('err.core.unknown', {'core': unknownCore[1]}));
   // Updates of CoreShift itself.
-  if (has('no token for the private releases')) return tr('err.update.noToken');
-  if (has('releases token is invalid or expired')) return tr('err.update.tokenExpired');
-  if (has('no release found, or the token has no access')) return tr('err.update.noRelease');
+  if (has('no token for the private releases')) return _say(tr('err.update.noToken'));
+  if (has('releases token is invalid or expired')) return _say(tr('err.update.tokenExpired'));
+  if (has('no release found, or the token has no access')) return _say(tr('err.update.noRelease'));
   // GitHub out of reach, and its mirror on GitLab too (appupdate.go).
-  if (has('; gitlab: ')) return tr('err.update.noGithubGitlab');
-  if (has('github rate limit')) return tr('err.update.githubRateLater');
-  if (has('update signature')) return tr('err.update.signature');
-  if (has('did not install')) return tr('err.update.notInstalled');
-  if (has('downloaded update changed or is gone')) return tr('err.update.changed');
-  if (has('start the installer')) return tr('err.update.installer');
-  if (has('check for updates')) {
-    if (has('no release has')) return tr('err.update.noneForSystem');
-    if (has('403') || has('429')) return tr('err.update.githubRateHour');
-    return tr('err.update.noGithub');
+  if (has('; gitlab: ')) return _say(tr('err.update.noGithubGitlab'), details: true);
+  if (has('github rate limit')) return _say(tr('err.update.githubRateLater'));
+  if (has('update signature')) return _say(tr('err.update.signature'));
+  if (has('did not install')) return _say(tr('err.update.notInstalled'), details: true);
+  if (has('downloaded update changed or is gone')) return _say(tr('err.update.changed'));
+  if (has('start the installer')) return _say(tr('err.update.installer'), details: true);
+  if (has('self-update is off')) {
+    return _say(tr(platform.isAndroid ? 'settings.update.off.android' : (platform.isLinux ? 'settings.update.off.linux' : 'settings.update.off')));
   }
-  if (has('download:')) return tr('err.update.coreDownload');
-  if (has('no release build for')) return tr('err.update.noCoreBuild');
-  // Said in Russian by the service, as a line of its journal: a sentence here.
-  if (_russianLine.hasMatch(e)) return '${e[0].toUpperCase()}${e.substring(1)}${e.endsWith('.') ? '' : '.'}';
-  return e;
+  if (has('no update is ready to install')) return _say(tr('err.update.notReady'));
+  if (low.startsWith('update manifest')) return _say(tr('err.update.manifest'), details: true);
+  if (low.startsWith('download update: got ')) return _say(tr('err.update.incomplete'));
+  if (low.startsWith('download update:')) return _say(tr('err.update.downloadFailed'), details: true);
+  if (has('check for updates')) {
+    if (has('no release has')) return _say(tr('err.update.noneForSystem'));
+    final gitlab = RegExp(r'GitLab returned (\d{3})').firstMatch(e);
+    if (gitlab != null) return _say(tr('err.update.gitlabStatus', {'code': gitlab[1]}));
+    if (has('403') || has('429')) return _say(tr('err.update.githubRateHour'));
+    return _say(tr('err.update.noGithub'), details: true);
+  }
+  // A core's download names the core first, "xray: download: …"
+  // (coreupdate.go); a speed test's names only its phase.
+  final coreDownload = RegExp(r'^[a-z0-9-]+: download: (.*)$', dotAll: true).firstMatch(low);
+  if (coreDownload != null) {
+    final why = coreDownload[1]!;
+    if (why.startsWith('got ')) return _say(tr('err.update.coreIncomplete'));
+    final code = RegExp(r'^(\d{3}) ').firstMatch(why);
+    if (code != null) return _say(tr('err.update.coreStatus', {'code': code[1]}));
+    if (why.contains('eof') || why.contains('connection reset')) return _say(tr('err.update.coreDownloadBroken'), details: true);
+    return _say(tr('err.update.coreDownload'), details: true);
+  }
+  if (RegExp(r'^(download|upload): ').hasMatch(low)) return _say(speedTestError(e), details: true);
+  if (has('speed test server unreachable')) return _say(tr('err.speed.unreachable'), details: true);
+  if (has('speed test is already running')) return _say(tr('err.speed.running'));
+  if (low == 'no servers to test') return _say(tr('err.speed.noServers'));
+  if (has('no release build for')) return _say(tr('err.update.noCoreBuild'));
+  return null;
 }
 
-final _russianLine = RegExp('^[а-яё]');
+/// A core's port is someone else's (supervisor/launch.go, connect.go).
+bool _portTaken(String low) =>
+    low.contains('already in use') ||
+    low.contains('forbidden by its access permissions') ||
+    low.contains('only one usage of each socket address') ||
+    low.contains('another program holds it') ||
+    low.contains('open the socks port');
+
+/// What a core logs when the server answered and turned it down.
+const _rejected = ['reality: processed invalid connection', 'invalid user', 'authentication failed'];
+
+/// What sort of trouble a failed connection is: the home page's banner
+/// says what helps against it and offers its buttons.
+enum FailKind {
+  /// Another server or a later try may help: the server does not answer,
+  /// or nothing more is known.
+  server,
+
+  /// The server answered and turned the connection down.
+  rejected,
+
+  /// The system: no rights for all apps through the VPN, or no core for it.
+  rights,
+
+  /// The VPN's network adapter would not come up, or stopped.
+  adapter,
+
+  /// Another program holds the local port.
+  port,
+
+  /// No installed core can run this server.
+  noCore,
+}
+
+/// [FailKind] of a failed connection's [code] (engine/internal/msg) and
+/// [raw] text.
+FailKind failKind(String code, String raw) {
+  if (code.startsWith('tun.unavailable.')) return FailKind.rights;
+  if (code.isNotEmpty) return FailKind.server;
+  final low = raw.toLowerCase();
+  if (_portTaken(low)) return FailKind.port;
+  if (low.contains('no installed core supports this node')) return FailKind.noCore;
+  if (low.contains('tun mode needs')) return FailKind.rights;
+  if (low.contains('start tun layer') || low.contains('tun layer stopped')) return FailKind.adapter;
+  if (low.contains('every compatible core failed') && _rejected.any(low.contains)) return FailKind.rejected;
+  return FailKind.server;
+}
+
+/// [text], a sentence of [humanError], to follow a colon in a longer one:
+/// «Не удалось обновить «X»: панель отказала…». A first word that is a name
+/// keeps its capital: GitHub, DNS, Android, CoreShift.
+String errorClause(String text) {
+  if (text.length < 2) return text;
+  final first = text.split(RegExp(r'[\s:,.]')).first;
+  if (RegExp(r'[A-ZА-ЯЁ]').hasMatch(first.substring(1)) || _names.contains(first)) return text;
+  return text[0].toLowerCase() + text.substring(1);
+}
+
+const _names = {'Android', 'Windows', 'Linux', 'CoreShift', 'Cloudflare', 'Wi-Fi'};
+
+final _russianLine = RegExp('^[а-яёА-ЯЁ«]');
+final _cyrillic = RegExp('[а-яёА-ЯЁ]');
 
 /// Android refused CoreShift the VPN (VpnService.prepare, MainActivity.kt).
 /// [unasked]: at once, without its request on the screen. Android does so
@@ -176,15 +336,18 @@ final _russianLine = RegExp('^[а-яё]');
 ({String title, String text}) get vpnRevokedText => (title: tr('err.vpnRevoked.title'), text: tr('err.vpnRevoked.text'));
 
 /// A service's error as the journal shows it: in the app's language where
-/// [humanError] knows it, the service's own Russian as it is. Where the
-/// translation sends to the journal for the cause, the original follows it.
+/// [humanError] knows it, the service's own Russian as it is, and an error
+/// it does not know as it came. Where the cause is more than the
+/// translation says (what each core answered, the system's own error), the
+/// original follows it.
 String journalError(String raw) {
   final e = raw.trim();
-  if (_russianLine.hasMatch(e)) return e;
-  final human = humanError(e);
+  final known = _human(e);
+  if (known == null) return e;
+  if (!known.details || known.text == e) return known.text;
   final more = ' ${tr('err.moreInJournal')}';
-  if (human != e && human.endsWith(more)) return '${human.substring(0, human.length - more.length)} ${tr('err.details', {'raw': e})}';
-  return human;
+  final text = known.text.endsWith(more) ? known.text.substring(0, known.text.length - more.length) : known.text;
+  return '$text ${tr('err.details', {'raw': e})}';
 }
 
 /// Whether a core's update check failed for a reason that passes: no
@@ -263,6 +426,11 @@ String? _settingsErrors(String e) {
     (RegExp(r'routing\.geo\.\w+: link has \{name\} more than once'), (m) => tr('err.set.linkNameOnce', {'name': '{name}'})),
     (RegExp(r'routing\.geo\.\w+: link must not have a user name'), (m) => tr('err.set.linkUser')),
     (RegExp(r'routing\.geo\.\w+: link (has spaces|is longer)'), (m) => tr('err.set.linkBad')),
+    // The login and password of the proxy without VPN (store/proxy.go).
+    (RegExp(r'^proxy: user and pass go together'), (m) => tr('err.proxy.pair')),
+    (RegExp(r'^proxy: user and pass are at most'), (m) => tr('err.proxy.long')),
+    (RegExp(r'^proxy\.user: no colon'), (m) => tr('err.proxy.colon')),
+    (RegExp(r'^proxy: user and pass must be printable'), (m) => tr('err.proxy.printable')),
     // Said in Russian already (the demo).
     (RegExp(r'^routing\.[a-z_.]+: ([А-Яа-яЁё«{].*)$'), (m) => m[1]!),
   ];
