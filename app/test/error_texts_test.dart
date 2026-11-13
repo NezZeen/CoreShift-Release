@@ -47,6 +47,18 @@ const table = <(String, String, String)>[
     'panel template, not a subscription',
   ),
   ('invalid JSON: unexpected end of JSON input', 'в повреждённом виде', 'damaged'),
+  ('invalid JSON: neither a sing-box nor an Xray config', 'в повреждённом виде', 'damaged'),
+  ('the subscription could not be read: it is malformed', 'в повреждённом виде', 'damaged'),
+  (
+    'unrecognized subscription format: a Surge / Loon / Quantumult config; ask the provider for a link for v2rayN, Clash or sing-box',
+    'нет серверов, которые понимает',
+    'no servers CoreShift understands',
+  ),
+  (
+    'subscription contains no usable nodes (2 entries skipped, first: #1 (unknown): not a share link)',
+    'нет серверов, которые понимает',
+    'no servers CoreShift understands',
+  ),
   ('invalid Clash YAML: yaml: line 3: mapping values are not allowed in this context', 'в повреждённом виде', 'damaged'),
   ('fetch subscription: server returned 404 Not Found', 'Возьмите свежую ссылку', 'Take a fresh link'),
   (
@@ -66,6 +78,12 @@ const table = <(String, String, String)>[
   ('trojan: missing server', 'не хватает данных', 'missing data'),
   ('vless: reality: missing public key', 'не хватает данных', 'missing data'),
   ('vmess: invalid JSON payload', 'не хватает данных', 'missing data'),
+  ('ss: missing password', 'не хватает данных', 'missing data'),
+  ('hy2: invalid port', 'не хватает данных', 'missing data'),
+  ('hy2: invalid port range "abc"', 'не хватает данных', 'missing data'),
+  ('hy2: salamander obfuscation without a password', 'не хватает данных', 'missing data'),
+  ('could not be read (malformed entry)', 'не хватает данных', 'missing data'),
+  ('vmess: payload is neither base64 JSON nor a URL', 'не хватает данных', 'missing data'),
   ('this is a subscription URL, not a node link; download it with Fetch', 'добавьте её как подписку', 'add it as a subscription'),
   // The service itself (service/api.go, api_store.go, store/persist.go).
   ('the daemon runs without a store', 'не может открыть свои данные', 'cannot open its data'),

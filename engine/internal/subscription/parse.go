@@ -120,12 +120,16 @@ func Parse(body []byte) (res Result, err error) {
 		return Result{}, errors.New("subscription is empty")
 	}
 	switch {
+	case isINI(body):
+		return Result{}, errors.New("unrecognized subscription format: a Surge / Loon / Quantumult config; ask the provider for a link for v2rayN, Clash or sing-box")
 	case body[0] == '{' || body[0] == '[':
 		res, err = parseJSON(body)
 	case looksLikeLinks(body):
 		res = parseLinks(body)
 	case looksLikeClash(body):
 		res, err = parseClash(body)
+	case onlyComments(body):
+		return Result{}, ErrNoNodes
 	default:
 		dec, derr := decodeBase64(string(body))
 		if derr != nil {
@@ -228,6 +232,32 @@ func skipKind(s string) string {
 	return s
 }
 
+// onlyComments reports a body of comments and blank lines only.
+func onlyComments(b []byte) bool {
+	for _, line := range splitLines(string(b)) {
+		if line = strings.TrimSpace(line); line != "" && !isComment(line) {
+			return false
+		}
+	}
+	return true
+}
+
+// isINI reports a Surge / Loon / Quantumult style config, whose first line
+// is a section header such as "[General]" or "[Proxy]".
+func isINI(b []byte) bool {
+	line, _, _ := strings.Cut(string(b), "\n")
+	line = strings.TrimSpace(line)
+	if len(line) < 3 || line[0] != '[' || line[len(line)-1] != ']' {
+		return false
+	}
+	for _, r := range line[1 : len(line)-1] {
+		if !(r >= 'A' && r <= 'Z' || r >= 'a' && r <= 'z' || r == ' ') {
+			return false
+		}
+	}
+	return true
+}
+
 func isComment(line string) bool {
 	return strings.HasPrefix(line, "#") || strings.HasPrefix(line, "//")
 }
@@ -322,15 +352,20 @@ func parseClash(b []byte) (Result, error) {
 
 func parseJSON(b []byte) (Result, error) {
 	if b[0] == '[' {
+		// Some bots serve the share links as a JSON list of strings.
+		var links []string
+		if json.Unmarshal(b, &links) == nil {
+			return parseLinks([]byte(strings.Join(links, "\n"))), nil
+		}
 		var list []fields
 		if err := json.Unmarshal(b, &list); err != nil {
-			return Result{}, fmt.Errorf("invalid JSON: %w", err)
+			return Result{}, jsonError(err)
 		}
 		return parseXrayJSON(list)
 	}
 	var doc fields
 	if err := json.Unmarshal(b, &doc); err != nil {
-		return Result{}, fmt.Errorf("invalid JSON: %w", err)
+		return Result{}, jsonError(err)
 	}
 	outbounds := doc.list("outbounds")
 	for _, o := range outbounds {
@@ -356,4 +391,14 @@ func parseJSON(b []byte) (Result, error) {
 		res.Nodes = append(res.Nodes, n)
 	}
 	return res, nil
+}
+
+// jsonError words a JSON decoding error without Go's type names: a body of
+// the wrong shape ("[1,2,3]") is said so, broken syntax as the decoder says.
+func jsonError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &typeErr) {
+		return errors.New("invalid JSON: neither a sing-box nor an Xray config")
+	}
+	return fmt.Errorf("invalid JSON: %w", err)
 }

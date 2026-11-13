@@ -117,6 +117,7 @@ _Known? _human(String e) {
     return _say(tr('err.badSubUrl'));
   }
   if (has('subscription is empty')) return _say(tr('err.subEmpty'));
+  if (has('the subscription could not be read')) return _say(tr('err.subBroken'), details: true);
   if (has('no usable nodes') || has('unrecognized subscription format')) {
     return _say(tr('err.noUsableNodes'), details: true);
   }
@@ -129,7 +130,7 @@ _Known? _human(String e) {
   final scheme = RegExp(r'^unsupported scheme "([^"]*)"$').firstMatch(e);
   if (scheme != null) return _say(tr('err.link.scheme', {'scheme': scheme[1]}));
   if (RegExp(
-    r'^(?:[a-z0-9]+: )?(?:missing (?:server|port|or invalid port|uuid|password|cipher|private key)|reality: missing public key|unsupported (?:transport|security)|malformed ipv6|payload is neither|invalid json payload|legacy payload|userinfo is not base64|invalid address|invalid reserved|unknown protocol)',
+    r'^(?:[a-z0-9]+: )?(?:missing (?:server|port|or invalid port|uuid|password|cipher|private key)|invalid port|salamander obfuscation without|could not be read \(malformed entry\)|reality: missing public key|unsupported (?:transport|security)|malformed ipv6|payload is neither|invalid json payload|legacy payload|userinfo is not base64|invalid address|invalid reserved|unknown protocol)',
   ).hasMatch(low)) {
     return _say(tr('err.link.broken'), details: true);
   }

@@ -176,3 +176,54 @@ func TestNodeNamesAreOneCleanLine(t *testing.T) {
 }
 
 func std64(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
+
+func TestFriendlyErrors(t *testing.T) {
+	links := []struct{ link, want string }{
+		{"vless://@example.com:443", "vless: missing uuid"},
+		{"ss://YWVzLTI1Ni1nY206@c.example.com:8388#C", "ss: missing password"},
+		{"tuic://u@h.example.com:443", "tuic: missing password"},
+		{"vmess://not base64 @@@", "vmess: payload is neither base64 JSON nor a URL"},
+	}
+	for _, c := range links {
+		if _, err := ParseLink(c.link); err == nil || err.Error() != c.want {
+			t.Errorf("%s: err = %v, want %q", c.link, err, c.want)
+		}
+	}
+	bodies := []struct{ body, want string }{
+		{"[1,2,3]", "invalid JSON: neither a sing-box nor an Xray config"},
+		{"[Proxy]\nProxy1 = ss, a.com, 443, encrypt-method=aes-128-gcm, password=p", "unrecognized subscription format: a Surge"},
+		{"# a\n# b\n// c", ErrNoNodes.Error()},
+		{"proxies:\n  - {name: a, type: trojan, server: a.com, port: 443}", "(trojan): missing password"},
+	}
+	for _, c := range bodies {
+		if _, err := Parse([]byte(c.body)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%q: err = %v, want %q", c.body, err, c.want)
+		}
+	}
+	if _, err := Parse([]byte("proxies:\n  - {name: a, type: trojan, server: a.com, port: 443}")); strings.Contains(err.Error(), "trojan: trojan") {
+		t.Errorf("doubled prefix: %v", err)
+	}
+}
+
+func TestJSONListOfLinks(t *testing.T) {
+	res, err := Parse([]byte(`["` + linkA + `", "` + linkB + `"]`))
+	if err != nil || len(res.Nodes) != 2 || res.Format != FormatLinks {
+		t.Fatalf("nodes %d format %s err %v", len(res.Nodes), res.Format, err)
+	}
+}
+
+func TestVMessJSONAddressAndXHTTP(t *testing.T) {
+	vm := func(add, extra string) string {
+		return "vmess://" + std64(`{"add":`+add+`,"port":443,"id":"`+uuid2+`","ps":"v"`+extra+`}`)
+	}
+	for add, want := range map[string]string{`"[2001:db8::2]"`: "2001:db8::2", `" example.com "`: "example.com"} {
+		n, err := ParseLink(vm(add, ""))
+		if err != nil || n.Server != want {
+			t.Errorf("add %s: server %q err %v", add, n.Server, err)
+		}
+	}
+	n, err := ParseLink(vm(`"a.com"`, `,"net":"xhttp","type":"packet-up","path":"/x"`))
+	if err != nil || n.Transport.Network != node.NetXHTTP || n.Transport.Mode != "packet-up" || n.Transport.HeaderType != "" {
+		t.Errorf("xhttp: %+v err %v", n.Transport, err)
+	}
+}
