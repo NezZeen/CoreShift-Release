@@ -208,9 +208,10 @@ class _SectionHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     var best = 1 << 30;
+    var bestMethod = '';
     for (final (sub, n) in section.rows) {
       final l = state.latencyOf(sub.id, n.fingerprint);
-      if (l != null && l.ok && n.cores.isNotEmpty && l.ms < best) best = l.ms;
+      if (l != null && l.ok && n.cores.isNotEmpty && l.ms < best) (best, bestMethod) = (l.ms, l.method);
     }
     final content = Padding(
       padding: EdgeInsets.fromLTRB(12, first ? 6 : 14, 8, 6),
@@ -218,7 +219,7 @@ class _SectionHeading extends StatelessWidget {
         builder: (context, c) {
           final titleStyle = display(15, color: section.leading == null ? p.muted : p.text);
           final countStyle = TextStyle(fontSize: 12, color: p.dim);
-          final pingStyle = figures(12.5, color: p.ink(best < 200 ? okColor : (best < 500 ? warnColor : errColor)));
+          final pingStyle = figures(12.5, color: p.ink(latencyColor(best, bestMethod)));
           final count = '${section.rows.length}', ping = best < 1 << 30 ? tr('servers.ms_from', {'ms': best}) : null;
           final scaler = MediaQuery.textScalerOf(context);
           double width(String s, TextStyle st) {
@@ -657,9 +658,24 @@ class _LatencyCell extends StatelessWidget {
 
   /// The number alone, without the method's label: on a phone «TCP» on
   /// every row read as noise, with no tooltip to say what it means, and
-  /// took the room of the name.
+  /// took the room of the name. A result of a port check or a ping is
+  /// marked «≈» there instead.
   final bool bare;
-  const _LatencyCell({required this.latency, this.bare = false});
+
+  /// The result is old, or from another network: shown faded.
+  final bool stale;
+  const _LatencyCell({required this.latency, this.bare = false, this.stale = false});
+
+  /// The failure in a word or two, for the narrow column; the tooltip says
+  /// it in full.
+  static String _short(Latency l) => switch (l.errorCode) {
+    'latency.timeout' => tr('servers.latency.short.timeout'),
+    'latency.refused' => tr('servers.latency.short.refused'),
+    'latency.no_address' => tr('servers.latency.short.no_address'),
+    'latency.port_open' => tr('servers.latency.short.port_open'),
+    'latency.failed' => tr('servers.latency.short.failed'),
+    _ => tr('servers.latency.none'),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -672,13 +688,23 @@ class _LatencyCell extends StatelessWidget {
       // list every frame of a test and changed every row as it began.
       return Text('—', style: mono.copyWith(color: p.dim));
     }
+    final age = l.at == null ? '' : tr('servers.latency.age', {'ago': formatAgo(l.at)});
+    Widget faded(Widget w) => stale ? Opacity(opacity: .5, child: w) : w;
     if (!l.ok) {
-      return Tooltip(
-        message: l.error,
-        child: Text(tr('servers.latency.none'), style: mono.copyWith(color: p.errInk, fontSize: 11)),
+      final why = [l.errorLabel, if (l.error.isNotEmpty && l.error != l.errorLabel) l.error, if (age.isNotEmpty) age].join('\n');
+      return faded(
+        Tooltip(
+          message: why,
+          child: Text(
+            _short(l),
+            style: mono.copyWith(color: p.errInk, fontSize: 11),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
       );
     }
-    final color = p.ink(l.ms < 200 ? okColor : (l.ms < 500 ? warnColor : errColor));
+    final color = p.ink(latencyColor(l.ms, l.method));
     // A port check or a ping says only that the server answers, not that
     // the traffic goes through it: a short label next to the number says so.
     // A test through the server ("proxy") has none.
@@ -695,6 +721,7 @@ class _LatencyCell extends StatelessWidget {
       TextSpan(
         style: mono.copyWith(color: color),
         children: [
+          if (label.isNotEmpty && bare) const TextSpan(text: '≈'),
           TextSpan(text: tr('servers.ms', {'ms': l.ms})),
           if (label.isNotEmpty && !bare) ...[
             const TextSpan(text: ' '),
@@ -708,13 +735,16 @@ class _LatencyCell extends StatelessWidget {
         ],
       ),
     );
-    final how = switch (l.method) {
-      'icmp' => tr('servers.latency.icmp'),
-      'tcp' => tr('servers.latency.tcp'),
-      _ when l.core.isNotEmpty => tr('servers.latency.core', {'core': coreStyle(l.core).name}),
-      _ => '',
-    };
-    return how.isEmpty ? text : Tooltip(message: how, child: text);
+    final how = [
+      switch (l.method) {
+        'icmp' => tr('servers.latency.icmp'),
+        'tcp' => tr('servers.latency.tcp'),
+        _ when l.core.isNotEmpty => tr('servers.latency.core', {'core': coreStyle(l.core).name}),
+        _ => '',
+      },
+      if (age.isNotEmpty) age,
+    ].where((t) => t.isNotEmpty).join('\n');
+    return faded(how.isEmpty ? text : Tooltip(message: how, child: text));
   }
 }
 

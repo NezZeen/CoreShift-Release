@@ -333,6 +333,19 @@ class AppState extends ChangeNotifier {
   int latencyDone = 0;
   int latencyTotal = 0;
 
+  /// The servers that have their result in the running test, to count each
+  /// once: a server may be told twice (the error, then why).
+  final Set<String> _latencySeen = {};
+
+  /// The results as they were when the running test began: the list sorted
+  /// by ping keeps that order until the test ends, so that the rows do not
+  /// move under the finger with every result. Null when no test runs.
+  Map<String, Latency>? latencyFrozen;
+
+  /// When the network last changed: results from before are faded and left
+  /// out of «Самый быстрый», as they were measured on another network.
+  DateTime? latencyNetworkSince;
+
   /// The results of a test come a few dozen a second, and every one used to
   /// redraw the whole server list: they notify at a pace the list can keep
   /// (see events.dart, [_latencyChanged]).

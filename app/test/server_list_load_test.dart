@@ -220,8 +220,9 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(tester.takeException(), isNull);
-      // The row's cell, not the country header's «от … мс».
-      expect(find.byWidgetPredicate((w) => w is Text && (w.data ?? w.textSpan?.toPlainText() ?? '').startsWith(ms)), findsOneWidget);
+      // The row's cell, not the country header's «от … мс»; a TCP ping is
+      // marked «≈» on a phone.
+      expect(find.byWidgetPredicate((w) => w is Text && (w.data ?? w.textSpan?.toPlainText() ?? '').replaceFirst('≈', '').startsWith(ms)), findsOneWidget);
     });
   });
 }

@@ -128,6 +128,16 @@ const warnColor = Color(0xFFF2CB4C);
 const errColor = Color(0xFFC16661);
 const swapColor = Color(0xFFB794F6);
 
+/// The colour of a delay of [ms], one scale wherever a ping is shown. A TCP
+/// handshake or an ICMP echo ([method] "tcp", "icmp") is one round trip to
+/// the server; a request through it ("proxy", or no method told) takes a
+/// few, so the light probes are held to a stricter scale.
+Color latencyColor(int ms, [String method = '']) {
+  final light = method == 'tcp' || method == 'icmp';
+  final (good, fair) = light ? (120, 300) : (200, 500);
+  return ms < good ? okColor : (ms < fair ? warnColor : errColor);
+}
+
 /// Times, delays and the journal: JetBrains Mono when bundled (assets/fonts),
 /// else the system's monospace.
 const monoFont = 'JetBrains Mono';

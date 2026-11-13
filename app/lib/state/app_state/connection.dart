@@ -122,6 +122,11 @@ extension AppStateConnection on AppState {
 
   Latency? latencyOf(String subscription, String fingerprint) => latency['$subscription/$fingerprint'];
 
+  /// Whether the node's last latency result is old, or from before the
+  /// network changed.
+  bool latencyStale(String subscription, String fingerprint) =>
+      latencyOf(subscription, fingerprint)?.staleAt(DateTime.now(), since: latencyNetworkSince) ?? false;
+
   Future<void> _reloadStatus() async {
     try {
       status = Status.fromJson(await backend.call('GET', '/v1/status') as Json);

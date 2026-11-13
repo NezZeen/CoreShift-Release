@@ -156,7 +156,20 @@ class _FastestTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     final f = fastest;
-    final ms = f == null ? 0 : state.latencyOf(f.$1.id, f.$2.fingerprint)!.ms;
+    final l = f == null ? null : state.latencyOf(f.$1.id, f.$2.fingerprint)!;
+    final ms = l?.ms ?? 0;
+    // Already on it: a tap would only reconnect, and stop a test that runs.
+    final here = f != null && state.status.active && state.isSelected(f.$1, f.$2);
+    // Not while the servers' speed test downloads: the two would spoil
+    // each other's figures.
+    final canTest = !state.testingLatency && !state.testingSpeed && state.online;
+    final sub = f == null
+        ? ''
+        : [
+            if (here) tr('servers.quick.already') else cleanNodeName(f.$2.name),
+            // Only the port, or the host, answered: nothing went through it.
+            if (l!.light) tr('servers.quick.port_only'),
+          ].join(' · ');
     return Material(
       color: accent.withValues(alpha: .10),
       shape: RoundedRectangleBorder(
@@ -165,7 +178,7 @@ class _FastestTile extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: f != null ? () => onPick(f.$1, f.$2) : (state.testingLatency || !state.online ? null : () => state.testLatency()),
+        onTap: f != null ? (here ? null : () => onPick(f.$1, f.$2)) : (canTest ? () => state.testLatency() : null),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           child: Row(
@@ -180,7 +193,7 @@ class _FastestTile extends StatelessWidget {
                           Text(tr('servers.quick.fastest'), style: const TextStyle(fontWeight: FontWeight.w600)),
                           const SizedBox(height: 2),
                           Text(
-                            cleanNodeName(f.$2.name),
+                            sub,
                             style: TextStyle(fontSize: 12.5, color: p.muted),
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -201,7 +214,7 @@ class _FastestTile extends StatelessWidget {
                       ),
               ),
               if (f != null)
-                Text(tr('servers.ms', {'ms': ms}), style: figures(15, color: p.ink(ms < 200 ? okColor : (ms < 500 ? warnColor : errColor))))
+                Text(tr('servers.ms', {'ms': ms}), style: figures(15, color: p.ink(latencyColor(ms, l!.method))))
               else if (state.testingLatency)
                 const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
               else
@@ -272,8 +285,7 @@ class _QuickRow extends StatelessWidget {
                   ],
                 ),
               ),
-              if (l != null && l.ok)
-                Text(tr('servers.ms', {'ms': l.ms}), style: figures(13, color: p.ink(l.ms < 200 ? okColor : (l.ms < 500 ? warnColor : errColor)))),
+              if (l != null && l.ok) Text(tr('servers.ms', {'ms': l.ms}), style: figures(13, color: p.ink(latencyColor(l.ms, l.method)))),
               const SizedBox(width: 8),
               Icon(sel ? Icons.radio_button_checked : Icons.radio_button_off, size: 18, color: sel ? accent : p.dim),
             ],

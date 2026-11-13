@@ -414,7 +414,7 @@ class _ServerStation extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (l != null && l.ok) ...[
-            Text(tr('home.ms', {'ms': l.ms}), style: figures(14, color: p.ink(l.ms < 200 ? okColor : (l.ms < 500 ? warnColor : errColor)))),
+            Text(tr('home.ms', {'ms': l.ms}), style: figures(14, color: p.ink(latencyColor(l.ms, l.method)))),
             const SizedBox(width: 8),
           ],
           Tooltip(

@@ -11,12 +11,25 @@ class Btn extends StatelessWidget {
   final bool loading;
   final String? tooltip;
 
-  const Btn({super.key, this.label, this.icon, this.onPressed, this.kind = BtnKind.normal, this.small = false, this.loading = false, this.tooltip});
+  /// While [loading], the button can still be pressed: to stop what runs.
+  final bool stoppable;
+
+  const Btn({
+    super.key,
+    this.label,
+    this.icon,
+    this.onPressed,
+    this.kind = BtnKind.normal,
+    this.small = false,
+    this.loading = false,
+    this.tooltip,
+    this.stoppable = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final enabled = onPressed != null && !loading;
+    final enabled = onPressed != null && (!loading || stoppable);
     // A primary button that cannot be pressed goes grey: faded orange
     // still read as pressable.
     final off = kind == BtnKind.primary && !enabled && !loading;

@@ -178,6 +178,8 @@ extension AppStateEvents on AppState {
       case 'netinfo':
         // Which network the connection runs over, and a move to another.
         _log(e.time, tr('app.src.network'), e.lineText, e.reason == 'changed' ? LogLevel.swap : LogLevel.info);
+        // Pings measured on the other network say little about this one.
+        if (e.reason == 'changed') latencyNetworkSince = e.time;
       case 'traffic':
         // Hidden, the samples come every few seconds: the graph, a sample a
         // second, keeps only the latest of them rather than squeezing
@@ -220,15 +222,25 @@ extension AppStateEvents on AppState {
         if (e.reason == 'started') {
           testingLatency = true;
           latencyDone = 0;
-          latencyTotal = subscriptions.where((s) => e.subscription.isEmpty || s.id == e.subscription).fold(0, (n, s) => n + s.nodes.length);
+          _latencySeen.clear();
+          latencyFrozen = Map.of(latency);
+          // The engine counts the servers it tests (hidden ones are not);
+          // an older one does not say.
+          latencyTotal = e.total > 0
+              ? e.total
+              : subscriptions.where((s) => e.subscription.isEmpty || s.id == e.subscription).fold(0, (n, s) => n + s.nodes.length);
           _latencyNow();
         } else if (e.reason == 'finished') {
           testingLatency = false;
-          latencyDone = latencyTotal;
+          latencyFrozen = null;
+          // Stopped, the count stays where it got: the rest kept their
+          // earlier results.
+          if (e.line != 'stopped') latencyDone = latencyTotal;
           _latencyNow();
         } else if (e.fingerprint.isNotEmpty) {
-          latency['${e.subscription}/${e.fingerprint}'] = Latency(ms: e.latencyMs, error: e.error, core: e.core, method: e.method);
-          if (latencyDone < latencyTotal) latencyDone++;
+          final key = '${e.subscription}/${e.fingerprint}';
+          latency[key] = Latency(ms: e.latencyMs, error: e.error, core: e.core, method: e.method, errorCode: e.code, at: e.time);
+          if (_latencySeen.add(key) && latencyDone < latencyTotal) latencyDone++;
           _latencyChanged();
         } else {
           _latencyNow();
@@ -332,7 +344,7 @@ extension AppStateEvents on AppState {
       final l = latency[key];
       if (ours && l != null && l.error == _serverDownLatency) {
         if (l.ms > 0) {
-          latency[key] = Latency(ms: l.ms, core: l.core, method: l.method);
+          latency[key] = Latency(ms: l.ms, core: l.core, method: l.method, at: l.at);
         } else {
           latency.remove(key);
         }
@@ -346,7 +358,7 @@ extension AppStateEvents on AppState {
     // The number is kept in it for the server's return.
     if (ours && e.reason == 'server-down') {
       final l = latency[key];
-      latency[key] = Latency(ms: l?.ms ?? 0, error: _serverDownLatency, core: l?.core ?? '', method: l?.method ?? '');
+      latency[key] = Latency(ms: l?.ms ?? 0, error: _serverDownLatency, core: l?.core ?? '', method: l?.method ?? '', at: e.time);
     }
     _serverProblem = e.reason;
     final (title, body) = AppState.serverProblemText(e.reason, e.from);
