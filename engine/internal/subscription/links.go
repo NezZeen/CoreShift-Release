@@ -359,7 +359,7 @@ func parseVMess(link string) (node.Node, error) {
 	payload := strings.TrimPrefix(link[strings.Index(link, "://")+3:], "/")
 	raw, err := decodeBase64(payload)
 	if err != nil {
-		if strings.Contains(payload, "@") && !strings.ContainsAny(payload, " \t") {
+		if beforeName, _, _ := strings.Cut(payload, "#"); strings.Contains(beforeName, "@") && !strings.ContainsAny(beforeName, " \t") {
 			return parseVMessURL(link)
 		}
 		return node.Node{}, errors.New("payload is neither base64 JSON nor a URL")

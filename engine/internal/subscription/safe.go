@@ -13,10 +13,16 @@ import (
 // service down, nor fail the rest of the subscription.
 var errParserFailed = errors.New("could not be read (malformed entry)")
 
+// rethrowPanics lets the fuzz tests see the panics the parsers recover.
+var rethrowPanics bool
+
 // logPanic records a recovered parser panic for the service log. The value
 // and stack name the code that failed, never the entry, which carries
 // credentials.
 func logPanic(r any) {
+	if rethrowPanics {
+		panic(r)
+	}
 	log.Printf("subscription: recovered from a parser panic: %v\n%s", r, debug.Stack())
 }
 
