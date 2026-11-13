@@ -297,3 +297,83 @@ Future<T?> askChoice<T>(
     ),
   ),
 );
+
+/// An error's words cut to [maxLines]: a tap, or a click, shows them whole,
+/// with the text the service sent ([raw]) under them for support. The
+/// tooltip on a computer has the same words, not the service's English.
+class ErrorText extends StatelessWidget {
+  final String text;
+  final String raw;
+  final int maxLines;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+  const ErrorText({super.key, required this.text, this.raw = '', this.maxLines = 3, this.style, this.textAlign});
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: text,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => showErrorDetails(context, text: text, raw: raw),
+          child: Text(text, textAlign: textAlign, maxLines: maxLines, overflow: TextOverflow.ellipsis, style: style),
+        ),
+      ),
+    );
+  }
+}
+
+/// An error whole: its words, and what the service said for support, to
+/// copy, when that is more than the words.
+Future<void> showErrorDetails(BuildContext context, {required String text, String raw = ''}) {
+  final details = raw.trim();
+  return showDialog<void>(
+    context: context,
+    builder: (context) {
+      final p = context.pal;
+      return Dialog(
+        child: SizedBox(
+          width: 460,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr('fmt.error.title'), style: dialogTitle),
+                const SizedBox(height: 10),
+                SelectableText(text, style: const TextStyle(height: 1.4)),
+                if (details.isNotEmpty && details != text) ...[
+                  const SizedBox(height: 14),
+                  Text(tr('fmt.error.details'), style: TextStyle(color: p.muted, fontSize: 12)),
+                  const SizedBox(height: 4),
+                  SelectableText(
+                    details,
+                    style: TextStyle(color: p.dim, fontSize: 11.5, fontFamily: monoFont, fontFamilyFallback: monoFallback),
+                  ),
+                ],
+                const SizedBox(height: 18),
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (details.isNotEmpty && details != text)
+                      Btn(
+                        label: tr('fmt.error.copy'),
+                        icon: Icons.copy,
+                        onPressed: () => Clipboard.setData(ClipboardData(text: '$text\n$details')),
+                      ),
+                    Btn(label: tr('fmt.error.close'), kind: BtnKind.primary, onPressed: () => Navigator.pop(context)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}

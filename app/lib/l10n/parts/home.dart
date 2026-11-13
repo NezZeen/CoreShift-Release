@@ -101,6 +101,21 @@ const homeRu = <String, String>{
   'home.nonet.disconnect': 'Отключить VPN',
   'home.blocked.settings': 'Настройки VPN',
   'home.failed.text': 'Попробуйте ещё раз или выберите другой сервер. «Проверить всё» подскажет, что не так: сеть, сервер или VPN.',
+  'home.state.dropped': 'VPN отключился',
+  'home.failed.dropped': 'Сайты сейчас открываются без VPN. Нажмите «Повторить», чтобы подключиться снова.',
+  'home.failed.rejected':
+      'Сервер жив, но не пускает: так бывает, когда настройки подписки устарели или она закончилась. Обновите подписку; если не поможет — напишите провайдеру.',
+  'home.failed.rights':
+      'Другой сервер тут не поможет: CoreShift не хватает прав на этом компьютере. Выключите «Все приложения через VPN» в настройках — '
+      'тогда через VPN пойдут браузер и программы с прокси.',
+  'home.failed.adapter':
+      'Другой сервер тут не поможет: не работает сетевой адаптер VPN на этом компьютере. Перезагрузите компьютер; '
+      'пока можно выключить «Все приложения через VPN» в настройках — тогда через VPN пойдут браузер и программы с прокси.',
+  'home.failed.port': 'Другой сервер тут не поможет: порт занят программой на этом компьютере. Закройте другой VPN-клиент и нажмите «Повторить».',
+  'home.failed.noCore': 'Выберите другой сервер или посмотрите, какие ядра включены, в настройках, раздел «Ядра».',
+  'home.btn.open_settings': 'Открыть настройки',
+  'home.btn.cores': 'Ядра',
+  'home.btn.refresh_sub': 'Обновить подписку',
   'home.direct.title': 'Сайты напрямую не открываются',
   'home.direct.text':
       'В этой сети прямые соединения не проходят, а через VPN всё работает: похоже, оператор пропускает только белый список '
@@ -340,6 +355,20 @@ const homeEn = <String, String>{
   'home.nonet.disconnect': 'Disconnect VPN',
   'home.blocked.settings': 'VPN settings',
   'home.failed.text': 'Try again or choose another server. “Check everything” tells what is wrong: the network, the server or the VPN.',
+  'home.state.dropped': 'VPN disconnected',
+  'home.failed.dropped': 'Sites now open without the VPN. Press “Try again” to connect again.',
+  'home.failed.rejected': 'The server is alive but does not let you in: this happens when the subscription’s settings are outdated or it has ended. Refresh the subscription; if that does not help, write to your provider.',
+  'home.failed.rights':
+      'Another server will not help: CoreShift lacks rights on this computer. Turn off “All apps through VPN” in the settings — '
+      'then the browser and apps with a proxy go through the VPN.',
+  'home.failed.adapter':
+      'Another server will not help: the VPN network adapter on this computer does not work. Restart the computer; '
+      'meanwhile you can turn off “All apps through VPN” in the settings — then the browser and apps with a proxy go through the VPN.',
+  'home.failed.port': 'Another server will not help: a program on this computer holds the port. Close the other VPN client and press “Try again”.',
+  'home.failed.noCore': 'Choose another server, or see which cores are switched on in the settings, “Cores”.',
+  'home.btn.open_settings': 'Open settings',
+  'home.btn.cores': 'Cores',
+  'home.btn.refresh_sub': 'Refresh subscription',
   'home.direct.title': 'Direct sites do not open',
   'home.direct.text':
       'Direct connections do not get through on this network, while everything works through the VPN: the operator seems to allow only a whitelist, '

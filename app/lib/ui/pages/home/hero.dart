@@ -12,6 +12,8 @@ part of '../home_page.dart';
     ConnState.connected => (tr('home.state.connected'), context.pal.okInk),
     ConnState.connecting => (tr('home.state.connecting'), context.pal.accentInk),
     ConnState.disconnecting => (tr('home.state.disconnecting'), context.pal.muted),
+    // Up a moment ago: the VPN is off now, not one that did not come up.
+    ConnState.failed when state.droppedAfterUp => (tr('home.state.dropped'), context.pal.errInk),
     ConnState.failed => (tr('home.state.failed'), context.pal.errInk),
     ConnState.blocked => (tr('home.state.blocked'), context.pal.errInk),
     ConnState.noNetwork => (tr(st.waiting ? 'home.state.waiting' : 'home.state.no_network'), context.pal.warnInk),
@@ -61,16 +63,8 @@ class _Hero extends StatelessWidget {
         short: isCompact(context),
         ticks: state.traffic,
       ),
-      ConnState.failed => Tooltip(
-        message: st.error,
-        child: Text(
-          humanCodedError(st.errorCode, st.errorArgs, st.error),
-          textAlign: TextAlign.center,
-          maxLines: 3,
-          overflow: TextOverflow.ellipsis,
-          style: muted,
-        ),
-      ),
+      // Cut to three lines; a tap shows it whole.
+      ConnState.failed => ErrorText(text: humanCodedError(st.errorCode, st.errorArgs, st.error), raw: st.error, textAlign: TextAlign.center, style: muted),
       ConnState.idle when sel.isEmpty => Text(tr('home.hero.pick_first'), style: muted),
       ConnState.idle when !sel.available => Text(
         tr('home.hero.gone', {'name': sel.name}),
@@ -530,7 +524,10 @@ class _NoNetworkBanner extends StatelessWidget {
 }
 
 /// The connection failed: the reason is under the state, and here what can
-/// help: trying again, another server, the checkup that says what is wrong.
+/// help against that sort of trouble ([failKind]): trying again or another
+/// server when the server is at fault, the settings when the computer is,
+/// refreshing the subscription when the server turned the connection down.
+/// After a drop it says first that the traffic goes without the VPN now.
 class _FailedBanner extends StatelessWidget {
   final AppState state;
   const _FailedBanner({required this.state});
@@ -538,21 +535,58 @@ class _FailedBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sel = state.selection;
+    final st = state.status;
     final ready = state.online && !state.busy;
-    return _Notice(
-      color: errColor,
-      icon: Icons.error_outline,
-      text: tr('home.failed.text'),
-      actions: [
-        Btn(label: tr('home.btn.retry'), small: true, kind: BtnKind.primary, onPressed: ready && sel.available ? state.connect : null),
-        Btn(
-          label: tr('home.btn.another_server'),
-          small: true,
-          onPressed: ready ? () => showQuickPick(context, state, onAll: () => Nav.to(context, PageId.servers)) : null,
-        ),
-        Btn(label: tr('home.btn.check_all'), small: true, icon: Icons.fact_check_outlined, onPressed: () => showCheckup(context, state)),
-      ],
+    final kind = failKind(st.errorCode, st.error);
+    final sub = state.subscriptionById(sel.subscription);
+    final retry = Btn(
+      label: tr('home.btn.retry'),
+      small: true,
+      kind: kind == FailKind.server || kind == FailKind.port ? BtnKind.primary : BtnKind.normal,
+      onPressed: ready && sel.available ? state.connect : null,
     );
+    Btn another({bool main = false}) => Btn(
+      label: tr('home.btn.another_server'),
+      small: true,
+      kind: main ? BtnKind.primary : BtnKind.normal,
+      onPressed: ready ? () => showQuickPick(context, state, onAll: () => Nav.to(context, PageId.servers)) : null,
+    );
+    final settings = Btn(
+      label: tr('home.btn.open_settings'),
+      small: true,
+      kind: BtnKind.primary,
+      icon: Icons.tune,
+      onPressed: () => Nav.to(context, PageId.settings),
+    );
+    final check = Btn(label: tr('home.btn.check_all'), small: true, icon: Icons.fact_check_outlined, onPressed: () => showCheckup(context, state));
+    final text = switch (kind) {
+      _ when state.droppedAfterUp => tr('home.failed.dropped'),
+      FailKind.rejected => tr('home.failed.rejected'),
+      FailKind.rights => tr('home.failed.rights'),
+      FailKind.adapter => tr('home.failed.adapter'),
+      FailKind.port => tr('home.failed.port'),
+      FailKind.noCore => tr('home.failed.noCore'),
+      FailKind.server => tr('home.failed.text'),
+    };
+    final actions = switch (kind) {
+      FailKind.server => [retry, another(), check],
+      FailKind.rejected => [
+        if (sub != null && !sub.isLocal)
+          Btn(
+            label: tr('home.btn.refresh_sub'),
+            small: true,
+            kind: BtnKind.primary,
+            icon: Icons.refresh,
+            onPressed: ready ? () => state.refreshSubscription(sub.id) : null,
+          ),
+        another(main: sub == null || sub.isLocal),
+        retry,
+      ],
+      FailKind.rights || FailKind.adapter => [settings, retry, check],
+      FailKind.port => [retry, check],
+      FailKind.noCore => [another(main: true), Btn(label: tr('home.btn.cores'), small: true, onPressed: () => Nav.to(context, PageId.cores))],
+    };
+    return _Notice(color: errColor, icon: Icons.error_outline, text: text, actions: actions);
   }
 }
 
