@@ -137,7 +137,9 @@ class Seg<T> extends StatelessWidget {
 }
 
 /// A text field that saves on Enter or when it loses focus, and shows the
-/// saved value again if saving fails.
+/// saved value again if saving fails. With [explain] the text typed stays
+/// instead, with why it was not saved under it; [validate] says so before
+/// anything is sent.
 class SavingField extends StatefulWidget {
   final String value;
   final Future<String?> Function(String) onSave;
@@ -147,6 +149,8 @@ class SavingField extends StatefulWidget {
   final String? hint;
   final TextAlign align;
   final bool enabled;
+  final bool explain;
+  final String? Function(String)? validate;
 
   const SavingField({
     super.key,
@@ -158,6 +162,8 @@ class SavingField extends StatefulWidget {
     this.hint,
     this.align = TextAlign.start,
     this.enabled = true,
+    this.explain = false,
+    this.validate,
   });
 
   @override
@@ -168,6 +174,7 @@ class _SavingFieldState extends State<SavingField> {
   late final TextEditingController _c = TextEditingController(text: widget.value);
   final _focus = FocusNode();
   bool _error = false;
+  String? _message;
 
   @override
   void initState() {
@@ -185,13 +192,27 @@ class _SavingFieldState extends State<SavingField> {
 
   Future<void> _save() async {
     if (_c.text == widget.value) {
-      setState(() => _error = false);
+      setState(() {
+        _error = false;
+        _message = null;
+      });
+      return;
+    }
+    final invalid = widget.validate?.call(_c.text);
+    if (invalid != null) {
+      setState(() {
+        _error = true;
+        _message = invalid;
+      });
       return;
     }
     final err = await widget.onSave(_c.text);
     if (!mounted) return;
-    setState(() => _error = err != null);
-    if (err != null && !_focus.hasFocus) _c.text = widget.value;
+    setState(() {
+      _error = err != null;
+      _message = widget.explain ? err : null;
+    });
+    if (err != null && !_focus.hasFocus && !widget.explain) _c.text = widget.value;
   }
 
   @override
@@ -211,11 +232,20 @@ class _SavingFieldState extends State<SavingField> {
         enabled: widget.enabled,
         textAlign: widget.align,
         onSubmitted: (_) => _save(),
+        // Typing again: the old complaint no longer applies.
+        onChanged: _message == null && !_error
+            ? null
+            : (_) => setState(() {
+                _error = false;
+                _message = null;
+              }),
         keyboardType: widget.numeric ? TextInputType.number : null,
         inputFormatters: widget.numeric ? [FilteringTextInputFormatter.digitsOnly] : null,
         style: TextStyle(fontSize: 13, fontFamily: widget.mono ? monoFont : null, fontFamilyFallback: widget.mono ? monoFallback : null),
         decoration: InputDecoration(
           hintText: widget.hint,
+          errorText: _message,
+          errorMaxLines: 4,
           enabledBorder: _error
               ? OutlineInputBorder(
                   borderRadius: BorderRadius.circular(9),

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../api/dns_address.dart';
 import '../../l10n/engine_strings.dart';
 import '../../l10n/strings.dart';
 import '../../platform/desktop.dart' as desktop;
@@ -43,6 +44,12 @@ String _appUpdateText(AppState state) {
     _ when u.manual && u.checkedAt != null => tr('settings.update.latest.manual', {'when': when(u.checkedAt!)}),
     _ => u.checkedAt == null ? tr('settings.update.never') : tr('settings.update.latest', {'when': when(u.checkedAt!)}),
   };
+}
+
+/// Why a DNS address typed cannot be saved, and that the old one stays.
+String? _dnsInvalid(String v, {bool allowEmpty = false}) {
+  final err = dnsAddressError(v, allowEmpty: allowEmpty);
+  return err == null ? null : '$err ${tr('settings.dns.kept')}';
 }
 
 class SettingsPage extends StatelessWidget {
@@ -266,12 +273,14 @@ class SettingsPage extends StatelessWidget {
           descriptionWidget: DnsCheckLine(state: state, which: 'remote'),
           trailing: SavingField(
             value: state.setting('dns.remote', ''),
-            width: 230,
+            width: 300,
             mono: true,
+            explain: true,
+            validate: (v) => _dnsInvalid(v),
             onSave: (v) async {
               final err = await state.updateSettings((s) => s['dns']['remote'] = v.trim());
               if (err == null) unawaited(state.checkDns('remote'));
-              return err;
+              return err == null ? null : '$err ${tr('settings.dns.kept')}';
             },
           ),
         ),
@@ -281,13 +290,15 @@ class SettingsPage extends StatelessWidget {
           descriptionWidget: DnsCheckLine(state: state, which: 'direct'),
           trailing: SavingField(
             value: state.setting('dns.direct', ''),
-            width: 230,
+            width: 300,
             mono: true,
+            explain: true,
+            validate: (v) => _dnsInvalid(v, allowEmpty: true),
             hint: tr('settings.dns.direct.hint'),
             onSave: (v) async {
               final err = await state.updateSettings((s) => s['dns']['direct'] = v.trim());
               if (err == null) unawaited(state.checkDns('direct'));
-              return err;
+              return err == null ? null : '$err ${tr('settings.dns.kept')}';
             },
           ),
         ),

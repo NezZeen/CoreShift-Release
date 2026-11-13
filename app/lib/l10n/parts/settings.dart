@@ -94,6 +94,7 @@ const settingsRu = <String, String>{
   'settings.dns.direct.title': 'DNS напрямую',
   'settings.dns.direct.desc': 'Для сайтов без VPN. Пусто — DNS, который был в системе до подключения',
   'settings.dns.direct.hint': 'системный',
+  'settings.dns.kept': 'Не сохранено, действует прежний адрес.',
   'settings.fakeip.title': 'Fake-IP',
   'settings.fakeip.desc': 'Имена резолвятся на стороне сервера — быстрее и без утечек DNS',
 
@@ -364,6 +365,7 @@ const settingsEn = <String, String>{
   'settings.dns.direct.title': 'Direct DNS',
   'settings.dns.direct.desc': 'For sites outside the VPN. Empty: the DNS the system had before connecting',
   'settings.dns.direct.hint': 'system',
+  'settings.dns.kept': 'Not saved, the previous address stays in use.',
   'settings.fakeip.title': 'Fake-IP',
   'settings.fakeip.desc': 'Names are resolved on the server side: faster and no DNS leaks',
 

@@ -69,10 +69,14 @@ class SettingRow extends StatelessWidget {
               children: [
                 text,
                 const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: trailing),
-                ),
+                // A field takes the whole width, so an address is seen whole.
+                if (t is SavingField)
+                  t
+                else
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: trailing),
+                  ),
               ],
             )
           : Row(
