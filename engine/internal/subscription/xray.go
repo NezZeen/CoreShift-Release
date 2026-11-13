@@ -48,7 +48,7 @@ func parseXrayJSON(configs []fields) (Result, error) {
 			idx++
 			n, err := safely(func() (node.Node, error) { return xrayOutbound(o, cfg.str("remarks", "remark"), len(proxies) == 1) })
 			if err != nil {
-				res.skip(Skipped{Index: idx, Kind: strings.ToLower(o.str("protocol")), Reason: err.Error()})
+				res.skip(Skipped{Index: idx, Kind: skipKind(o.str("protocol")), Reason: err.Error()})
 				continue
 			}
 			res.Nodes = append(res.Nodes, n)
