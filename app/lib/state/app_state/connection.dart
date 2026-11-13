@@ -104,7 +104,7 @@ extension AppStateConnection on AppState {
   }
 
   List<Subscription> _subs(dynamic j) {
-    final subs = (j as List).map((s) => Subscription.fromJson((s as Map).cast())).toList();
+    final subs = (j as List).map((s) => Subscription.fromJson((s as Map).cast())).where((s) => !_removingSubs.contains(s.id)).toList();
     for (final s in subs) {
       for (final n in s.nodes) {
         if (n.latency != null) latency['${s.id}/${n.fingerprint}'] = n.latency!;

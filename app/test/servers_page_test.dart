@@ -192,4 +192,54 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 10));
   });
+
+  testWidgets('deleting the subscription of the selected server says so, and «Отменить» brings it back', (tester) async {
+    final state = await pumpApp(tester, prefs: {'server_hint': true});
+    await go(tester, 'Серверы');
+    final sub = state.subscriptionById(state.selection.subscription)!;
+    final count = state.subscriptions.length;
+    final chosen = sub.nodes.firstWhere((n) => state.isSelected(sub, n));
+
+    Future<void> delete() async {
+      final card = find.ancestor(of: find.text(sub.displayName).first, matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_SubCard'));
+      await tester.tap(find.descendant(of: card, matching: find.byIcon(Icons.more_vert)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Удалить').last);
+      await tester.pumpAndSettle();
+    }
+
+    await delete();
+    expect(find.textContaining('В ней ваш выбранный сервер'), findsOneWidget);
+    expect(find.textContaining(chosen.name.split(' ').last), findsWidgets);
+    await tester.tap(find.widgetWithText(Btn, 'Удалить'));
+    await tester.pump();
+    expect(state.subscriptionById(sub.id), isNull, reason: 'gone from the list at once');
+    final toast = state.toasts.lastWhere((t) => t.message == 'Подписка «${sub.displayName}» удалена');
+    expect(toast.action!.$1, 'Отменить');
+    toast.action!.$2();
+    await tester.pump();
+    expect(state.subscriptions.length, count);
+    expect(state.subscriptions.map((s) => s.id), contains(sub.id));
+    // The time runs out: nothing more is removed.
+    await tester.pump(const Duration(seconds: 9));
+    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
+    await tester.pump();
+    expect(state.subscriptionById(sub.id), isNotNull);
+
+    // Not undone: the service removes it when the time is up.
+    state.toasts.clear();
+    await tester.pump(const Duration(seconds: 1));
+    await delete();
+    await tester.tap(find.widgetWithText(Btn, 'Удалить'));
+    await tester.pump();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(seconds: 1));
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+    }
+    await tester.pump();
+    expect(state.subscriptionById(sub.id), isNull);
+    expect(state.subscriptions.length, count - 1);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 10));
+  });
 }

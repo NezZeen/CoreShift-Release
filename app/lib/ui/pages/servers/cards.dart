@@ -494,8 +494,14 @@ class _SubMenu extends StatelessWidget {
             final url = await state.subscriptionUrl(sub.id);
             if (url != null && context.mounted) await showSubscriptionQr(context, sub, url);
           case 'delete':
-            if (await _confirm(context, tr('servers.sub.delete_title', {'name': sub.displayName}), tr('servers.sub.delete_text'))) {
-              state.removeSubscription(sub.id);
+            // The selected server goes with it: said before, not found after.
+            final chosen = sub.id == state.selection.subscription ? sub.nodes.where((n) => state.isSelected(sub, n)).firstOrNull : null;
+            final text = [
+              tr('servers.sub.delete_text'),
+              if (chosen != null) tr('servers.sub.delete_selected', {'name': cleanNodeName(chosen.name)}),
+            ].join('\n\n');
+            if (await _confirm(context, tr('servers.sub.delete_title', {'name': sub.displayName}), text)) {
+              state.removeSubscriptionLater(sub.id);
             }
         }
       },

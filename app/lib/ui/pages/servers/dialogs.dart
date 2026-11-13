@@ -312,11 +312,13 @@ Future<bool> _confirm(BuildContext context, String title, String text) async {
               const SizedBox(height: 10),
               Text(text, style: TextStyle(color: context.pal.muted)),
               const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              // Wraps rather than overflows on a narrow phone or in large type.
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
                   Btn(label: tr('servers.cancel'), onPressed: () => Navigator.pop(context, false)),
-                  const SizedBox(width: 8),
                   Btn(label: tr('servers.sub.delete'), kind: BtnKind.danger, onPressed: () => Navigator.pop(context, true)),
                 ],
               ),
