@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"strings"
 	"testing"
@@ -80,5 +83,39 @@ func TestEventWithCode(t *testing.T) {
 	b, _ := json.Marshal(e)
 	if !strings.Contains(string(b), `"code":"dns.revert_failed","args":{"err":{"code":"raw","args":{"text":"denied"}}}`) {
 		t.Errorf("json %s", b)
+	}
+}
+
+// An answer that fails with a sentence of CoreShift's own carries its code
+// and arguments beside the Russian text, as the failed status does: the app
+// says it in its language, and a toast of the answer and one of the state
+// event read the same. A plain error goes as it is.
+func TestErrorAnswerCarriesTheCode(t *testing.T) {
+	rec := httptest.NewRecorder()
+	writeError(rec, http.StatusBadGateway, &resolveError{host: "vpn.example", err: &net.DNSError{Err: "no such host", Name: "vpn.example", IsNotFound: true}})
+	var got map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	args, _ := got["error_args"].(map[string]any)
+	if got["error_code"] != "server.resolve.not_found" || args["host"] != "vpn.example" || !strings.Contains(got["error"].(string), "vpn.example") {
+		t.Errorf("coded: %v", got)
+	}
+	rec = httptest.NewRecorder()
+	writeError(rec, http.StatusBadGateway, msg.Err("tun.unavailable.no_admin"))
+	got = nil
+	json.Unmarshal(rec.Body.Bytes(), &got)
+	if _, has := got["error_args"]; got["error_code"] != "tun.unavailable.no_admin" || has || got["error"] != msg.New("tun.unavailable.no_admin").String() {
+		t.Errorf("no args: %v", got)
+	}
+	// Wrapped in words of another, the text is no longer the sentence.
+	for _, err := range []error{errors.New("no store"), fmt.Errorf("start TUN layer: %w", msg.Err("tun.unavailable.no_admin"))} {
+		rec = httptest.NewRecorder()
+		writeError(rec, http.StatusBadRequest, err)
+		got = nil
+		json.Unmarshal(rec.Body.Bytes(), &got)
+		if _, has := got["error_code"]; has || got["error"] != err.Error() {
+			t.Errorf("%v: %v", err, got)
+		}
 	}
 }
