@@ -119,6 +119,10 @@ class AppState extends ChangeNotifier {
   bool _dnsDownDismissed = false;
   bool dnsSettingsRequested = false;
 
+  /// «Настроить по отдельности» under «Защита от утечек DNS»: the settings
+  /// page is asked to open the guards one by one.
+  bool guardSettingsRequested = false;
+
   /// Feeds an event as if the service had sent it, for tests.
   @visibleForTesting
   void injectEvent(Event e) => _onEvent(e);

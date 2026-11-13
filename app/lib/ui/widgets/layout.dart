@@ -224,6 +224,13 @@ class _FoldState extends State<Fold> {
   late bool open = widget.initiallyOpen;
 
   @override
+  void didUpdateWidget(Fold old) {
+    super.didUpdateWidget(old);
+    // Sent to what is inside while the page is on screen: it opens.
+    if (widget.initiallyOpen && !old.initiallyOpen) open = true;
+  }
+
+  @override
   Widget build(BuildContext context) {
     final p = context.pal;
     return Panel(

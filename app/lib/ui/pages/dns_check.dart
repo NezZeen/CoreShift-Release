@@ -126,5 +126,16 @@ class _ScrollIntoViewOnceState extends State<ScrollIntoViewOnce> {
   }
 
   @override
+  void didUpdateWidget(ScrollIntoViewOnce old) {
+    super.didUpdateWidget(old);
+    // Asked again while already built: scrolled to again.
+    if (widget.request && !old.request) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 250), alignment: .1);
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => widget.child;
 }

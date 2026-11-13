@@ -132,6 +132,20 @@ extension AppStateDnsCheck on AppState {
     _notify();
   }
 
+  /// «Настроить по отдельности»: the guards one by one come into view.
+  void showGuardSettings() {
+    guardSettingsRequested = true;
+    _notify();
+  }
+
+  /// Whether the settings page is to open the guards one by one; asking
+  /// takes the request.
+  bool takeGuardSettingsRequest() {
+    final r = guardSettingsRequested;
+    guardSettingsRequested = false;
+    return r;
+  }
+
   /// Whether the settings page is to open the DNS fields; asking takes the
   /// request, so that the page opens that way once.
   bool takeDnsSettingsRequest() {

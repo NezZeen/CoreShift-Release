@@ -281,7 +281,7 @@ class SettingsPage extends StatelessWidget {
   }
 
   /// DNS servers, Fake-IP and each leak guard on its own.
-  Widget _dns(BuildContext context, {bool scrollTo = false}) {
+  Widget _dns(BuildContext context, {bool scrollTo = false, bool guards = false}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -327,19 +327,23 @@ class SettingsPage extends StatelessWidget {
         SettingRow(title: tr('settings.fakeip.title'), description: tr('settings.fakeip.desc'), trailing: _switch('dns.fake_ip')),
         // Each guard of «Защита от утечек DNS» on its own, for when one of
         // them gets in the way.
-        for (final (path, title, description) in _LeakGuard.parts)
-          if (state.hasSetting(path)) SettingRow(title: title, description: description, trailing: _switch(path)),
+        if (_LeakGuard.parts.any((g) => state.hasSetting(g.$1))) ...[
+          const SizedBox(height: 14),
+          ScrollIntoViewOnce(request: guards, child: SectionLabel(tr('settings.guard.parts'))),
+          for (final (i, (path, title, description)) in _LeakGuard.parts.where((g) => state.hasSetting(g.$1)).indexed)
+            SettingRow(first: i == 0, title: title, description: description, trailing: _switch(path)),
+        ],
       ],
     );
   }
 
   /// Settings few people touch, folded away under «Дополнительно» on a computer.
-  Widget _expert(BuildContext context, {bool scrollTo = false}) => Column(
+  Widget _expert(BuildContext context, {bool scrollTo = false, bool guards = false}) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       _subscriptions(context),
       const SizedBox(height: 14),
-      _dns(context, scrollTo: scrollTo),
+      _dns(context, scrollTo: scrollTo, guards: guards),
     ],
   );
 
@@ -475,7 +479,9 @@ class SettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     // The home page sent the user to the DNS fields: the fold opens on them.
     final openDns = state.takeDnsSettingsRequest();
-    if (isCompact(context)) return _phone(context, openDns);
+    // «Настроить по отдельности» under the leak guard: the guards one by one.
+    final openGuards = state.takeGuardSettingsRequest();
+    if (isCompact(context)) return _phone(context, openDns, openGuards);
 
     Widget gap(Widget w) => Padding(padding: const EdgeInsets.only(bottom: 16), child: w);
     // One column of sections, the most used first: a settings page is
@@ -498,8 +504,8 @@ class SettingsPage extends StatelessWidget {
                 Fold(
                   title: tr('settings.more.title'),
                   sub: tr('settings.more.sub'),
-                  initiallyOpen: openDns,
-                  child: _expert(context, scrollTo: openDns),
+                  initiallyOpen: openDns || openGuards,
+                  child: _expert(context, scrollTo: openDns, guards: openGuards),
                 ),
               ],
             ),
@@ -510,7 +516,7 @@ class SettingsPage extends StatelessWidget {
   }
 
   /// A phone: the sections as rows, each opening a page of its own.
-  Widget _phone(BuildContext context, bool openDns) {
+  Widget _phone(BuildContext context, bool openDns, bool openGuards) {
     void open(String title, Widget Function(BuildContext, ThemeMode, ValueChanged<ThemeMode>) body) {
       Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -519,9 +525,16 @@ class SettingsPage extends StatelessWidget {
       );
     }
 
-    void openDnsPage() => open('DNS', (c, _, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [_dns(c)]));
-    // «Настройки DNS» on the home page: straight to the DNS page.
-    if (openDns) WidgetsBinding.instance.addPostFrameCallback((_) => openDnsPage());
+    void openDnsPage({bool guards = false}) => open(
+      'DNS',
+      (c, _, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [_dns(c, guards: guards)],
+      ),
+    );
+    // «Настройки DNS» on the home page: straight to the DNS page; the leak
+    // guard's parts are on it too.
+    if (openDns || openGuards) WidgetsBinding.instance.addPostFrameCallback((_) => openDnsPage(guards: openGuards));
 
     final u = state.appUpdate;
     final names = _priority.map((k) => coreStyle(k).name).join(' · ');
@@ -773,9 +786,28 @@ class _LeakGuard extends StatelessWidget {
           : platform.isWindows
           ? tr('settings.guard.desc.windows')
           : tr('settings.guard.desc'),
-      descriptionWidget: partly
-          ? Text(tr('settings.guard.partly', {'on': on, 'total': guards.length}), style: TextStyle(fontSize: 12, color: p.warnInk))
-          : null,
+      descriptionWidget: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (partly)
+            Text(tr('settings.guard.partly', {'on': on, 'total': guards.length}), style: TextStyle(fontSize: 12, color: p.warnInk))
+          // Off, as on a fresh install: why, and when it is worth turning on.
+          else if (on == 0)
+            Text(tr('settings.guard.why'), style: TextStyle(fontSize: 12, color: p.muted)),
+          // The guards one by one are folded away under «Дополнительно».
+          InkWell(
+            key: const ValueKey('guard-parts-link'),
+            onTap: state.showGuardSettings,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Text(
+                tr('settings.guard.parts.link'),
+                style: TextStyle(fontSize: 12, color: p.accentInk, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+        ],
+      ),
       trailing: Switch(
         value: on == guards.length,
         onChanged: (v) => state.updateSettings((x) {
