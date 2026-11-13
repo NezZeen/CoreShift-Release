@@ -45,6 +45,7 @@ const settingsRu = <String, String>{
   // Settings page: «Подключение».
   'settings.network.title': 'Подключение',
   'settings.tun.title': 'Все приложения через VPN',
+  'settings.tun.short': 'Весь трафик устройства идёт через VPN. Без этого — только программы с прокси',
   'settings.tun.desc':
       'Режим TUN. Если выключить — включите ниже «Системный прокси», и CoreShift сам пропишет прокси в систему. '
       'Без него через VPN пойдут только программы с ручным прокси SOCKS5 или HTTP 127.0.0.1:{port}',
@@ -315,6 +316,7 @@ const settingsEn = <String, String>{
   // Settings page: «Подключение».
   'settings.network.title': 'Connection',
   'settings.tun.title': 'All apps through VPN',
+  'settings.tun.short': 'All the device\'s traffic goes through the VPN. Without it, only programs with the proxy',
   'settings.tun.desc':
       'TUN mode. If turned off, turn on “System proxy” below and CoreShift sets the proxy in the system itself. '
       'Without it only programs with a manual SOCKS5 or HTTP proxy 127.0.0.1:{port} go through the VPN',

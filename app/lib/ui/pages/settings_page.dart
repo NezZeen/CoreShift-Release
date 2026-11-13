@@ -164,6 +164,7 @@ class SettingsPage extends StatelessWidget {
             SettingRow(
               first: true,
               title: tr('settings.tun.title'),
+              short: tr('settings.tun.short'),
               description: info.tunAvailable
                   ? tr('settings.tun.desc', {'port': info.proxyPort})
                   : engineText(info.tunUnavailableCode, null, info.tunUnavailable),
