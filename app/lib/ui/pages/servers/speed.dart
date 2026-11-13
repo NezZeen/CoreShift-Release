@@ -29,7 +29,9 @@ class _SpeedCell extends StatelessWidget {
         child: SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 1.5, color: p.dim)),
       );
     }
-    if (sp == null) return Text('—', style: mono.copyWith(color: p.dim));
+    // Not tested: a narrow row's speed sits under the ping with no heading,
+    // where a dash read as a fault of every server.
+    if (sp == null) return narrow ? const SizedBox.shrink() : Text('—', style: mono.copyWith(color: p.dim));
     if (!sp.ok) {
       return Tooltip(
         message: sp.errorText,
@@ -55,7 +57,7 @@ class _PingSpeedCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ping = _LatencyCell(latency: state.latencyOf(sub.id, node.fingerprint));
+    final ping = _LatencyCell(latency: state.latencyOf(sub.id, node.fingerprint), bare: isCompact(context));
     if (!state.speedSupported) return ping;
     final speed = _SpeedCell(state: state, sub: sub, node: node, narrow: narrow);
     if (narrow) {
