@@ -130,6 +130,16 @@ class _Sidebar extends StatelessWidget {
   }
 }
 
+/// Why connecting cannot be asked for now, for a button that cannot; null
+/// when it can, or when nothing is to be said (a connection under way).
+String? connectBlockedReason(AppState state) {
+  if (!state.online) return tr('home.hero.no_service');
+  if (state.subscriptions.isEmpty) return tr('shell.pill.addFirst');
+  if (state.selection.isEmpty) return tr('home.hero.pick_first');
+  if (!state.selection.available) return tr('home.hero.gone', {'name': state.selection.name});
+  return null;
+}
+
 class _StatusPill extends StatelessWidget {
   final AppState state;
   const _StatusPill({required this.state});
@@ -151,6 +161,7 @@ class _StatusPill extends StatelessWidget {
           };
     final active = state.status.active;
     final canToggle = state.online && (active || (state.selection.available && !state.busy));
+    final why = canToggle || state.busy ? null : connectBlockedReason(state);
     // Waiting for the network the engine may not name the server yet.
     final server = cleanNodeName(active && state.status.node.isNotEmpty ? state.status.node : state.selection.name);
     final on = st == ConnState.connected && state.online;
@@ -184,10 +195,12 @@ class _StatusPill extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: active ? tr('shell.pill.disconnectTip') : tr('shell.pill.connectTip'),
-            onPressed: canToggle ? state.toggleConnect : null,
+            tooltip: canToggle || why == null ? (active ? tr('shell.pill.disconnectTip') : tr('shell.pill.connectTip')) : why,
+            // Nothing to connect to: grey, and a press says why instead of
+            // doing nothing.
+            onPressed: canToggle ? state.toggleConnect : (why == null ? null : () => state.toast(why)),
             // Green only once connected, as the button on the home page.
-            icon: Icon(Icons.power_settings_new, size: 18, color: on ? okColor : (active ? p.ink(color) : p.accentInk)),
+            icon: Icon(Icons.power_settings_new, size: 18, color: on ? okColor : (active ? p.ink(color) : (canToggle ? p.accentInk : p.dim))),
             visualDensity: VisualDensity.compact,
           ),
         ],

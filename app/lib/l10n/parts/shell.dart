@@ -6,7 +6,7 @@ const shellRu = <String, String>{
   // ---- shell: the sidebar, the status pill
   'shell.nav.version': 'Версия {label}',
   'shell.nav.versionCommit': 'Версия {label}, коммит {commit}',
-  'shell.pill.noService': 'Нет связи со службой',
+  'shell.pill.noService': 'Служба недоступна',
   'shell.pill.connected': 'Подключено',
   'shell.pill.connecting': 'Подключение…',
   'shell.pill.disconnecting': 'Отключение…',
@@ -17,6 +17,7 @@ const shellRu = <String, String>{
   'shell.pill.disconnected': 'Отключено',
   'shell.pill.disconnectTip': 'Отключить (Ctrl+Enter)',
   'shell.pill.connectTip': 'Подключить (Ctrl+Enter)',
+  'shell.pill.addFirst': 'Сначала добавьте подписку',
 
   // ---- shell: the strip over the pages
   'shell.pending.text': 'Изменения применятся после переподключения',
@@ -49,6 +50,13 @@ const shellRu = <String, String>{
   'shell.offline.startHintWindows': 'Windows попросит права администратора',
   'shell.offline.address': 'Адрес службы берётся из {source}',
   'shell.offline.reconnecting': '{reason}. Переподключаемся…',
+  'shell.offline.linuxStopped':
+      'Нажмите «Запустить службу» — система спросит пароль администратора. Если не поможет, переустановите CoreShift.',
+  'shell.offline.autoConnect': 'Окно подключится к службе само, как только она заработает.',
+  'shell.offline.details': 'Подробнее',
+  'shell.offline.detailsHide': 'Скрыть',
+  'shell.offline.copy': 'Скопировать',
+  'shell.offline.copied': 'Команда скопирована',
 
   // ---- wizard
   'wizard.skip': 'Пропустить',
@@ -211,7 +219,7 @@ const shellEn = <String, String>{
   // ---- shell: the sidebar, the status pill
   'shell.nav.version': 'Version {label}',
   'shell.nav.versionCommit': 'Version {label}, commit {commit}',
-  'shell.pill.noService': 'No link to the service',
+  'shell.pill.noService': 'Service unavailable',
   'shell.pill.connected': 'Connected',
   'shell.pill.connecting': 'Connecting…',
   'shell.pill.disconnecting': 'Disconnecting…',
@@ -222,6 +230,7 @@ const shellEn = <String, String>{
   'shell.pill.disconnected': 'Disconnected',
   'shell.pill.disconnectTip': 'Disconnect (Ctrl+Enter)',
   'shell.pill.connectTip': 'Connect (Ctrl+Enter)',
+  'shell.pill.addFirst': 'Add a subscription first',
 
   // ---- shell: the strip over the pages
   'shell.pending.text': 'Changes apply after reconnecting',
@@ -254,6 +263,13 @@ const shellEn = <String, String>{
   'shell.offline.startHintWindows': 'Windows will ask for administrator rights',
   'shell.offline.address': 'The service address is read from {source}',
   'shell.offline.reconnecting': '{reason}. Reconnecting…',
+  'shell.offline.linuxStopped':
+      'Press “Start the service”: the system will ask for the administrator password. If that does not help, reinstall CoreShift.',
+  'shell.offline.autoConnect': 'The window connects to the service by itself as soon as it is up.',
+  'shell.offline.details': 'Details',
+  'shell.offline.detailsHide': 'Hide',
+  'shell.offline.copy': 'Copy',
+  'shell.offline.copied': 'Command copied',
 
   // ---- wizard
   'wizard.skip': 'Skip',
