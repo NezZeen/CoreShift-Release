@@ -21,7 +21,7 @@ func TestHysteria2Ports(t *testing.T) {
 		hop, error string
 	}{
 		{link: "hy2://pw@h.example.com:443#x", port: 443},
-		{link: "hy2://pw@h.example.com?sni=h.com#x", port: 443},  // URI default
+		{link: "hy2://pw@h.example.com?sni=h.com#x", port: 443},   // URI default
 		{link: "hy2://pw@h.example.com:/?sni=h.com#x", port: 443}, // empty port
 		{link: "hy2://pw@h.example.com:443,20000-30000#x", port: 443, hop: "443,20000-30000"},
 		{link: "hy2://pw@h.example.com:20000-30000#x", port: 20000, hop: "20000-30000"},
@@ -76,7 +76,6 @@ const (
 	linkB = "trojan://pw@b.example.com:443#B"
 	linkC = "ss://YWVzLTI1Ni1nY206c2VjcmV0@c.example.com:8388#C"
 )
-
 
 func TestLinkListsBehindHeaderLines(t *testing.T) {
 	links := linkA + "\n" + linkB + "\n" + linkC
@@ -332,5 +331,12 @@ func TestMisleadingSkipReasons(t *testing.T) {
 		{"type":"shadowtls","tag":"st","server":"a.com","server_port":443}]}`))
 	if len(res.Skipped) == 0 || !strings.Contains(res.Skipped[0].Reason, "detour") {
 		t.Errorf("skipped = %v", res.Skipped)
+	}
+}
+
+func TestVMessURLFormWithSpacedName(t *testing.T) {
+	n, err := ParseLink("vmess://" + uuid1 + "@example.com:443?type=ws&security=tls&path=%2Fv#vmess url form")
+	if err != nil || n.Name != "vmess url form" || n.Transport.Path != "/v" {
+		t.Fatalf("%+v %v", n, err)
 	}
 }
