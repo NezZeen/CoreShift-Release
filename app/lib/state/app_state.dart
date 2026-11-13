@@ -339,6 +339,20 @@ class AppState extends ChangeNotifier {
 
   /// Set while a connect or disconnect request is in flight.
   bool busy = false;
+
+  /// The server [connect] was asked for, while the request is in flight;
+  /// null otherwise. Until the service says it is connecting (Android's
+  /// VPN permission, the service's first event), [shownStatus] says so.
+  String? _connectAsked;
+
+  /// [status] as the pages show it: «Подключение…» from the moment
+  /// «Подключить» is pressed, not only once the service reports it. Only
+  /// what is shown: the buttons act on [status].
+  Status get shownStatus {
+    final asked = _connectAsked;
+    if (asked == null || status.active || status.state == ConnState.disconnecting) return status;
+    return Status(state: ConnState.connecting, node: asked, tun: setting('tun', false) == true);
+  }
   final Set<String> refreshing = {};
 
   bool _disposed = false;

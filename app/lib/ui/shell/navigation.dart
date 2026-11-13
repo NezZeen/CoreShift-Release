@@ -147,7 +147,7 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final st = state.status.state;
+    final st = state.shownStatus.state;
     final (color, text) = !state.online
         ? (errColor, tr('shell.pill.noService'))
         : switch (st) {
