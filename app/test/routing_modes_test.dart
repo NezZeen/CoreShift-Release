@@ -38,7 +38,9 @@ void main() {
   }
 
   test('a list takes the site of a link, and says what is no address', () {
-    final r = readListEntries('https://www.sberbank.ru/ru/person, вконтакте, госуслуги, vk.com, 10.8.0.0/16, http://192.0.2.7:8080/x, *.bank.example, сайт.рф, рф, -bad-.com');
+    final r = readListEntries(
+      'https://www.sberbank.ru/ru/person, вконтакте, госуслуги, vk.com, 10.8.0.0/16, http://192.0.2.7:8080/x, *.bank.example, сайт.рф, рф, -bad-.com',
+    );
     expect(r.names, ['sberbank.ru', 'vk.com', 'bank.example', 'сайт.рф', 'рф']);
     expect(r.ips, ['10.8.0.0/16', '192.0.2.7']);
     expect(r.taken, ['sberbank.ru', '192.0.2.7']);

@@ -91,6 +91,7 @@ const routingRu = <String, String>{
       'Категория сайтов, адресов, сайт или подсеть. Например: geosite:category-ads-all — блокировать, '
       'geosite:youtube — через VPN, geoip:ru — напрямую.',
   'rules.own.empty': 'Пока нет своих правил',
+  'rules.own.err.action': 'Выберите, что делать: через VPN, напрямую или блокировать.',
   'rules.own.toast.changed': 'Правило изменено',
   'rules.own.toast.added': 'Правило добавлено',
   'rules.own.up': 'Выше',
@@ -277,6 +278,7 @@ const routingEn = <String, String>{
       'A category of sites or addresses, a site or a subnet. For example: geosite:category-ads-all — block, '
       'geosite:youtube — through VPN, geoip:ru — direct.',
   'rules.own.empty': 'No rules of your own yet',
+  'rules.own.err.action': 'Choose what to do: through VPN, direct or block.',
   'rules.own.toast.changed': 'Rule changed',
   'rules.own.toast.added': 'Rule added',
   'rules.own.up': 'Up',
