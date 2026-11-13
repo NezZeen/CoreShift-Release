@@ -570,7 +570,10 @@ class _ServersPageState extends State<ServersPage> {
               collapsed: query.isEmpty ? collapsed : const {},
               onToggle: _toggle,
               picking: _picking,
-              numbers: true,
+              // A server's place in its subscription. Where several
+              // subscriptions make one list, sorted or by country, the
+              // numbers repeated («1» at two servers) and read as a rank.
+              numbers: s.subscriptions.length == 1 || subFilter != null || (s.serverSort == 'sub' && !s.serverGroup),
               resetLabel: query.isNotEmpty ? tr('servers.search.reset') : tr('servers.filter.reset'),
               onReset: query.isNotEmpty ? _clearSearch : (subFilter != null ? () => setState(() => subFilter = null) : null),
             ),
@@ -601,6 +604,3 @@ class _ServersPageState extends State<ServersPage> {
 
 /// "5 серверов" / "5 servers", with the plural of the language.
 String serversCount(int n) => tr('servers.count', {'n': n});
-
-/// Whether the rows show their place in the subscription: on a computer by
-/// default, off on a phone, unless the user chose otherwise.
