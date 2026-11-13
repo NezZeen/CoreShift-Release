@@ -45,7 +45,7 @@ var en = map[string]string{
 	"dnscheck.skip.no_physical":   "could not reach the network around the VPN to check",
 
 	// Why the TUN layer cannot work here (vpn.go, service.go).
-	"tun.unavailable.no_admin":   "TUN mode needs administrator rights, which the daemon does not have; turn TUN off in the settings or run the daemon elevated",
-	"tun.unavailable.no_root":    "TUN mode needs root or CAP_NET_ADMIN, which the daemon does not have; run it as the coreshift systemd service",
-	"tun.unavailable.no_singbox": "TUN mode needs the sing-box core installed",
+	"tun.unavailable.no_admin":   "To send all apps through the VPN, CoreShift needs administrator rights, which it does not have: turn off “All apps through VPN” in the settings (the browser and apps with a proxy still go through the VPN) or run CoreShift as administrator",
+	"tun.unavailable.no_root":    "To send all apps through the VPN, the CoreShift service needs root, which it does not have: turn off “All apps through VPN” in the settings or run it as the coreshift systemd service",
+	"tun.unavailable.no_singbox": "To send all apps through the VPN, the sing-box core is needed: install it in the settings, “Cores”",
 }

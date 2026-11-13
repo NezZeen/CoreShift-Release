@@ -130,15 +130,20 @@ void main() {
     test('why TUN is unavailable renders in Russian and in English', () {
       expect(
         engineText('tun.unavailable.no_admin', null, 'fallback'),
-        'Для режима TUN нужны права администратора, которых у службы нет; выключите TUN в настройках или запустите службу с повышенными правами',
+        'Чтобы пускать через VPN все приложения, CoreShift нужны права администратора, а их нет: выключите «Все приложения через VPN» в настройках '
+        '(через VPN пойдут браузер и программы с прокси) или запустите CoreShift от имени администратора',
       );
-      expect(engineText('tun.unavailable.no_singbox', null, 'fallback'), 'Для режима TUN нужно установленное ядро sing-box');
+      expect(engineText('tun.unavailable.no_singbox', null, 'fallback'), contains('нужно ядро sing-box'));
+      // Named as the settings name the switch, without «TUN».
+      for (final c in ['no_admin', 'no_root', 'no_singbox']) {
+        expect(engineText('tun.unavailable.$c', null, ''), isNot(contains('TUN')));
+      }
       // An engine before the codes sent whole sentences.
       expect(engineText('', null, 'TUN mode needs something'), 'TUN mode needs something');
       appLang.value = Lang.en;
       expect(
         engineText('tun.unavailable.no_admin', null, 'fallback'),
-        'TUN mode needs administrator rights, which the daemon does not have; turn TUN off in the settings or run the daemon elevated',
+        startsWith('To send all apps through the VPN, CoreShift needs administrator rights'),
       );
     });
 
