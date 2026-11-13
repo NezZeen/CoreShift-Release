@@ -156,6 +156,9 @@ void main() {
       await settle(tester, 800);
       expect(find.byType(FirstRunWizard), findsOneWidget);
       expect(text(WizardStrings.welcomeTitle), findsOneWidget);
+      // The home page under it does not greet as well.
+      expect(find.text(WizardStrings.welcomeTitle), findsOneWidget);
+      expect(find.text('Три шага до подключения:'), findsNothing);
       expect(s.prefs[wizardPref], isNull, reason: 'remembered when it ends, not when it opens');
     });
 
@@ -197,6 +200,15 @@ void main() {
         final again = await pump(tester, size, state: AppState(DemoBackend(empty: true), askWizard: true, prefs: prefs));
         expect(again.loaded, isTrue);
         expect(find.byType(FirstRunWizard), findsNothing);
+        // Skipped by chance or for later, it is still to be had.
+        await tester.ensureVisible(find.text('Пройти настройку'));
+        await tester.tap(find.text('Пройти настройку'));
+        await settle(tester, 400);
+        expect(text(WizardStrings.welcomeTitle), findsOneWidget);
+        await tester.tap(text(WizardStrings.skip));
+        await settle(tester, 400);
+        expect(find.byType(FirstRunWizard), findsNothing);
+        await finish(tester);
       });
     }
 

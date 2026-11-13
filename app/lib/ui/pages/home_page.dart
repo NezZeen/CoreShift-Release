@@ -17,6 +17,7 @@ import 'servers_page.dart' show showAddSubscription;
 import '../countries.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import '../wizard/first_run_wizard.dart' show showFirstRunWizard, wizardDue;
 part 'home/hero.dart';
 part 'home/compact.dart';
 part 'home/connect.dart';
@@ -33,7 +34,11 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (state.subscriptions.isEmpty) return PageFrame(children: [_Welcome(state: state)]);
+    if (state.subscriptions.isEmpty) {
+      // The wizard is over it, or about to be: one welcome at a time.
+      if (wizardDue(state)) return const SizedBox.expand();
+      return PageFrame(children: [_Welcome(state: state)]);
+    }
     // The traffic card shows once the history is loaded, so loading it
     // starts here.
     WidgetsBinding.instance.addPostFrameCallback((_) => state.watchStats());
