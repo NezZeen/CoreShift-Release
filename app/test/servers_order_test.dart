@@ -106,6 +106,18 @@ void main() {
       expect(names(sortServers(rows, 'sub', (_, n) => pings[n.name])), names(rows));
     });
 
+    test('by ping: tested through the server before a port that answers, each by its own figure', () {
+      const mixed = {
+        'Gamma': Latency(ms: 300, method: 'proxy'),
+        'Server 10': Latency(ms: 15, method: 'tcp'),
+        'Alpha': Latency(ms: 120, method: 'proxy'),
+        'Server 2': Latency(ms: 40, method: 'icmp'),
+        'beta': Latency(ms: 90),
+        'Dead': Latency(error: 'timeout'),
+      };
+      expect(names(sortServers(rows, 'ping', (_, n) => mixed[n.name])), ['beta', 'Alpha', 'Gamma', 'Server 10', 'Server 2', 'Untested', 'Dead']);
+    });
+
     test('a server no core runs counts as not answering', () {
       final r = [(sub, n('Off', usable: false)), (sub, n('On'))];
       expect(names(sortServers(r, 'ping', (_, _) => const Latency(ms: 10))), ['On', 'Off']);

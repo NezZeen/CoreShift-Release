@@ -42,6 +42,7 @@ class DemoBackend implements Backend {
   /// The speed test of the servers: running, asked to stop, how far it is
   /// and what it has downloaded.
   bool _speedRunning = false, _speedStop = false;
+  bool _latencyRunning = false, _latencyStop = false;
   int _speedDone = 0, _speedTotal = 0, _speedBytes = 0, _speedEach = 0;
 
   /// Whether the device is on mobile data, which the speed test's question
@@ -1208,6 +1209,8 @@ class DemoBackend implements Backend {
                 'latency_error',
                 'latency_core',
                 'latency_method',
+                'latency_error_code',
+                'latency_at',
                 'speed_mbps',
                 'speed_bytes',
                 'speed_source',
@@ -1237,35 +1240,54 @@ class DemoBackend implements Backend {
         _emit({'kind': 'store', 'reason': 'subscription-updated', 'subscription': id()});
         return _view(s);
       case 'POST /latency':
+        if (_latencyRunning) throw const ApiError(409, 'a latency test is already running');
+        if (_speedRunning) throw const ApiError(409, 'a server speed test is already running');
+        if (_latencyRunning) throw const ApiError(409, 'a latency test is already running');
         final subId = b['subscription'] as String?;
-        _emit({'kind': 'latency', 'reason': 'started'});
-        for (final s in _subs.where((s) => subId == null || s['id'] == subId)) {
-          for (final n in (s['nodes'] as List).cast<Json>()) {
-            if (_isHidden(s['id'], n)) continue; // removed from the list
-            await Future.delayed(Duration(milliseconds: 60 + _rand.nextInt(120)));
-            final ms = _pingOf(n['name'] as String) ?? 0;
-            final bad = ms == 0 || (n['cores'] as List).isEmpty;
-            n['latency_ms'] = bad ? null : ms;
-            n['latency_error'] = bad ? 'context deadline exceeded' : null;
-            final core = (n['cores'] as List).isEmpty ? '' : (n['cores'] as List).first;
-            n['latency_core'] = core;
-            // Through the server, "proxy"; a ping is a TCP handshake, ICMP for UDP
-            // protocols. What does not answer is told by a test through the core.
-            final viaServer = _settings['cores']['latency_test'] == 'proxy' || bad;
-            final method = viaServer ? 'proxy' : (const ['hysteria2', 'tuic', 'wireguard'].contains(n['protocol']) ? 'icmp' : 'tcp');
-            n['latency_method'] = method;
-            _emit({
-              'kind': 'latency',
-              'subscription': s['id'],
-              'fingerprint': n['fingerprint'],
-              'core': core,
-              'method': method,
-              if (bad) 'error': 'context deadline exceeded' else 'latency_ms': ms,
-            });
-          }
+        final targets = <(Json, Json)>[
+          for (final s in _subs.where((s) => subId == null || s['id'] == subId))
+            for (final n in (s['nodes'] as List).cast<Json>())
+              if (!_isHidden(s['id'], n)) (s, n), // removed from the list
+        ];
+        _latencyRunning = true;
+        _latencyStop = false;
+        _emit({'kind': 'latency', 'reason': 'started', 'total': targets.length});
+        for (final (s, n) in targets) {
+          await Future.delayed(Duration(milliseconds: 60 + _rand.nextInt(120)));
+          // Stopped: the rest keep what they had, as the engine does.
+          if (_latencyStop) break;
+          final ms = _pingOf(n['name'] as String) ?? 0;
+          final bad = ms == 0 || (n['cores'] as List).isEmpty;
+          final at = DateTime.now().toUtc().toIso8601String();
+          n['latency_ms'] = bad ? null : ms;
+          n['latency_error'] = bad ? 'context deadline exceeded' : null;
+          n['latency_error_code'] = bad ? 'latency.timeout' : null;
+          n['latency_at'] = at;
+          final core = (n['cores'] as List).isEmpty ? '' : (n['cores'] as List).first;
+          n['latency_core'] = core;
+          // Through the server, "proxy"; a ping is a TCP handshake, ICMP for UDP
+          // protocols. What does not answer is told by a test through the core.
+          final viaServer = _settings['cores']['latency_test'] == 'proxy' || bad;
+          final method = viaServer ? 'proxy' : (const ['hysteria2', 'tuic', 'wireguard'].contains(n['protocol']) ? 'icmp' : 'tcp');
+          n['latency_method'] = method;
+          _emit({
+            'kind': 'latency',
+            'time': at,
+            'subscription': s['id'],
+            'fingerprint': n['fingerprint'],
+            'core': core,
+            'method': method,
+            if (bad) ...{'error': 'context deadline exceeded', 'code': 'latency.timeout'} else 'latency_ms': ms,
+          });
         }
-        _emit({'kind': 'latency', 'reason': 'finished'});
+        final stopped = _latencyStop;
+        _latencyRunning = false;
+        _latencyStop = false;
+        _emit({'kind': 'latency', 'reason': 'finished', if (stopped) 'line': 'stopped'});
         return [];
+      case 'DELETE /latency':
+        _latencyStop = true;
+        return null;
       case 'POST /speedtest/nodes':
         if (_speedRunning) throw const ApiError(409, 'a server speed test is already running');
         final subId = b['subscription'] as String?;

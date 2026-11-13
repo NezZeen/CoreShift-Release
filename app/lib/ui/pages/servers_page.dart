@@ -155,8 +155,13 @@ class _ServersPageState extends State<ServersPage> {
   /// order of their names.
   List<_Section> _sections(List<(Subscription, NodeView)> rows, {required bool multi}) {
     final sort = s.serverSort;
+    // While a test runs, the list sorted by ping keeps the order it had when
+    // the test began: re-sorted with every few results, rows jumped from
+    // under the finger. It sorts anew when the test ends.
+    final frozen = sort == 'ping' ? s.latencyFrozen : null;
+    Latency? latencyOf(Subscription sub, NodeView n) => frozen != null ? frozen['${sub.id}/${n.fingerprint}'] : s.latencyOf(sub.id, n.fingerprint);
     List<(Subscription, NodeView)> order(List<(Subscription, NodeView)> r) =>
-        sortServers(r, sort, (sub, n) => s.latencyOf(sub.id, n.fingerprint), speedOf: (sub, n) => s.speedOf(sub.id, n.fingerprint));
+        sortServers(r, sort, latencyOf, speedOf: (sub, n) => s.speedOf(sub.id, n.fingerprint));
     final favs = s.favorites;
     bool isFav((Subscription, NodeView) r) => favs.contains(AppStateServers.key(r.$1.id, r.$2.fingerprint));
     final fav = rows.where(isFav).toList();
@@ -278,14 +283,20 @@ class _ServersPageState extends State<ServersPage> {
     ];
     // How to ping is the service's choice: a ping, or a request through the
     // core for a server a ping cannot time.
+    // While it runs, the button says how far the test is and stops it: the
+    // servers tested keep their new results, the rest their earlier ones.
+    final pinging = s.testingLatency;
+    final progress = tr('servers.ping.progress', {'done': s.latencyDone, 'total': s.latencyTotal});
     final ping = Btn(
-      label: tr('servers.ping.check'),
+      label: pinging ? progress : tr('servers.ping.check'),
       icon: Icons.speed,
       small: true,
-      loading: s.testingLatency,
-      tooltip: subFilter == null ? tr('servers.ping.tip_all') : tr('servers.ping.tip_sub'),
+      // The spinner says it runs; a press stops it.
+      loading: pinging,
+      stoppable: true,
+      tooltip: pinging ? tr('servers.ping.stop_tip') : (subFilter == null ? tr('servers.ping.tip_all') : tr('servers.ping.tip_sub')),
       // Not while the speed test downloads: the two would spoil each other.
-      onPressed: s.testingSpeed ? null : () => s.testLatency(subFilter),
+      onPressed: pinging ? s.stopLatencyTest : (s.testingSpeed ? null : () => s.testLatency(subFilter)),
     );
 
     // The back gesture, like Esc, ends the picking before it leaves.
@@ -470,7 +481,9 @@ class _ServersPageState extends State<ServersPage> {
             children: [
               Expanded(child: search),
               const SizedBox(width: 8),
-              if (speed == null)
+              if (s.testingLatency)
+                Btn(label: ping.label, icon: ping.icon, tooltip: ping.tooltip, loading: true, stoppable: true, onPressed: ping.onPressed)
+              else if (speed == null)
                 Btn(label: tr('servers.ping.short'), icon: ping.icon, tooltip: ping.tooltip, loading: ping.loading, onPressed: ping.onPressed)
               else if (testing)
                 Btn(icon: Icons.stop_rounded, label: tr('servers.check.stop'), tooltip: speed.tooltip, onPressed: speed.onPressed)

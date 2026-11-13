@@ -335,13 +335,22 @@ extension AppStateActions on AppState {
   /// The method is the setting «Проверка задержки» (`cores.latency_test`):
   /// a request through the server itself, or a TCP or ICMP ping that is
   /// quicker and cheaper. The engine picks the default by platform.
+  ///
+  /// Not while the servers' speed test runs: the two would spoil each
+  /// other's figures (the engine refuses it too).
   Future<void> testLatency([String? subscription]) async {
+    if (testingSpeed || testingLatency) return;
     testingLatency = true;
     _notify();
     await _act(() => backend.call('POST', '/v1/latency', {'subscription': ?subscription}));
     testingLatency = false;
+    latencyFrozen = null;
     _notify();
   }
+
+  /// Stops the running latency test: the servers tested so far keep their
+  /// new results, the rest their earlier ones.
+  Future<void> stopLatencyTest() => _act(() => backend.call('DELETE', '/v1/latency'));
 
   /// The whole link of subscription [id], which lists show without its
   /// token; null when the daemon cannot say.

@@ -661,7 +661,7 @@ class _CurrentBar extends StatelessWidget {
               const SizedBox(width: 8),
               SizedBox(
                 width: compact ? 66 : 84,
-                child: _LatencyCell(latency: state.latencyOf(sub.id, node.fingerprint), bare: compact),
+                child: _LatencyCell(latency: state.latencyOf(sub.id, node.fingerprint), bare: compact, stale: state.latencyStale(sub.id, node.fingerprint)),
               ),
               Btn(
                 label: compact ? null : tr('servers.current.show'),

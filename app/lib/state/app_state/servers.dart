@@ -54,21 +54,42 @@ extension AppStateServers on AppState {
   /// was tested. While the connected server does not answer it is left out,
   /// in every subscription that has it: its ping is from before, and
   /// «Другой сервер» offered it again.
-  (Subscription, NodeView)? fastestNode() {
-    (Subscription, NodeView)? best;
-    var bestMs = 0;
+  ///
+  /// The servers tested through themselves come first: a port that answers
+  /// says nothing of whether the traffic goes through (the subscription may
+  /// have run out, the key changed). Only when no server was tested so are
+  /// the ones whose port or host answered taken. Results older than
+  /// [Latency.fresh], or from another network, are left out.
+  ///
+  /// When the selected server is within a few milliseconds of the best, it
+  /// is the one returned: a move for 3 ms would cost a reconnect.
+  (Subscription, NodeView)? fastestNode({DateTime? now}) {
+    final at = now ?? DateTime.now();
     final skip = serverUnresponsive ? selection.fingerprint : null;
+    (Subscription, NodeView)? best, bestLight, current;
+    var bestMs = 0, bestLightMs = 0, currentMs = 0;
     for (final sub in subscriptions) {
       for (final n in sub.nodes) {
         if (n.fingerprint == skip) continue;
         final l = latencyOf(sub.id, n.fingerprint);
-        if (l != null && l.ok && n.cores.isNotEmpty && (best == null || l.ms < bestMs)) {
-          best = (sub, n);
-          bestMs = l.ms;
+        if (l == null || !l.ok || n.cores.isEmpty || l.staleAt(at, since: latencyNetworkSince)) continue;
+        if (l.light) {
+          if (bestLight == null || l.ms < bestLightMs) (bestLight, bestLightMs) = ((sub, n), l.ms);
+        } else if (best == null || l.ms < bestMs) {
+          (best, bestMs) = ((sub, n), l.ms);
         }
+        if (isSelected(sub, n)) (current, currentMs) = ((sub, n), l.ms);
       }
     }
-    return best;
+    final (pick, pickMs) = best != null ? (best, bestMs) : (bestLight, bestLightMs);
+    if (pick == null) return null;
+    final cur = current;
+    if (cur != null && !isSelected(pick.$1, pick.$2)) {
+      final curLight = latencyOf(cur.$1.id, cur.$2.fingerprint)!.light;
+      final pickLight = latencyOf(pick.$1.id, pick.$2.fingerprint)!.light;
+      if (curLight == pickLight && currentMs - pickMs <= max(10, pickMs ~/ 10)) return cur;
+    }
+    return pick;
   }
 
   /// How the server list is ordered: "sub" (as the subscription has it),

@@ -19,10 +19,15 @@ List<(Subscription, NodeView)> sortServers(
   NodeSpeed? Function(Subscription, NodeView)? speedOf,
 }) {
   if (sort != 'ping' && sort != 'name' && sort != 'speed') return rows;
+  // The servers tested through themselves first, then those whose port or
+  // host alone answered: a handshake is one round trip, a request through
+  // the server a few, and the two on one scale put a port that answers
+  // above a server that works.
   int ping((Subscription, NodeView) r) {
     final l = latencyOf(r.$1, r.$2);
     if (l == null) return 1 << 30;
-    return l.ok && r.$2.cores.isNotEmpty ? l.ms : (1 << 30) + 1;
+    if (!l.ok || r.$2.cores.isEmpty) return (1 << 30) + 1;
+    return l.light ? (1 << 29) + l.ms : l.ms;
   }
 
   // Slowest last, so a bigger speed is a smaller key; in tenths of a Mbit/s.

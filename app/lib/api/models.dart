@@ -228,16 +228,39 @@ class Event {
   );
 }
 
-/// A node's last latency test: [ms] when it worked, else [error]. [method]
-/// is how it was measured: "icmp", "tcp" or "proxy" (through [core]).
+/// A node's last latency test: [ms] when it worked, else [error], whose
+/// kind [errorCode] says (latency.timeout, latency.refused, …). [method] is
+/// how it was measured: "icmp", "tcp" or "proxy" (through [core]). [at] is
+/// when, null from an engine before it was told.
 class Latency {
   final int ms;
   final String error;
   final String core;
   final String method;
-  const Latency({this.ms = 0, this.error = '', this.core = '', this.method = ''});
+  final String errorCode;
+  final DateTime? at;
+  const Latency({this.ms = 0, this.error = '', this.core = '', this.method = '', this.errorCode = '', this.at});
+
+  /// How long a result is taken as it is: older, it is shown faded and left
+  /// out of «Самый быстрый».
+  static const fresh = Duration(minutes: 30);
 
   bool get ok => error.isEmpty && ms > 0;
+
+  /// Only the server's port or its host answered: nothing went through the
+  /// server itself.
+  bool get light => method == 'tcp' || method == 'icmp';
+
+  /// The failure in a word or two, in the app's language.
+  String get errorLabel => engineText(errorCode, null, tr('servers.latency.none'));
+
+  /// Whether the result is older than [fresh], or from before [since] (the
+  /// network changed then).
+  bool staleAt(DateTime now, {DateTime? since}) {
+    final t = at;
+    if (t == null) return false;
+    return now.difference(t) > fresh || (since != null && t.isBefore(since));
+  }
 }
 
 /// A node's last speed test (POST /v1/speedtest/nodes): the download speed
@@ -318,6 +341,8 @@ class NodeView {
             error: j['latency_error'] ?? '',
             core: j['latency_core'] ?? '',
             method: j['latency_method'] ?? '',
+            errorCode: j['latency_error_code'] ?? '',
+            at: _time(j['latency_at']),
           )
         : null,
     speed: NodeSpeed.fromNode(j),
