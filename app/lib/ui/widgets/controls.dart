@@ -17,7 +17,11 @@ class Btn extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.pal;
     final enabled = onPressed != null && !loading;
+    // A primary button that cannot be pressed goes grey: faded orange
+    // still read as pressable.
+    final off = kind == BtnKind.primary && !enabled && !loading;
     final (bg, fg, border) = switch (kind) {
+      BtnKind.primary when off => (p.surface2, p.dim, p.border2),
       BtnKind.primary => (accent, onAccent, accent),
       BtnKind.ghost => (Colors.transparent, p.text, p.border2),
       BtnKind.danger => (Colors.transparent, errColor, errColor.withValues(alpha: .55)),
@@ -47,7 +51,7 @@ class Btn extends StatelessWidget {
       ],
     );
     final btn = Opacity(
-      opacity: enabled || loading ? 1 : .45,
+      opacity: enabled || loading || off ? 1 : .45,
       child: Material(
         color: bg,
         shape: RoundedRectangleBorder(

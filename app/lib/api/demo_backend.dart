@@ -17,6 +17,18 @@ import '../version.dart';
 /// A panel's gigabyte (see formatQuota).
 const double _gib = 1024.0 * 1024 * 1024;
 
+/// The schemes of the server links the service reads.
+const _demoSchemes = {'vless', 'vmess', 'trojan', 'ss', 'hy2', 'hysteria2', 'tuic', 'anytls', 'wireguard', 'wg'};
+
+/// A link's name after its '#', unescaped; typed as it is, Cyrillic too.
+String _demoName(String s) {
+  try {
+    return Uri.decodeComponent(s);
+  } on ArgumentError {
+    return s;
+  }
+}
+
 class DemoBackend implements Backend {
   final _events = StreamController<Event>.broadcast();
   final _rand = Random(7);
@@ -1118,10 +1130,14 @@ class DemoBackend implements Backend {
                 ['Madrid', 'trojan', 'tcp', 'tls', 'es1.example'],
               ]
             : [
-                for (final l in content.split('\n').where((l) => l.contains('://')))
-                  [Uri.decodeComponent(l.split('#').last), l.split('://').first == 'hy2' ? 'hysteria2' : l.split('://').first, 'tcp', 'tls', 'local.example'],
+                for (final l in content.split('\n').where((l) => _demoSchemes.contains(l.trim().split('://').first.toLowerCase()) && l.contains('://')))
+                  [_demoName(l.split('#').last), l.split('://').first == 'hy2' ? 'hysteria2' : l.split('://').first, 'tcp', 'tls', 'local.example'],
               ];
-        if (nodes.isEmpty) throw const ApiError(400, 'no nodes found');
+        // As the service words it (engine/internal/subscription/parse.go):
+        // links of no scheme it reads, or no links at all.
+        if (nodes.isEmpty) {
+          throw ApiError(400, content.contains('://') ? 'subscription contains no usable nodes' : 'unrecognized subscription format');
+        }
         // Like the daemon: servers pasted without a name join the list
         // pasted before.
         final into = url.isEmpty && (b['name'] as String? ?? '').isEmpty ? _subs.where((s) => s['url'] == '' && s['name'] == '').firstOrNull : null;
