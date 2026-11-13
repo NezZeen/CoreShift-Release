@@ -251,21 +251,53 @@ extension AppStateActions on AppState {
     }
   }
 
+  /// Refreshes subscription [id]; a failure names the subscription.
   Future<void> refreshSubscription(String id) async {
-    refreshing.add(id);
-    _notify();
-    await _act(() async {
-      final sub = Subscription.fromJson(await backend.call('POST', '/v1/subscriptions/$id/refresh') as Json);
-      subscriptions = [for (final s in subscriptions) s.id == id ? sub : s];
-    });
-    refreshing.remove(id);
-    _notify();
+    final name = subscriptionById(id)?.displayName ?? '';
+    final err = await _refreshOne(id);
+    if (err != null) toast(tr('app.sub.refresh_failed', {'name': name, 'error': err}), ToastKind.err);
   }
 
+  /// Refreshes every subscription with a link, then says how it went: each
+  /// one that failed by its name (one message for all of them hid which
+  /// link to check), or that all were refreshed and how many servers came.
   Future<void> refreshAll() async {
+    var done = 0, added = 0;
+    final failed = <(String, String)>[];
     for (final s in subscriptions.where((s) => !s.isLocal).toList()) {
-      await refreshSubscription(s.id);
+      final before = {for (final n in s.nodes) n.fingerprint};
+      final err = await _refreshOne(s.id);
+      if (err != null) {
+        failed.add((s.displayName, err));
+        continue;
+      }
+      done++;
+      added += (subscriptionById(s.id)?.nodes ?? const []).where((n) => !before.contains(n.fingerprint)).length;
     }
+    for (final (name, err) in failed) {
+      toast(tr('app.sub.refresh_failed', {'name': name, 'error': err}), ToastKind.err);
+    }
+    if (done > 0) {
+      toast(added > 0 ? tr('app.sub.refreshed_new', {'n': done, 'added': added}) : tr('app.sub.refreshed', {'n': done}), failed.isEmpty ? ToastKind.ok : ToastKind.info);
+    }
+  }
+
+  /// Refreshes subscription [id]; returns the error as the user reads it,
+  /// null when it went through.
+  Future<String?> _refreshOne(String id) async {
+    refreshing.add(id);
+    _notify();
+    String? err;
+    try {
+      final sub = Subscription.fromJson(await backend.call('POST', '/v1/subscriptions/$id/refresh') as Json);
+      subscriptions = [for (final s in subscriptions) s.id == id ? sub : s];
+    } catch (e) {
+      err = humanError('$e');
+      if (e is DaemonOffline) _lost(e);
+    }
+    refreshing.remove(id);
+    _notify();
+    return err;
   }
 
   /// Tests the latency of the nodes of [subscription], or of all nodes.
