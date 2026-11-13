@@ -343,6 +343,21 @@ class _RulesCardState extends State<_RulesCard> {
 
   Future<String?> _int(String key, String v) => state.updateSettings((s) => s['cores'][key] = int.tryParse(v) ?? 0);
 
+  /// The engine's defaults of «Дополнительно» (store.Defaults).
+  static const _defaults = <String, Object>{
+    'health_failures': 3,
+    'health_interval_s': 15,
+    'max_latency_ms': 0,
+    'health_url': 'http://cp.cloudflare.com/generate_204',
+  };
+
+  bool get _isDefault => _defaults.entries.every((e) => state.setting<Object?>('cores.${e.key}', null) == e.value);
+
+  Future<void> _reset() async {
+    final err = await state.updateSettings((s) => (s['cores'] as Map).addAll(_defaults));
+    if (err == null) state.toast(tr('cores.rules.reset.done'), ToastKind.ok);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
@@ -443,6 +458,19 @@ class _RulesCardState extends State<_RulesCard> {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(tr('cores.rules.note'), style: TextStyle(fontSize: 12, color: p.dim)),
+            ),
+            // What is usual, and the way back to it.
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(tr('cores.rules.defaults'), key: const ValueKey('cores-defaults'), style: small),
+                  Btn(key: const ValueKey('cores-reset'), label: tr('cores.rules.reset'), small: true, onPressed: _isDefault ? null : _reset),
+                ],
+              ),
             ),
           ],
         ],

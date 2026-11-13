@@ -189,6 +189,9 @@ const settingsRu = <String, String>{
   'cores.rules.url.title': 'Адрес проверки связи',
   'cores.rules.url.desc': 'Отвечает 204 или 200. Запасные: Google, Apple',
   'cores.rules.note': 'Сбой процесса ядра, отвергнутый конфиг и неподдерживаемый протокол переключают ядро всегда.',
+  'cores.rules.defaults': 'Обычно подходит как по умолчанию: сбой после 3 неудач подряд, интервал 15 с, задержка не считается, адрес cp.cloudflare.com.',
+  'cores.rules.reset': 'Вернуть как было',
+  'cores.rules.reset.done': 'Возвращены значения по умолчанию',
 
   // Proxy mode (without TUN).
   'proxy.system.title': 'Системный прокси',
@@ -478,6 +481,9 @@ const settingsEn = <String, String>{
   'cores.rules.url.title': 'Connection check address',
   'cores.rules.url.desc': 'Answers 204 or 200. Fallbacks: Google, Apple',
   'cores.rules.note': 'A core process crash, a rejected config and an unsupported protocol always switch the core.',
+  'cores.rules.defaults': 'The defaults usually fit: fail after 3 failures in a row, every 15 s, latency not counted, address cp.cloudflare.com.',
+  'cores.rules.reset': 'Restore defaults',
+  'cores.rules.reset.done': 'Defaults restored',
 
   // Proxy mode (without TUN).
   'proxy.system.title': 'System proxy',
