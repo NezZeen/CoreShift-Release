@@ -5,6 +5,7 @@ import 'package:coreshift/api/demo_backend.dart';
 import 'package:coreshift/main.dart';
 import 'package:coreshift/state/app_state.dart';
 import 'package:coreshift/ui/pages/rule_lists.dart';
+import 'package:coreshift/ui/widgets.dart';
 
 // The switches that send traffic around the VPN: «Только выбранное» with
 // nothing chosen, and «Все приложения через VPN» off.
@@ -171,6 +172,33 @@ void main() {
       await tester.pump(const Duration(seconds: 6));
     });
   }
+
+  testWidgets('the cores\' advanced numbers say their defaults and go back to them', (tester) async {
+    final state = await pumpApp(tester, const Size(1400, 900));
+    await go(tester, 'Настройки');
+    await tester.ensureVisible(find.text('Ядра').last);
+    await tester.tap(find.text('Ядра').last);
+    await wait(tester);
+    await tester.ensureVisible(find.text('Дополнительно').last);
+    await tester.tap(find.text('Дополнительно').last);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('cores-defaults')), findsOneWidget);
+    Btn reset() => tester.widget<Btn>(find.byKey(const ValueKey('cores-reset')));
+    expect(reset().onPressed, isNull, reason: 'nothing to go back to');
+    await tester.runAsync(
+      () => state.updateSettings((x) => (x['cores'] as Map).addAll(<String, Object>{'health_failures': 7, 'health_url': 'https://example.org/204'})),
+    );
+    await wait(tester);
+    expect(reset().onPressed, isNotNull);
+    await tester.ensureVisible(find.byKey(const ValueKey('cores-reset')));
+    await tester.tap(find.byKey(const ValueKey('cores-reset')));
+    await wait(tester);
+    expect(state.setting('cores.health_failures', 0), 3);
+    expect(state.setting('cores.health_url', ''), 'http://cp.cloudflare.com/generate_204');
+    expect(reset().onPressed, isNull);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 6));
+  });
 
   testWidgets('«Все приложения через VPN» off asks, offering the system proxy', (tester) async {
     final state = await pumpApp(tester, const Size(1400, 900));
