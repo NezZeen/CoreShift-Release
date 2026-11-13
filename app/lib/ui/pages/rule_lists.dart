@@ -14,6 +14,75 @@ bool isIpEntry(String v) => RegExp(r'^[0-9.]+(/\d{1,2})?$').hasMatch(v) || (v.co
 /// Splits what the user typed or pasted into separate entries.
 List<String> splitEntries(String input) => input.split(RegExp(r'[\s,;]+')).map((d) => d.trim()).where((d) => d.isNotEmpty).toList();
 
+/// Russian top-level domains, the only names in another script that make
+/// sense without a dot: everything under .рф.
+const _idnZones = {'рф', 'рус', 'москва', 'онлайн', 'сайт', 'орг', 'дети'};
+
+/// What was typed into a list, sorted: [names] and [ips] to add, the site
+/// [taken] from a link, the entries that cannot be added ([bad], as typed)
+/// and why, one line each ([errors]).
+typedef ListEntries = ({List<String> names, List<String> ips, List<String> taken, List<String> bad, List<String> errors});
+
+/// Sorts what the user typed or pasted. A link copied from the browser
+/// gives its site ("https://www.sberbank.ru/ru/person" → "sberbank.ru"); a
+/// word that is no address, as «госуслуги», is said so, as is what the
+/// service would reject. Without [withIps] every entry is a name.
+ListEntries readListEntries(String input, {bool withIps = true}) {
+  final names = <String>[], ips = <String>[], taken = <String>[], bad = <String>[], errors = <String>[];
+  for (final raw in splitEntries(input)) {
+    if (withIps && isIpEntry(raw)) {
+      ips.add(raw);
+      continue;
+    }
+    var v = raw;
+    var link = false;
+    if (v.contains('://') || v.contains('/') || v.contains('?')) {
+      final u = Uri.tryParse(v.contains('://') ? v : 'http://$v');
+      if (u != null && u.host.isNotEmpty) {
+        v = Uri.decodeComponent(u.host);
+        link = true;
+      }
+    }
+    v = v.toLowerCase().replaceAll(RegExp(r'^\*?\.+|\.+$'), '');
+    // The «www.» of a link is not part of the site: its subdomains go too.
+    if (v.startsWith('www.') && v.indexOf('.', 4) > 0) {
+      v = v.substring(4);
+      link = true;
+    }
+    if (withIps && isIpEntry(v)) {
+      ips.add(v);
+      if (link) taken.add(v);
+      continue;
+    }
+    final err = _nameError(raw, v);
+    if (err != null) {
+      bad.add(raw);
+      errors.add(err);
+      continue;
+    }
+    names.add(v);
+    if (link) taken.add(v);
+  }
+  return (names: names, ips: ips, taken: taken, bad: bad, errors: errors);
+}
+
+/// Why [v] (typed as [raw]) is no site name, as the service checks it
+/// (store.normalizeDomain), or null.
+String? _nameError(String raw, String v) {
+  if (v.isEmpty) return tr('err.notDomain', {'v': raw});
+  final foreign = v.runes.any((r) => r > 0x7f);
+  // «госуслуги», «вконтакте»: a word, not an address.
+  if (foreign && !v.contains('.') && !_idnZones.contains(v)) return tr('rules.list.err.word', {'v': raw});
+  final ascii = foreign ? domainToAscii(v) : v;
+  if (ascii.length > 253) return tr('err.notDomain', {'v': raw});
+  for (final label in ascii.split('.')) {
+    if (label.isEmpty || label.length > 63 || label.startsWith('-') || label.endsWith('-') || !RegExp(r'^[a-z0-9_-]+$').hasMatch(label)) {
+      return tr('err.notDomain', {'v': raw});
+    }
+  }
+  return null;
+}
+
 /// Sites and addresses in one list: entries that look like addresses go to
 /// [ipsKey], the rest to [domainsKey]. The daemon checks and tidies both.
 class RuleListPanel extends StatefulWidget {
@@ -61,6 +130,9 @@ class _RuleListPanelState extends State<RuleListPanel> {
   final _add = TextEditingController();
   String? _error;
 
+  /// What was made of a link: the site taken from it.
+  String? _note;
+
   AppState get s => widget.state;
 
   /// An older daemon does not know the address lists and would reject them.
@@ -79,14 +151,27 @@ class _RuleListPanelState extends State<RuleListPanel> {
   }
 
   Future<void> _addEntries() async {
-    final input = splitEntries(_add.text);
-    if (input.isEmpty) return;
-    final ips = _ipsKey == null ? const <String>[] : input.where(isIpEntry).toList();
-    final names = input.where((e) => !ips.contains(e)).toList();
+    final r = readListEntries(_add.text, withIps: _ipsKey != null);
+    if (r.names.isEmpty && r.ips.isEmpty) {
+      if (r.errors.isNotEmpty) {
+        setState(() {
+          _error = r.errors.join('\n');
+          _note = null;
+        });
+      }
+      return;
+    }
     final domains = _list(widget.domainsKey), addrs = _list(_ipsKey);
     final before = domains.length + addrs.length;
-    if (await _save({...domains, ...names}.toList(), {...addrs, ...ips}.toList())) {
-      _add.clear();
+    if (await _save({...domains, ...r.names}.toList(), {...addrs, ...r.ips}.toList())) {
+      // What could not be added stays in the field, to be put right.
+      _add.text = r.bad.join(', ');
+      if (mounted) {
+        setState(() {
+          _error = r.errors.isEmpty ? null : r.errors.join('\n');
+          _note = r.taken.isEmpty ? null : tr('rules.list.taken', {'list': r.taken.map(domainToUnicode).join(', ')});
+        });
+      }
       final added = _list(widget.domainsKey).length + _list(_ipsKey).length - before;
       if (added > 0) s.toast(tr('rules.list.toast.added', {'n': added}), ToastKind.ok);
     }
@@ -238,6 +323,7 @@ class _RuleListPanelState extends State<RuleListPanel> {
   Widget build(BuildContext context) {
     final p = context.pal;
     if (widget.compact) return _compact(context);
+    final compact = isCompact(context);
     final domains = _list(widget.domainsKey), ips = _list(_ipsKey);
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -253,19 +339,33 @@ class _RuleListPanelState extends State<RuleListPanel> {
               child: TextField(
                 controller: _add,
                 onSubmitted: (_) => _addEntries(),
-                onChanged: (_) => setState(() => _error = null),
+                onChanged: (_) => setState(() {
+                  _error = null;
+                  _note = null;
+                }),
                 style: const TextStyle(fontSize: 13, fontFamily: monoFont, fontFamilyFallback: monoFallback),
                 decoration: InputDecoration(hintText: widget.hint),
               ),
             ),
             const SizedBox(width: 8),
-            Btn(label: tr('rules.add'), icon: Icons.add, onPressed: _addEntries),
+            // On a phone the button is a «+», leaving the field room for its example.
+            Btn(
+              label: compact ? null : tr('rules.add'),
+              icon: Icons.add,
+              tooltip: compact ? tr('rules.add') : null,
+              onPressed: _addEntries,
+            ),
           ],
         ),
+        if (_note != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_note!, key: const ValueKey('list-taken'), style: TextStyle(color: p.ink(okColor), fontSize: 12)),
+          ),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(_error!, style: const TextStyle(color: errColor, fontSize: 12)),
+            child: Text(_error!, key: const ValueKey('list-error'), style: const TextStyle(color: errColor, fontSize: 12)),
           ),
         const SizedBox(height: 12),
         if (domains.isEmpty && ips.isEmpty)

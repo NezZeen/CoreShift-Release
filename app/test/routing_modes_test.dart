@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:coreshift/api/demo_backend.dart';
 import 'package:coreshift/main.dart';
 import 'package:coreshift/state/app_state.dart';
+import 'package:coreshift/ui/pages/rule_lists.dart';
 
 // The switches that send traffic around the VPN: «Только выбранное» with
 // nothing chosen, and «Все приложения через VPN» off.
@@ -35,6 +36,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pump();
   }
+
+  test('a list takes the site of a link, and says what is no address', () {
+    final r = readListEntries('https://www.sberbank.ru/ru/person, вконтакте, госуслуги, vk.com, 10.8.0.0/16, http://192.0.2.7:8080/x, *.bank.example, сайт.рф, рф, -bad-.com');
+    expect(r.names, ['sberbank.ru', 'vk.com', 'bank.example', 'сайт.рф', 'рф']);
+    expect(r.ips, ['10.8.0.0/16', '192.0.2.7']);
+    expect(r.taken, ['sberbank.ru', '192.0.2.7']);
+    expect(r.bad, ['вконтакте', 'госуслуги', '-bad-.com']);
+    expect(r.errors[0], '«вконтакте» — это не адрес сайта. Введите адрес, например vk.com или gosuslugi.ru.');
+    expect(r.errors[2], contains('не похоже на адрес сайта'));
+    // Without an address list, an address is a name like any other.
+    expect(readListEntries('gosuslugi.ru', withIps: false).names, ['gosuslugi.ru']);
+  });
 
   for (final (name, size) in [('desktop', Size(1400, 900)), ('phone', Size(390, 844))]) {
     testWidgets('«Только выбранное» with nothing chosen asks first and warns ($name)', (tester) async {
@@ -80,6 +93,28 @@ void main() {
       await tester.tap(find.text('Всё через VPN').first);
       await wait(tester);
       expect(state.setting('routing.mode', ''), 'all');
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 6));
+    });
+  }
+
+  for (final (name, size) in [('desktop', Size(1400, 900)), ('phone', Size(390, 844))]) {
+    testWidgets('a link pasted into «без VPN» adds its site, the rest is said one by one ($name)', (tester) async {
+      final state = await pumpApp(tester, size);
+      await go(tester, 'Правила');
+      final field = find.byType(TextField).first;
+      await tester.ensureVisible(field);
+      await tester.enterText(field, 'https://www.sberbank.ru/ru/person, вконтакте, госуслуги');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await wait(tester);
+      expect(state.setting<List>('routing.direct_domains', const []), contains('sberbank.ru'));
+      expect(find.byKey(const ValueKey('list-taken')), findsOneWidget);
+      expect(find.text('Из ссылки взят адрес сайта: sberbank.ru'), findsOneWidget);
+      final error = tester.widget<Text>(find.byKey(const ValueKey('list-error'))).data!;
+      expect(error, contains('«вконтакте» — это не адрес сайта'));
+      expect(error, contains('«госуслуги» — это не адрес сайта'));
+      // The words stay in the field, to be put right.
+      expect(tester.widget<TextField>(field).controller!.text, 'вконтакте, госуслуги');
       expect(tester.takeException(), isNull);
       await tester.pump(const Duration(seconds: 6));
     });
