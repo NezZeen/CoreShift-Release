@@ -98,7 +98,19 @@ void main() {
       await tester.tapAt(const Offset(5, 5));
       await tester.pump();
       expect(find.text('Отказ от ответственности'), findsOneWidget);
-      await tester.ensureVisible(find.text('Принимаю'));
+      // The buttons are on screen without scrolling: the text scrolls above them.
+      for (final b in ['Выйти', 'Принимаю']) {
+        final r = tester.getRect(find.text(b));
+        expect(r.bottom <= size.height && r.top >= 0, isTrue, reason: '$b at $r in $size');
+      }
+      // The language is chosen right there, and the window is said again in it.
+      await tester.tap(find.text('EN'));
+      await tester.pump();
+      expect(find.text('Disclaimer'), findsOneWidget);
+      expect(saved?['lang'], 'en');
+      expect(saved?['disclaimer_accepted'], isNull, reason: 'switching the language accepts nothing');
+      await tester.tap(find.text('RU'));
+      await tester.pump();
       await tester.tap(find.text('Принимаю'));
       await tester.pumpAndSettle();
       expect(find.text('Отказ от ответственности'), findsNothing);
