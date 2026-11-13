@@ -255,7 +255,7 @@ extension AppStateActions on AppState {
   Future<void> refreshSubscription(String id) async {
     final name = subscriptionById(id)?.displayName ?? '';
     final err = await _refreshOne(id);
-    if (err != null) toast(tr('app.sub.refresh_failed', {'name': name, 'error': err}), ToastKind.err);
+    if (err != null) toast(tr('app.sub.refresh_failed', {'name': _shortName(name), 'error': err}), ToastKind.err);
   }
 
   /// Refreshes every subscription with a link, then says how it went: each
@@ -274,8 +274,13 @@ extension AppStateActions on AppState {
       done++;
       added += (subscriptionById(s.id)?.nodes ?? const []).where((n) => !before.contains(n.fingerprint)).length;
     }
-    for (final (name, err) in failed) {
-      toast(tr('app.sub.refresh_failed', {'name': name, 'error': err}), ToastKind.err);
+    // One reason for all, such as no internet: one message.
+    if (failed.length > 1 && failed.every((f) => f.$2 == failed.first.$2)) {
+      toast(tr('app.sub.refresh_failed_all', {'n': failed.length, 'error': failed.first.$2}), ToastKind.err);
+    } else {
+      for (final (name, err) in failed) {
+        toast(tr('app.sub.refresh_failed', {'name': _shortName(name), 'error': err}), ToastKind.err);
+      }
     }
     if (done > 0) {
       toast(
@@ -284,6 +289,9 @@ extension AppStateActions on AppState {
       );
     }
   }
+
+  /// A subscription's name for a message: a long one cut.
+  static String _shortName(String name) => name.length <= 40 ? name : '${name.substring(0, 39).trimRight()}…';
 
   /// Refreshes subscription [id]; returns the error as the user reads it,
   /// null when it went through.

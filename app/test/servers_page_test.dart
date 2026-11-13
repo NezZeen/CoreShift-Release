@@ -11,10 +11,11 @@ import 'package:coreshift/ui/widgets.dart';
 class _Stale extends DemoBackend {
   String? staleId;
   bool failing = true;
+  bool failAll = false;
 
   @override
   Future<dynamic> call(String method, String path, [Object? body]) async {
-    if (method == 'POST' && failing && staleId != null && path.endsWith('/$staleId/refresh')) {
+    if (method == 'POST' && (failAll && path.endsWith('/refresh') || failing && staleId != null && path.endsWith('/$staleId/refresh'))) {
       await Future.delayed(const Duration(milliseconds: 100));
       throw const ApiError(502, 'fetch subscription: Get "https://dead.example.test/sub": dial tcp: lookup dead.example.test: no such host');
     }
@@ -98,7 +99,7 @@ void main() {
     expect(state.subscriptions.length, greaterThan(1));
     // On the card, in words, not in a tooltip a phone cannot open.
     expect(find.textContaining('Не обновляется 9 дней:'), findsOneWidget);
-    expect(find.widgetWithText(Btn, 'Повторить'), findsOneWidget);
+    expect(find.byTooltip('Повторить'), findsOneWidget);
     // In view: the first of the cards swiped through.
     final name = find.text(stale.displayName).first;
     expect(tester.getTopLeft(name).dx, lessThan(100));
@@ -109,7 +110,7 @@ void main() {
     expect(find.textContaining('обновлено'), findsWidgets);
 
     // «Повторить» that fails again names the subscription.
-    await tester.tap(find.widgetWithText(Btn, 'Повторить'));
+    await tester.tap(find.byTooltip('Повторить'));
     for (var i = 0; i < 8; i++) {
       await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
       await tester.pump(const Duration(milliseconds: 200));
@@ -134,6 +135,12 @@ void main() {
     await tester.runAsync(() => state.refreshAll());
     expect(state.toasts.map((t) => t.message).where((m) => m.startsWith('Не удалось')), isEmpty);
     expect(state.toasts.where((t) => t.kind == ToastKind.ok).map((t) => t.message), [startsWith('Обновлено: ')]);
+
+    // No internet: one message for all of them, not one per subscription.
+    state.toasts.clear();
+    backend.failAll = true;
+    await tester.runAsync(() => state.refreshAll());
+    expect(state.toasts.map((t) => t.message), [startsWith('Не удалось обновить ни одну из ')]);
     await tester.pump(const Duration(seconds: 10));
   });
 

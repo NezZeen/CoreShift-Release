@@ -479,14 +479,8 @@ class _ServersPageState extends State<ServersPage> {
             ],
           ),
           const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final (i, c) in chips.indexed) ...[if (i > 0) const SizedBox(width: 6), c],
-              ],
-            ),
-          ),
+          // A second line rather than past the edge: the filter came last.
+          Wrap(spacing: 6, runSpacing: 8, children: chips),
         ],
       );
     } else {
