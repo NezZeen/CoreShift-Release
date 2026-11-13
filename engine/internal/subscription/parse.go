@@ -105,6 +105,29 @@ func limitNodes(res *Result, max int) {
 		Reason: fmt.Sprintf("the subscription lists %d servers; only the first %d are kept, %d left out", max+extra, max, extra)})
 }
 
+// dropExactTwins leaves out a server listed again with the same name and
+// the same everything else: three identical lines would show three rows
+// one cannot tell apart. Servers that differ in name alone stay.
+func dropExactTwins(res *Result) {
+	seen := make(map[string]bool, len(res.Nodes))
+	res.Nodes = slices.DeleteFunc(res.Nodes, func(n node.Node) bool {
+		key := n.Fingerprint() + "\x00" + n.Name
+		if seen[key] {
+			return true
+		}
+		seen[key] = true
+		return false
+	})
+	inAuto := make(map[string]bool, len(res.Auto))
+	res.Auto = slices.DeleteFunc(res.Auto, func(fp string) bool {
+		if inAuto[fp] {
+			return true
+		}
+		inAuto[fp] = true
+		return false
+	})
+}
+
 // Parse detects the format of a subscription body and parses it. It never
 // panics: a parser bug fails the entry it met, or at worst the body, with
 // an error.
@@ -144,6 +167,7 @@ func Parse(body []byte) (res Result, err error) {
 	if err != nil {
 		return Result{}, err
 	}
+	dropExactTwins(&res)
 	limitNodes(&res, MaxNodes)
 	if len(res.Nodes) == 0 {
 		if res.SkippedTotal > 0 {

@@ -254,3 +254,18 @@ func TestClashNumbersThatAreText(t *testing.T) {
 		t.Errorf("quoted password %q", n.Password)
 	}
 }
+
+func TestExactTwinsAreDropped(t *testing.T) {
+	renamed := strings.TrimSuffix(linkA, "#A") + "#A2"
+	res, err := Parse([]byte(linkA + "\n" + linkB + "\n" + linkA + "\n" + linkA + "\n" + renamed))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, n := range res.Nodes {
+		names = append(names, n.Name)
+	}
+	if strings.Join(names, ",") != "A,B,A2" {
+		t.Errorf("names = %v", names)
+	}
+}
