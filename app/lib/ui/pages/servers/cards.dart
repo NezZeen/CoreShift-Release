@@ -5,7 +5,14 @@ class _Chip extends StatelessWidget {
   final bool on;
   final VoidCallback onTap;
   final IconData? icon;
-  const _Chip({required this.label, required this.on, required this.onTap, this.icon});
+
+  /// A cross after the label that clears what the chip chose: a
+  /// subscription's filter.
+  final bool clear;
+
+  /// The widest the chip grows; a longer label ends in «…».
+  final double? maxWidth;
+  const _Chip({required this.label, required this.on, required this.onTap, this.icon, this.clear = false, this.maxWidth});
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +23,8 @@ class _Chip extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 12, vertical: compact ? 8 : 5),
+          constraints: maxWidth == null ? null : BoxConstraints(maxWidth: maxWidth!),
+          padding: EdgeInsets.fromLTRB(compact ? 14 : 12, compact ? 8 : 5, clear ? 8 : (compact ? 14 : 12), compact ? 8 : 5),
           decoration: BoxDecoration(
             color: on ? p.text : p.surface2,
             borderRadius: BorderRadius.circular(99),
@@ -26,10 +34,15 @@ class _Chip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (icon != null) ...[Icon(icon, size: 14, color: on ? p.bg : p.muted), const SizedBox(width: 5)],
-              Text(
-                label,
-                style: TextStyle(fontSize: compact ? 13 : 12, fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? p.bg : p.muted),
+              Flexible(
+                child: Text(
+                  label,
+                  style: TextStyle(fontSize: compact ? 13 : 12, fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: on ? p.bg : p.muted),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
+              if (clear) ...[const SizedBox(width: 6), Icon(Icons.close, size: 14, color: on ? p.bg : p.muted)],
             ],
           ),
         ),
@@ -83,6 +96,31 @@ class _RoundAdd extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// The servers' table when the search or the filter leaves none: says so,
+/// with the way back to all of them.
+class _NothingFound extends StatelessWidget {
+  final String reset;
+  final VoidCallback? onReset;
+  const _NothingFound({required this.reset, required this.onReset});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Padding(
+      padding: const EdgeInsets.all(30),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(tr('servers.table.empty'), style: TextStyle(color: p.dim)),
+            if (onReset != null) ...[const SizedBox(height: 12), Btn(label: reset, icon: Icons.close, small: true, onPressed: onReset)],
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _EmptySubs extends StatelessWidget {
@@ -351,7 +389,10 @@ class _StaleNote extends StatelessWidget {
               child: Text.rich(
                 TextSpan(
                   children: [
-                    TextSpan(text: '$head ', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    TextSpan(
+                      text: '$head ',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     TextSpan(text: humanError(sub.lastError)),
                   ],
                 ),
@@ -361,13 +402,7 @@ class _StaleNote extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            Btn(
-              label: tr('servers.sub.retry'),
-              small: true,
-              kind: BtnKind.ghost,
-              loading: refreshing,
-              onPressed: () => state.refreshSubscription(sub.id),
-            ),
+            Btn(label: tr('servers.sub.retry'), small: true, kind: BtnKind.ghost, loading: refreshing, onPressed: () => state.refreshSubscription(sub.id)),
           ],
         ),
       ),
@@ -664,6 +699,8 @@ class _ListFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => compact ? child : Panel(padding: const EdgeInsets.all(6), child: child);
+}
+
 /// Whether a subscription needs the user: its refresh failed, or its term
 /// is over.
 bool subTrouble(Subscription sub) => sub.lastError.isNotEmpty || (sub.info.expire != null && sub.info.expire!.isBefore(DateTime.now()));
@@ -715,10 +752,7 @@ class _SubCarouselState extends State<_SubCarousel> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final (i, sub) in widget.subs.indexed) ...[
-                if (i > 0) const SizedBox(width: 10),
-                SizedBox(width: widget.width, child: widget.card(sub)),
-              ],
+              for (final (i, sub) in widget.subs.indexed) ...[if (i > 0) const SizedBox(width: 10), SizedBox(width: widget.width, child: widget.card(sub))],
             ],
           ),
         ),

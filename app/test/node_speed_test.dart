@@ -54,10 +54,17 @@ void main() {
 
   Finder rowOf(String name) => find.ancestor(of: find.text(name), matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_NodeRow')).first;
 
-  /// The toolbar's button: «Скорость» on the desktop, an icon on a phone.
-  Finder speedButton({required bool phone}) => phone
-      ? find.byWidgetPredicate((w) => w is Tooltip && (w.message ?? '').startsWith('Проверить скорость скачивания показанных серверов'))
-      : find.widgetWithText(Btn, 'Скорость');
+  /// The toolbar's button: «Скорость» on the desktop.
+  Finder speedButton({required bool phone}) => find.widgetWithText(Btn, 'Скорость');
+
+  /// Starts the speed test: the desktop's «Скорость», a phone's «Проверить»
+  /// and then «Скорость» in its menu.
+  Future<void> tapSpeed(WidgetTester tester, {required bool phone}) async {
+    if (!phone) return tester.tap(speedButton(phone: false));
+    await tester.tap(find.byTooltip('Проверить пинг или скорость'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Скорость').last);
+  }
 
   /// A phone's row has the delay, the protocol and the speed in one line of rich text.
   Finder richText(String part) => find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().contains(part));
@@ -236,7 +243,7 @@ void main() {
     final cost = SpeedPlan(servers: n, megabytesEach: 10).estimate;
     expect(cost, '$n серверов × 10 МБ ≈ ${n * 10} МБ трафика');
 
-    await tester.tap(speedButton(phone: true));
+    await tapSpeed(tester, phone: true);
     await tester.pumpAndSettle();
     expect(find.text('$cost. Продолжить?'), findsOneWidget);
     expect(find.text('Вы на мобильной сети'), findsNothing);
@@ -246,7 +253,7 @@ void main() {
     expect(find.textContaining('Скорость: '), findsNothing);
 
     backend.mobileData = true;
-    await tester.tap(speedButton(phone: true));
+    await tapSpeed(tester, phone: true);
     await tester.pumpAndSettle();
     expect(find.text('$cost. Продолжить?'), findsOneWidget);
     expect(find.text('Вы на мобильной сети'), findsOneWidget);
@@ -295,7 +302,7 @@ void main() {
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
 
-    await tester.tap(speedButton(phone: true));
+    await tapSpeed(tester, phone: true);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Продолжить'));
     await run(tester, 40);
@@ -323,7 +330,7 @@ void main() {
       final state = await pumpApp(tester, size: size, backend: DemoBackend(android: true));
       final isPhone = size.width < 600;
       await openServers(tester, phone: isPhone);
-      await tester.tap(speedButton(phone: isPhone));
+      await tapSpeed(tester, phone: isPhone);
       await tester.pumpAndSettle();
       if (isPhone) await tester.tap(find.text('Продолжить'));
       await run(tester, 40);
@@ -395,7 +402,7 @@ void main() {
         await tester.tap(find.byTooltip('Серверы'));
         await tester.pump();
         await tester.pump(const Duration(seconds: 30));
-        await tester.tap(speedButton(phone: true));
+        await tapSpeed(tester, phone: true);
         await tester.pumpAndSettle();
         final n = usable(state);
         expect(find.textContaining('× 25 МБ ≈ ${n * 25} МБ трафика'), findsOneWidget);

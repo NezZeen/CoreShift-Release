@@ -228,3 +228,48 @@ Future<bool> _confirmSpeedTest(BuildContext context, SpeedPlan plan) async {
   );
   return r == true;
 }
+
+/// A phone's «Проверить»: a menu of the ping, quick and free, and the
+/// speed, which downloads through every server.
+class _CheckMenu extends StatelessWidget {
+  final Btn ping;
+  final Btn speed;
+  const _CheckMenu({required this.ping, required this.speed});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    PopupMenuItem<String> item(String v, IconData icon, String title, String note, bool on) => PopupMenuItem(
+      value: v,
+      enabled: on,
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: on ? p.text : p.dim),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(note, style: TextStyle(fontSize: 11.5, color: p.dim)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return PopupMenuButton<String>(
+      tooltip: tr('servers.check.tip'),
+      position: PopupMenuPosition.under,
+      onSelected: (v) => (v == 'ping' ? ping.onPressed : speed.onPressed)?.call(),
+      itemBuilder: (_) => [
+        item('ping', ping.icon!, tr('servers.ping.short'), tr('servers.check.ping_note'), ping.onPressed != null),
+        item('speed', speed.icon!, tr('servers.speed.button'), tr('servers.check.speed_note'), speed.onPressed != null),
+      ],
+      child: IgnorePointer(
+        child: Btn(label: tr('servers.check'), icon: Icons.network_check, loading: ping.loading, onPressed: () {}),
+      ),
+    );
+  }
+}

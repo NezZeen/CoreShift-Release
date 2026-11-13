@@ -86,6 +86,11 @@ class _ServersPageState extends State<ServersPage> {
 
   void _picked() => setState(() {});
 
+  void _clearSearch() => setState(() {
+    query = '';
+    _search.clear();
+  });
+
   /// Whether the phone's swipe hint shows: on the first visit only, and
   /// until the user swipes, picks or closes it. Seen once it counts as
   /// read ('seen'), so it no longer pushes the servers down the screen on
@@ -247,6 +252,18 @@ class _ServersPageState extends State<ServersPage> {
                   borderSide: BorderSide(color: context.pal.border2),
                 )
               : null,
+          // A cross to clear it: erasing a word by hand is slow on a phone.
+          suffixIcon: query.isEmpty
+              ? null
+              : Tooltip(
+                  message: tr('servers.search.clear'),
+                  child: InkResponse(
+                    onTap: _clearSearch,
+                    radius: 18,
+                    child: SizedBox(width: 34, height: 34, child: Icon(Icons.close, size: 17, color: context.pal.dim)),
+                  ),
+                ),
+          suffixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 34),
         ),
       ),
     );
@@ -255,7 +272,9 @@ class _ServersPageState extends State<ServersPage> {
     final chips = [
       if (compact) _SortChip(state: s),
       _Chip(label: tr('servers.chip.by_country'), on: s.serverGroup, onTap: () => s.setPref('server_group', !s.serverGroup)),
-      if (subFilter != null) _Chip(label: '× ${s.subscriptionById(subFilter!)?.displayName ?? ''}', on: true, onTap: () => setState(() => subFilter = null)),
+      // The filter by a subscription: its name, cut short, and a cross after it.
+      if (subFilter != null)
+        _Chip(label: s.subscriptionById(subFilter!)?.displayName ?? '', on: true, clear: true, maxWidth: 200, onTap: () => setState(() => subFilter = null)),
     ];
     // How to ping is the service's choice: a ping, or a request through the
     // core for a server a ping cannot time.
@@ -308,10 +327,12 @@ class _ServersPageState extends State<ServersPage> {
                   loading: s.refreshing.isNotEmpty,
                   onPressed: s.refreshAll,
                 ),
-              if (compact)
-                _RoundAdd(onTap: () => showAddSubscription(context, s))
-              else
-                Btn(label: tr('servers.add'), icon: Icons.add, kind: BtnKind.primary, onPressed: () => showAddSubscription(context, s)),
+              // Without subscriptions the page's own button is the one.
+              if (subs.isNotEmpty)
+                if (compact)
+                  _RoundAdd(onTap: () => showAddSubscription(context, s))
+                else
+                  Btn(label: tr('servers.add'), icon: Icons.add, kind: BtnKind.primary, onPressed: () => showAddSubscription(context, s)),
             ],
           ),
           if (subs.isEmpty)
@@ -406,21 +427,22 @@ class _ServersPageState extends State<ServersPage> {
     // The orders as chips like «По странам» beside them, not a segmented
     // box of their own.
     const sortTips = {'ping': 'servers.sort.tip.ping', 'speed': 'servers.sort.tip.speed'};
+    final sortChips = [
+      for (final (v, label) in [
+        ('sub', 'servers.sort.sub'),
+        ('ping', 'servers.sort.ping'),
+        if (s.speedSupported) ('speed', 'servers.sort.speed'),
+        ('name', 'servers.sort.name'),
+      ])
+        Tooltip(
+          message: sortTips[v] == null ? '' : tr(sortTips[v]!),
+          child: _Chip(label: tr(label), on: s.serverSort == v, onTap: () => s.setPref('server_sort', v)),
+        ),
+    ];
     final sort = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        for (final (i, (v, label)) in [
-          ('sub', 'servers.sort.sub'),
-          ('ping', 'servers.sort.ping'),
-          if (s.speedSupported) ('speed', 'servers.sort.speed'),
-          ('name', 'servers.sort.name'),
-        ].indexed) ...[
-          if (i > 0) const SizedBox(width: 6),
-          Tooltip(
-            message: sortTips[v] == null ? '' : tr(sortTips[v]!),
-            child: _Chip(label: tr(label), on: s.serverSort == v, onTap: () => s.setPref('server_sort', v)),
-          ),
-        ],
+        for (final (i, c) in sortChips.indexed) ...[if (i > 0) const SizedBox(width: 6), c],
       ],
     );
     // The download speed of the servers shown: a button that becomes the
@@ -429,8 +451,7 @@ class _ServersPageState extends State<ServersPage> {
     final speed = !s.speedSupported
         ? null
         : Btn(
-            // A phone names it too: a lone arrow down read as «download the list».
-            label: testing ? (compact ? null : tr('servers.speed.stop')) : tr('servers.speed.button'),
+            label: compact ? null : (testing ? tr('servers.speed.stop') : tr('servers.speed.button')),
             icon: testing ? Icons.stop_rounded : Icons.download_rounded,
             small: !compact,
             tooltip: testing ? tr('servers.speed.stop_tip') : tr('servers.speed.start_tip', {'n': rows.length}),
@@ -438,8 +459,10 @@ class _ServersPageState extends State<ServersPage> {
           );
     final Widget toolbar;
     if (compact) {
-      // A phone: the search with the ping and the speed under short
-      // names (icons alone were taken one for the other), then the filters.
+      // A phone: the search, and one named button for the checks, which
+      // offers the ping and the speed (two icons side by side were taken
+      // one for the other, and named they left no room to type); then the
+      // filters.
       toolbar = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -447,8 +470,12 @@ class _ServersPageState extends State<ServersPage> {
             children: [
               Expanded(child: search),
               const SizedBox(width: 8),
-              Btn(label: tr('servers.ping.short'), icon: ping.icon, tooltip: ping.tooltip, loading: ping.loading, onPressed: ping.onPressed),
-              if (speed != null) ...[const SizedBox(width: 8), speed],
+              if (speed == null)
+                Btn(label: tr('servers.ping.short'), icon: ping.icon, tooltip: ping.tooltip, loading: ping.loading, onPressed: ping.onPressed)
+              else if (testing)
+                Btn(icon: Icons.stop_rounded, label: tr('servers.check.stop'), tooltip: speed.tooltip, onPressed: speed.onPressed)
+              else
+                _CheckMenu(ping: ping, speed: speed),
             ],
           ),
           const SizedBox(height: 10),
@@ -471,7 +498,9 @@ class _ServersPageState extends State<ServersPage> {
             sort,
             for (final ch in chips) ...[const SizedBox(width: 10), ch],
           ];
-          if (c.maxWidth >= 860) {
+          // A subscription's filter takes room of its own: beside the
+          // search only in a wide window.
+          if (c.maxWidth >= (subFilter == null ? 860 : 1080)) {
             return Row(
               children: [
                 Expanded(child: search),
@@ -495,10 +524,9 @@ class _ServersPageState extends State<ServersPage> {
                 ],
               ),
               const SizedBox(height: 10),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(children: filters),
-              ),
+              // On a second line when they do not fit: scrolled sideways,
+              // the filter at their end was cut by the window's edge.
+              Wrap(spacing: 6, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [...sortChips, ...chips]),
             ],
           );
         },
@@ -543,6 +571,8 @@ class _ServersPageState extends State<ServersPage> {
               onToggle: _toggle,
               picking: _picking,
               numbers: true,
+              resetLabel: query.isNotEmpty ? tr('servers.search.reset') : tr('servers.filter.reset'),
+              onReset: query.isNotEmpty ? _clearSearch : (subFilter != null ? () => setState(() => subFilter = null) : null),
             ),
           ),
         ),

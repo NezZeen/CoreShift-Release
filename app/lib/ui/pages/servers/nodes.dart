@@ -9,6 +9,10 @@ class _NodeTable extends StatelessWidget {
 
   /// Whether each row shows its place in the subscription.
   final bool numbers;
+
+  /// With no rows: what brings them back («Сбросить поиск») and its label.
+  final String resetLabel;
+  final VoidCallback? onReset;
   const _NodeTable({
     required this.state,
     required this.sections,
@@ -16,19 +20,14 @@ class _NodeTable extends StatelessWidget {
     required this.onToggle,
     required this.picking,
     required this.numbers,
+    this.resetLabel = '',
+    this.onReset,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    if (sections.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(30),
-        child: Center(
-          child: Text(tr('servers.table.empty'), style: TextStyle(color: p.dim)),
-        ),
-      );
-    }
+    if (sections.isEmpty) return _NothingFound(reset: resetLabel, onReset: onReset);
     final headStyle = TextStyle(fontSize: 11, color: p.muted, fontWeight: FontWeight.w600, letterSpacing: .2);
     // The place of each server in its subscription, worked out once for all
     // the rows (looking for it row by row is a walk of the list per row).
