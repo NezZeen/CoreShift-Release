@@ -317,8 +317,9 @@ void main() {
   });
 
   for (final size in [desktop, phone]) {
-    testWidgets('the latency with its TCP label and the speed fit the row (${size.width.round()})', (tester) async {
-      // A phone's default test is a TCP ping, which has a label beside the number.
+    testWidgets('the latency and the speed fit the row (${size.width.round()})', (tester) async {
+      // A phone's default test is a TCP ping: a wide row labels it beside the
+      // number, a narrow one shows the number alone.
       final state = await pumpApp(tester, size: size, backend: DemoBackend(android: true));
       final isPhone = size.width < 600;
       await openServers(tester, phone: isPhone);

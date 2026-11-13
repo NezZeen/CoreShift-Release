@@ -452,9 +452,12 @@ class _NodeRowState extends State<_NodeRow> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // A narrow row gives a long name a second line: providers' names
+            // differ at their ends («Германия | Premium #3»).
             Text(
               cleanNodeName(n.name),
               style: TextStyle(fontWeight: narrow ? FontWeight.w600 : (sel && !picking ? FontWeight.w700 : FontWeight.w500), fontSize: narrow ? 14 : null),
+              maxLines: narrow ? 2 : 1,
               overflow: TextOverflow.ellipsis,
             ),
             if (widget.showSub)
@@ -650,7 +653,12 @@ class _SwipeBackground extends StatelessWidget {
 
 class _LatencyCell extends StatelessWidget {
   final Latency? latency;
-  const _LatencyCell({required this.latency});
+
+  /// The number alone, without the method's label: on a phone «TCP» on
+  /// every row read as noise, with no tooltip to say what it means, and
+  /// took the room of the name.
+  final bool bare;
+  const _LatencyCell({required this.latency, this.bare = false});
 
   @override
   Widget build(BuildContext context) {
@@ -687,7 +695,7 @@ class _LatencyCell extends StatelessWidget {
         style: mono.copyWith(color: color),
         children: [
           TextSpan(text: tr('servers.ms', {'ms': l.ms})),
-          if (label.isNotEmpty) ...[
+          if (label.isNotEmpty && !bare) ...[
             const TextSpan(text: ' '),
             // A phone's long press on the row picks it, so the label has no
             // tooltip there.
