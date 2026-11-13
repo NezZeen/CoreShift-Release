@@ -87,7 +87,7 @@ const settingsRu = <String, String>{
 
   // Settings page: «Дополнительно».
   'settings.more.title': 'Дополнительно',
-  'settings.more.sub': 'обновление подписок, User-Agent, DNS-серверы, защита DNS по отдельности',
+  'settings.more.sub': 'подписки, User-Agent, DNS',
   'settings.subs.label': 'Подписки',
   'settings.subs.auto.title': 'Обновлять подписки сами',
   'settings.subs.auto.desc': 'С интервалом, который задаёт панель провайдера',
@@ -117,8 +117,11 @@ const settingsRu = <String, String>{
   'settings.guard.desc.windows': 'DNS браузеров, DNS-over-TLS и DNS других сетевых адаптеров Windows не уходят мимо туннеля',
   'settings.guard.desc': 'DNS браузеров и DNS-over-TLS не уходят мимо туннеля',
   'settings.guard.partly': 'Включено не всё: {on} из {total}. Включите, чтобы защитить всё',
-
-  // Settings page: the app itself.
+  'settings.guard.why':
+      'Выключена по умолчанию: в режиме «Всё через VPN» эти запросы и так идут через туннель. '
+      'Включите, если часть трафика идёт напрямую: российские сайты, «Только выбранное», свои списки',
+  'settings.guard.parts.link': 'Настроить по отдельности',
+  'settings.guard.parts': 'Защита от утечек DNS по отдельности',
   'settings.version.title': 'Версия',
   'settings.version.commit': 'коммит {commit}',
   'settings.service_version.title': 'Версия службы',
@@ -371,7 +374,7 @@ const settingsEn = <String, String>{
 
   // Settings page: «Дополнительно».
   'settings.more.title': 'Advanced',
-  'settings.more.sub': 'subscription updates, User-Agent, DNS servers, DNS protection one by one',
+  'settings.more.sub': 'subscriptions, User-Agent, DNS',
   'settings.subs.label': 'Subscriptions',
   'settings.subs.auto.title': 'Update subscriptions automatically',
   'settings.subs.auto.desc': 'At the interval set by the provider panel',
@@ -401,8 +404,11 @@ const settingsEn = <String, String>{
   'settings.guard.desc.windows': 'Browser DNS, DNS-over-TLS and the DNS of other Windows network adapters do not go around the tunnel',
   'settings.guard.desc': 'Browser DNS and DNS-over-TLS do not go around the tunnel',
   'settings.guard.partly': 'Not everything is on: {on} of {total}. Turn it on to protect everything',
-
-  // Settings page: the app itself.
+  'settings.guard.why':
+      'Off by default: in “Everything through VPN” mode these queries go through the tunnel anyway. '
+      'Turn it on if part of the traffic goes direct: Russian sites, “Only selected”, your own lists',
+  'settings.guard.parts.link': 'Set up one by one',
+  'settings.guard.parts': 'DNS leak protection one by one',
   'settings.version.title': 'Version',
   'settings.version.commit': 'commit {commit}',
   'settings.service_version.title': 'Service version',

@@ -154,6 +154,24 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
+  for (final (name, size) in [('desktop', Size(1400, 900)), ('phone', Size(390, 844))]) {
+    testWidgets('the leak guard says why it is off and leads to the guards one by one; ($name)', (tester) async {
+      final state = await pumpApp(tester, size);
+      await go(tester, 'Настройки');
+      expect(state.setting('dns.block_dot', true), isFalse);
+      expect(find.textContaining('Выключена по умолчанию'), findsOneWidget);
+      expect(find.text('Защита от утечек DNS по отдельности'), findsNothing, reason: 'folded away');
+      await tester.ensureVisible(find.byKey(const ValueKey('guard-parts-link')));
+      await tester.tap(find.byKey(const ValueKey('guard-parts-link')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Защита от утечек DNS по отдельности'), findsOneWidget);
+      expect(find.text('Блокировать DNS-over-TLS (порт 853)'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 6));
+    });
+  }
+
   testWidgets('«Все приложения через VPN» off asks, offering the system proxy', (tester) async {
     final state = await pumpApp(tester, const Size(1400, 900));
     await go(tester, 'Настройки');
