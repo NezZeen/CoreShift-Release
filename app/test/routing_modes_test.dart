@@ -1,0 +1,130 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:coreshift/api/demo_backend.dart';
+import 'package:coreshift/main.dart';
+import 'package:coreshift/state/app_state.dart';
+
+// The switches that send traffic around the VPN: «Только выбранное» with
+// nothing chosen, and «Все приложения через VPN» off.
+void main() {
+  Future<AppState> pumpApp(WidgetTester tester, Size size) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final state = AppState(DemoBackend());
+    await tester.runAsync(() async {
+      state.start();
+      for (var i = 0; i < 50 && !state.loaded; i++) {
+        await Future.delayed(const Duration(milliseconds: 20));
+      }
+    });
+    await tester.pumpWidget(CoreShiftApp(state: state));
+    await tester.pump();
+    return state;
+  }
+
+  Future<void> go(WidgetTester tester, String page) async {
+    final phone = find.byType(NavigationBar).evaluate().isNotEmpty;
+    await tester.tap(phone ? find.descendant(of: find.byType(NavigationBar), matching: find.text(page)) : find.text(page).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  Future<void> wait(WidgetTester tester) async {
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+  }
+
+  for (final (name, size) in [('desktop', Size(1400, 900)), ('phone', Size(390, 844))]) {
+    testWidgets('«Только выбранное» with nothing chosen asks first and warns ($name)', (tester) async {
+      final state = await pumpApp(tester, size);
+      await go(tester, 'Правила');
+      expect(state.setting('routing.mode', ''), 'all');
+      expect(find.byKey(const ValueKey('selected-nothing')), findsNothing);
+
+      // Asked; «Отмена» leaves the mode as it was.
+      await tester.tap(find.text('Только выбранное').first);
+      await tester.pump();
+      expect(find.text('Только выбранное через VPN?'), findsOneWidget);
+      await tester.tap(find.text('Отмена'));
+      await wait(tester);
+      expect(state.setting('routing.mode', ''), 'all');
+
+      // «Переключить»: the mode changes, and the page says nothing goes
+      // through the VPN, with the lists of the other mode kept.
+      await tester.tap(find.text('Только выбранное').first);
+      await tester.pump();
+      await tester.tap(find.text('Переключить'));
+      await wait(tester);
+      expect(state.setting('routing.mode', ''), 'selected');
+      expect(state.selectedNothing, isTrue);
+      expect(find.byKey(const ValueKey('selected-nothing')), findsOneWidget);
+      expect(find.textContaining('Через VPN сейчас ничего не идёт'), findsWidgets);
+
+      // The home page says it too, and «Подключено» does not read as safe.
+      await go(tester, 'Главная');
+      expect(find.byKey(const ValueKey('home-selected-nothing')), findsOneWidget);
+      expect(find.textContaining('в VPN сейчас ничего не идёт'), findsOneWidget);
+
+      // A service chosen: the warnings are gone.
+      await tester.runAsync(() => state.updateSettings((x) => x['routing']['proxy_domains'] = ['youtube.com']));
+      await wait(tester);
+      expect(state.selectedNothing, isFalse);
+      expect(find.byKey(const ValueKey('home-selected-nothing')), findsNothing);
+      await go(tester, 'Правила');
+      expect(find.byKey(const ValueKey('selected-nothing')), findsNothing);
+
+      // Back to «Всё через VPN» without a question.
+      await tester.ensureVisible(find.text('Всё через VPN').first);
+      await tester.tap(find.text('Всё через VPN').first);
+      await wait(tester);
+      expect(state.setting('routing.mode', ''), 'all');
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 6));
+    });
+  }
+
+  testWidgets('«Все приложения через VPN» off asks, offering the system proxy', (tester) async {
+    final state = await pumpApp(tester, const Size(1400, 900));
+    await go(tester, 'Настройки');
+    final row = find.ancestor(of: find.text('Все приложения через VPN'), matching: find.byType(Row)).first;
+    final sw = find.descendant(of: row, matching: find.byType(Switch));
+    expect(find.byKey(const ValueKey('tun-off-notice')), findsNothing);
+
+    await tester.tap(sw);
+    await tester.pump();
+    expect(find.text('Выключить «Все приложения через VPN»?'), findsOneWidget);
+    await tester.tap(find.text('Отмена'));
+    await wait(tester);
+    expect(state.setting('tun', false), isTrue);
+
+    await tester.tap(sw);
+    await tester.pump();
+    await tester.tap(find.text('Включить системный прокси'));
+    await wait(tester);
+    expect(state.setting('tun', true), isFalse);
+    expect(state.setting('proxy.system', false), isTrue);
+    // The settings say what goes through the VPN now, as the rules page does.
+    expect(find.byKey(const ValueKey('tun-off-notice')), findsOneWidget);
+    expect(find.textContaining('берут системный прокси'), findsOneWidget);
+
+    // Back on, with the button of the notice.
+    await tester.tap(find.text('Вернуть все приложения'));
+    await wait(tester);
+    expect(state.setting('tun', false), isTrue);
+    expect(find.byKey(const ValueKey('tun-off-notice')), findsNothing);
+
+    // Off without the proxy: the notice names the manual proxy.
+    await tester.runAsync(() => state.updateSettings((x) => (x['proxy'] as Map)['system'] = false));
+    await tester.tap(sw);
+    await tester.pump();
+    await tester.tap(find.text('Выключить без прокси'));
+    await wait(tester);
+    expect(state.setting('tun', true), isFalse);
+    expect(state.setting('proxy.system', true), isFalse);
+    expect(find.textContaining('настроен вручную'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 6));
+  });
+}

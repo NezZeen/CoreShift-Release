@@ -191,6 +191,15 @@ const settingsRu = <String, String>{
       'Если «Все приложения» не включаются: CoreShift сам пропишет прокси в системе. '
       'Работает для браузеров и большинства программ, но не для игр и всего, что прокси не понимает',
   'proxy.system.tun_on': 'Включите после выключения «Все приложения через VPN»',
+  'proxy.tunoff.title': 'Выключить «Все приложения через VPN»?',
+  'proxy.tunoff.text':
+      'Без этого через VPN пойдут только программы, которые используют прокси. '
+      'Браузеры и большинство программ пойдут через VPN, если включить системный прокси: CoreShift пропишет его сам.',
+  'proxy.tunoff.text.manual': 'Без этого через VPN пойдут только программы, в которых прокси 127.0.0.1:{port} настроен вручную. Всё остальное пойдёт напрямую.',
+  'proxy.tunoff.cancel': 'Отмена',
+  'proxy.tunoff.off': 'Выключить',
+  'proxy.tunoff.off.only': 'Выключить без прокси',
+  'proxy.tunoff.system': 'Включить системный прокси',
   'proxy.only.title': 'Прокси без VPN',
   'proxy.only.desc':
       'VPN не включается: через CoreShift идут только приложения, настроенные на прокси. '
@@ -466,6 +475,15 @@ const settingsEn = <String, String>{
       'If “All apps through VPN” will not turn on: CoreShift sets the proxy in the system itself. '
       'Works for browsers and most programs, but not for games or anything that does not understand a proxy',
   'proxy.system.tun_on': 'Turn it on after turning off “All apps through VPN”',
+  'proxy.tunoff.title': 'Turn off “All apps through VPN”?',
+  'proxy.tunoff.text':
+      'Without it only programs that use the proxy go through the VPN. '
+      'Browsers and most programs go through the VPN if you turn on the system proxy: CoreShift sets it up itself.',
+  'proxy.tunoff.text.manual': 'Without it only programs with the proxy 127.0.0.1:{port} set up by hand go through the VPN. Everything else goes direct.',
+  'proxy.tunoff.cancel': 'Cancel',
+  'proxy.tunoff.off': 'Turn off',
+  'proxy.tunoff.off.only': 'Turn off without proxy',
+  'proxy.tunoff.system': 'Turn on system proxy',
   'proxy.only.title': 'Proxy without VPN',
   'proxy.only.desc':
       'The VPN does not turn on: only apps set up for the proxy go through CoreShift. '

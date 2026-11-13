@@ -21,6 +21,7 @@ class _CompactHome extends StatelessWidget {
         // Android's refusal has a banner of its own.
         if (st.state == ConnState.failed && !state.vpnBlocked) ...[_FailedBanner(state: state), const SizedBox(height: 10)],
         if (state.serverUnresponsive) ...[_UnresponsiveBanner(state: state), const SizedBox(height: 10)],
+        if (state.selectedNothing) ...[_NothingSelectedBanner(state: state), const SizedBox(height: 10)],
         if (state.directHint) ...[_DirectHintBanner(state: state), const SizedBox(height: 10)],
         if (state.dnsFallbackHint) ...[_DnsFallbackBanner(state: state), const SizedBox(height: 10)],
         if (st.settingsPending) ...[_PendingBanner(state: state), const SizedBox(height: 10)],

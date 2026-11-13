@@ -27,3 +27,24 @@ class _DirectHintBanner extends StatelessWidget {
     );
   }
 }
+
+/// «Только выбранное» with nothing chosen: «Подключено» would read as
+/// protected while every connection goes around the VPN. Said until
+/// something is chosen or the mode changes; the ways out are a tap away.
+class _NothingSelectedBanner extends StatelessWidget {
+  final AppState state;
+  const _NothingSelectedBanner({required this.state});
+
+  @override
+  Widget build(BuildContext context) => _Notice(
+    key: const ValueKey('home-selected-nothing'),
+    color: warnColor,
+    icon: Icons.warning_amber_rounded,
+    title: tr('rules.nothing.title'),
+    text: tr('home.nothing.text'),
+    actions: [
+      Btn(label: tr('home.nothing.pick'), small: true, kind: BtnKind.primary, onPressed: () => Nav.to(context, PageId.routing)),
+      Btn(label: tr('home.btn.all_vpn'), small: true, onPressed: state.busy ? null : () => state.updateSettings((x) => x['routing']['mode'] = 'all')),
+    ],
+  );
+}

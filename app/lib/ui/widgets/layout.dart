@@ -273,3 +273,53 @@ class _FoldState extends State<Fold> {
     );
   }
 }
+
+/// A yellow plaque over a page: something that works otherwise than one
+/// would think, in a bold first sentence and a plain second, with a way out.
+class WarnPlaque extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String text;
+  final Widget? action;
+  const WarnPlaque({super.key, this.icon = Icons.info_outline, required this.title, required this.text, this.action});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final body = Text.rich(
+      TextSpan(
+        style: TextStyle(fontSize: 13, color: p.muted, height: 1.4),
+        children: [
+          TextSpan(
+            text: '$title ',
+            style: TextStyle(color: p.text, fontWeight: FontWeight.w600),
+          ),
+          TextSpan(text: text),
+        ],
+      ),
+    );
+    final compact = isCompact(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+      decoration: BoxDecoration(
+        color: warnColor.withValues(alpha: .07),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: warnColor.withValues(alpha: .3)),
+      ),
+      child: Row(
+        crossAxisAlignment: compact ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+        children: [
+          Icon(icon, size: 17, color: p.ink(warnColor)),
+          const SizedBox(width: 10),
+          // On a phone the button goes under the text, which keeps its width.
+          Expanded(
+            child: compact && action != null
+                ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [body, const SizedBox(height: 8), action!])
+                : body,
+          ),
+          if (!compact && action != null) ...[const SizedBox(width: 10), action!],
+        ],
+      ),
+    );
+  }
+}

@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'android_apps.dart';
 import 'direct_apps.dart';
+import 'proxy_mode.dart';
 import 'rule_lists.dart';
 import 'user_rules.dart';
 
@@ -122,7 +123,13 @@ class _RoutingPageState extends State<RoutingPage> {
           ],
         ),
         _notice(context, tun),
-        if (full) ...[_modePanel(context, selected), const SizedBox(height: 18)],
+        if (full) ...[
+          _modePanel(context, selected),
+          const SizedBox(height: 18),
+          // Nothing chosen: everything goes around the VPN, said loud.
+          if (s.selectedNothing) _emptyWarning(context),
+          if (selected && s.directEntries > 0) _keptNote(context),
+        ],
         LayoutBuilder(
           builder: (context, c) {
             List<Widget> spaced(List<Widget> ws) => [
@@ -151,41 +158,52 @@ class _RoutingPageState extends State<RoutingPage> {
   /// The proxy-only mode leaves the lists without effect: said here, with
   /// the way back. The mode itself is in the settings.
   Widget _notice(BuildContext context, bool tun) {
-    final p = context.pal;
     if (tun) return const SizedBox();
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-      margin: const EdgeInsets.only(bottom: 18),
-      decoration: BoxDecoration(
-        color: warnColor.withValues(alpha: .07),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: warnColor.withValues(alpha: .3)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.info_outline, size: 17, color: warnColor),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                style: TextStyle(fontSize: 13, color: p.muted),
-                children: [
-                  TextSpan(
-                    text: '${tr('rules.notice.title')} ',
-                    style: TextStyle(color: p.text, fontWeight: FontWeight.w600),
-                  ),
-                  TextSpan(text: tr('rules.notice.text')),
-                ],
-              ),
-            ),
-          ),
-          if (s.info.tunAvailable) ...[
-            const SizedBox(width: 10),
-            Btn(label: tr('rules.notice.btn'), small: true, onPressed: () => s.updateSettings((x) => x['tun'] = true)),
-          ],
-        ],
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: TunOffNotice(state: s, rules: true),
     );
+  }
+
+  /// «Только выбранное» with nothing chosen: what it means, and the ways out.
+  Widget _emptyWarning(BuildContext context) => Padding(
+    key: const ValueKey('selected-nothing'),
+    padding: const EdgeInsets.only(bottom: 18),
+    child: WarnPlaque(
+      icon: Icons.warning_amber_rounded,
+      title: tr('rules.nothing.title'),
+      text: tr('rules.nothing.text'),
+      action: Btn(label: tr('rules.mode.all.title'), small: true, onPressed: () => _setMode(context, false)),
+    ),
+  );
+
+  /// The lists the other mode uses are not lost.
+  Widget _keptNote(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 18),
+    child: Row(
+      children: [
+        Icon(Icons.inventory_2_outlined, size: 15, color: context.pal.dim),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(tr('rules.mode.kept', {'n': s.directEntries}), style: TextStyle(fontSize: 12, color: context.pal.muted, height: 1.4)),
+        ),
+      ],
+    ),
+  );
+
+  /// Changes the mode; «Только выбранное» with nothing chosen yet asks
+  /// first, as it sends every connection around the VPN.
+  Future<void> _setMode(BuildContext context, bool selected) async {
+    if (selected && s.setting('tun', true) == true && s.nothingThroughVpn) {
+      final ok = await askChoice<bool>(
+        context,
+        title: tr('rules.mode.ask.title'),
+        text: tr('rules.mode.ask.text'),
+        choices: [(false, tr('rules.mode.ask.cancel')), (true, tr('rules.mode.ask.ok'))],
+      );
+      if (ok != true) return;
+    }
+    await s.updateSettings((x) => x['routing']['mode'] = selected ? 'selected' : 'all');
   }
 
   Widget _modePanel(BuildContext context, bool selected) {
@@ -196,7 +214,7 @@ class _RoutingPageState extends State<RoutingPage> {
           final p = context.pal;
           return InkWell(
             borderRadius: BorderRadius.circular(14),
-            onTap: on ? null : () => s.updateSettings((x) => x['routing']['mode'] = mode),
+            onTap: on ? null : () => _setMode(context, mode == 'selected'),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 150),
               padding: const EdgeInsets.all(16),
@@ -245,7 +263,7 @@ class _RoutingPageState extends State<RoutingPage> {
             Seg<bool>(
               value: selected,
               options: [(false, tr('rules.mode.all.title')), (true, tr('rules.mode.selected.title'))],
-              onChanged: (v) => s.updateSettings((x) => x['routing']['mode'] = v ? 'selected' : 'all'),
+              onChanged: (v) => _setMode(context, v),
             ),
             const SizedBox(height: 8),
             Text(selected ? onlyText : allText, style: TextStyle(fontSize: 12, color: context.pal.muted, height: 1.4)),

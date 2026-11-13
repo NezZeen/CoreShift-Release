@@ -73,6 +73,7 @@ class HomePage extends StatelessWidget {
             // Android's refusal has a banner of its own.
             if (st.state == ConnState.failed && !state.vpnBlocked) ...[const SizedBox(height: 16), _FailedBanner(state: state)],
             if (state.serverUnresponsive) ...[const SizedBox(height: 16), _UnresponsiveBanner(state: state)],
+            if (state.selectedNothing) ...[const SizedBox(height: 16), _NothingSelectedBanner(state: state)],
             if (state.directHint) ...[const SizedBox(height: 16), _DirectHintBanner(state: state)],
             if (state.dnsFallbackHint) ...[const SizedBox(height: 16), _DnsFallbackBanner(state: state)],
             if (st.settingsPending) ...[const SizedBox(height: 16), _PendingBanner(state: state)],

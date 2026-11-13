@@ -166,6 +166,13 @@ class SettingsPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Off, the VPN carries only what uses the proxy: said at the top,
+          // as on the rules page.
+          if (tunOff)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: TunOffNotice(state: state),
+            ),
           // On Android every app goes through the VPN: the switch shows
           // only to undo a proxy-only mode chosen somehow.
           if (androidProxy) ...[
@@ -179,7 +186,10 @@ class SettingsPage extends StatelessWidget {
               description: info.tunAvailable
                   ? tr('settings.tun.desc', {'port': info.proxyPort})
                   : engineText(info.tunUnavailableCode, null, info.tunUnavailable),
-              trailing: _switch('tun', enabled: info.tunAvailable || state.setting('tun', false)),
+              trailing: Switch(
+                value: state.setting('tun', false),
+                onChanged: info.tunAvailable || state.setting('tun', false) ? (v) => setAllApps(context, state, v) : null,
+              ),
               enabled: info.tunAvailable || state.setting('tun', false),
             ),
           if (!platform.isAndroid && state.hasSetting('proxy.system')) SystemProxyRow(state: state, enabled: tunOff),

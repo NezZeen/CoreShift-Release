@@ -37,6 +37,62 @@ class SystemProxyRow extends StatelessWidget {
   }
 }
 
+/// Turns «Все приложения через VPN» on or off. Off, without the system
+/// proxy, only programs set up for the proxy would use the VPN: asked
+/// first, with the system proxy offered.
+Future<void> setAllApps(BuildContext context, AppState state, bool on) async {
+  final canSystem = !platform.isAndroid && state.hasSetting('proxy.system');
+  if (on || (canSystem && state.setting('proxy.system', false) == true)) {
+    await state.updateSettings((s) => s['tun'] = on);
+    return;
+  }
+  final port = state.info.proxyPort;
+  final r = await askChoice<String>(
+    context,
+    title: tr('proxy.tunoff.title'),
+    text: tr(canSystem ? 'proxy.tunoff.text' : 'proxy.tunoff.text.manual', {'port': port}),
+    choices: [
+      ('cancel', tr('proxy.tunoff.cancel')),
+      if (canSystem) ('off', tr('proxy.tunoff.off.only')) else ('off', tr('proxy.tunoff.off')),
+      if (canSystem) ('system', tr('proxy.tunoff.system')),
+    ],
+  );
+  if (r != 'off' && r != 'system') return;
+  await state.updateSettings((s) {
+    s['tun'] = false;
+    if (r == 'system') (s['proxy'] as Map)['system'] = true;
+  });
+}
+
+/// «Все приложения через VPN» is off: what goes through the VPN now, the
+/// switch named as the settings name it, and the way back where TUN works.
+/// [rules] adds that the lists of the rules page do not apply.
+class TunOffNotice extends StatelessWidget {
+  final AppState state;
+  final bool rules;
+  const TunOffNotice({super.key, required this.state, this.rules = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final systemProxy = !platform.isAndroid && state.setting('proxy.system', false) == true;
+    final text = [
+      if (platform.isAndroid)
+        tr('rules.notice.android')
+      else if (systemProxy)
+        tr('rules.notice.system')
+      else
+        tr('rules.notice.manual', {'port': state.info.proxyPort}),
+      if (rules) tr('rules.notice.rules'),
+    ].join(' ');
+    return WarnPlaque(
+      key: const ValueKey('tun-off-notice'),
+      title: tr(platform.isAndroid ? 'rules.notice.title.android' : 'rules.notice.title'),
+      text: text,
+      action: state.info.tunAvailable ? Btn(label: tr('rules.notice.btn'), small: true, onPressed: () => state.updateSettings((x) => x['tun'] = true)) : null,
+    );
+  }
+}
+
 /// «Прокси без VPN» (Android): the switch, the reverse of «все приложения
 /// через VPN».
 class ProxyOnlyRow extends StatelessWidget {
