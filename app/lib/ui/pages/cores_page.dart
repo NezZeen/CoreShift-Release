@@ -435,7 +435,7 @@ class _RulesCardState extends State<_RulesCard> {
               description: tr('cores.rules.url.desc'),
               trailing: SavingField(
                 value: state.setting('cores.health_url', ''),
-                width: 330,
+                width: 380,
                 mono: true,
                 onSave: (v) => state.updateSettings((s) => s['cores']['health_url'] = v.trim()),
               ),

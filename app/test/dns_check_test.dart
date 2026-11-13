@@ -3,9 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coreshift/api/backend.dart';
 import 'package:coreshift/api/demo_backend.dart';
+import 'package:coreshift/api/dns_address.dart';
 import 'package:coreshift/api/models.dart';
 import 'package:coreshift/main.dart';
 import 'package:coreshift/state/app_state.dart';
+import 'package:coreshift/state/errors.dart';
 import 'package:coreshift/ui/pages/dns_check.dart';
 
 /// The demo service, recording what the app asks of it; [status] adds to
@@ -187,6 +189,59 @@ void main() {
       expect(find.text('отвечает (48 мс)'), findsOneWidget, reason: 'connected at $size');
       expect(tester.takeException(), isNull, reason: '$size');
       await disconnect(tester, state);
+    }
+  });
+
+  test('DNS addresses are checked as the engine takes them, stricter about names', () {
+    for (final ok in [
+      '8.8.8.8',
+      '1.1.1.1:5353',
+      '2606:4700::1111',
+      '[2606:4700::1111]:53',
+      'dns.google',
+      'https://1.1.1.1/dns-query',
+      'tls://dns.google',
+      'DoH://dns.example/q',
+      'quic://dns.adguard-dns.com',
+      'h3://1.1.1.1:443/dns-query',
+      'udp://[2606:4700::1111]:53',
+    ]) {
+      expect(dnsAddressError(ok), isNull, reason: ok);
+    }
+    expect(dnsAddressError('мой днс'), contains('не похоже на адрес DNS'));
+    expect(dnsAddressError('днс.рф'), contains('не похоже на адрес DNS'));
+    expect(dnsAddressError('ftp://1.1.1.1'), contains('«ftp://» — такой DNS не поддерживается'));
+    expect(dnsAddressError('https://'), contains('не похоже'));
+    expect(dnsAddressError('1.1.1.1:0'), contains('не похоже'));
+    expect(dnsAddressError('tls://dns.google:99999'), contains('не похоже'));
+    expect(dnsAddressError(''), contains('Укажите адрес DNS'));
+    expect(dnsAddressError(' ', allowEmpty: true), isNull);
+    // The engine's words, should they come, in the app's.
+    expect(humanError('dns.remote: DNS server "ftp://x": unsupported scheme "ftp"'), contains('«ftp://»'));
+    expect(humanError('dns.remote: DNS server "мой днс": unsupported scheme'), contains('«мой днс» — не похоже на адрес DNS'));
+  });
+
+  testWidgets('a wrong DNS stays in the field with why, and nothing is sent', (tester) async {
+    for (final size in [phone, desktop]) {
+      final (state, backend) = await pump(tester, size);
+      await openDnsSettings(tester);
+      final puts = backend.calls.where((c) => c.$2 == '/v1/settings' && c.$1 == 'PUT').length;
+      final field = remote();
+      await type(tester, field, 'мой днс');
+      await settle(tester);
+      expect(backend.calls.where((c) => c.$2 == '/v1/settings' && c.$1 == 'PUT').length, puts, reason: 'nothing sent at $size');
+      expect(state.setting('dns.remote', ''), 'https://1.1.1.1/dns-query');
+      expect(find.widgetWithText(TextField, 'мой днс'), findsOneWidget, reason: 'the text typed stays at $size');
+      expect(find.textContaining('«мой днс» — не похоже на адрес DNS'), findsOneWidget);
+      expect(find.textContaining('действует прежний адрес'), findsOneWidget);
+      expect(find.textContaining('unsupported'), findsNothing);
+      // Put right, it is saved and the complaint goes.
+      await type(tester, find.widgetWithText(TextField, 'мой днс'), '9.9.9.9');
+      await settle(tester);
+      expect(state.setting('dns.remote', ''), '9.9.9.9');
+      expect(find.textContaining('не похоже на адрес DNS'), findsNothing);
+      expect(tester.takeException(), isNull, reason: '$size');
+      await drain(tester);
     }
   });
 
