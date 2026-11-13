@@ -1,6 +1,7 @@
 package subscription
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -21,6 +22,10 @@ func singBoxOutbound(o fields) (node.Node, error) {
 	}
 	port, err := parsePort(o.str("server_port"))
 	if err != nil {
+		if o.str("detour") != "" {
+			// Shadowsocks over shadow-tls, say: the server is the detour's.
+			return node.Node{}, errors.New("goes through another outbound (detour), which is not supported")
+		}
 		return node.Node{}, err
 	}
 	n := node.Node{Name: strings.TrimSpace(o.str("tag")), Server: o.str("server"), Port: port}

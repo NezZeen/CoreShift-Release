@@ -83,6 +83,11 @@ func clashProxy(p fields) (node.Node, error) {
 	if n.Transport, err = clashTransport(p); err != nil {
 		return n, err
 	}
+	// reality-opts without "tls: true" would be a plain, unencrypted
+	// connection the reality server never accepts: REALITY is TLS.
+	if r := p.sub("reality-opts"); r.str("public-key") != "" && (n.Protocol == node.VLESS || n.Protocol == node.VMess || n.Protocol == node.Trojan) {
+		tlsOn = true
+	}
 	if tlsOn {
 		n.TLS = &node.TLS{
 			ServerName:  p.str("servername", "sni"),
@@ -92,6 +97,12 @@ func clashProxy(p fields) (node.Node, error) {
 		}
 		if r := p.sub("reality-opts"); len(r) > 0 {
 			n.TLS.Reality = &node.Reality{PublicKey: r.str("public-key"), ShortID: r.str("short-id")}
+		}
+		// mihomo's "fingerprint" of a hysteria2 server pins its certificate.
+		if pin := p.str("fingerprint"); pin != "" && n.Protocol == node.Hysteria2 {
+			if n.TLS.PinSHA256, err = node.NormalizePin(pin); err != nil {
+				return n, err
+			}
 		}
 	}
 	return n, finish(&n)
@@ -107,7 +118,12 @@ func clashTransport(p fields) (node.Transport, error) {
 		if o.bool("v2ray-http-upgrade") {
 			t.Network = node.NetHTTPUpgrade
 		} else {
-			t.EarlyData = uint32(o.int("max-early-data"))
+			// "/ws?ed=2048" as share links write it, when the option is not set.
+			var ed uint32
+			t.Path, ed = splitEarlyData(t.Path)
+			if t.EarlyData = uint32(o.int("max-early-data")); t.EarlyData == 0 {
+				t.EarlyData = ed
+			}
 		}
 		return t, nil
 	case "grpc":
