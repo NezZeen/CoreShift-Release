@@ -28,14 +28,16 @@ type LatencyResult struct {
 }
 
 // latencyTimeout bounds the request through a test core; starting the core
-// has its own limit (StartTimeout).
-const latencyTimeout = 5 * time.Second
+// has its own limit (StartTimeout). Tests shorten it.
+var latencyTimeout = 5 * time.Second
 
 // TestLatency measures each node the way the health check does: it starts
 // the node's first core on a free port, fetches the health URL through it
 // and stops it. When that core fails, the node's next cores are tried in
 // turn, as a real connection would swap to them, and the result names the
-// core that worked. The result is the real delay through the proxy, and a
+// core that worked; but not when the core ran and the server never
+// answered through it: another core would wait as long for the same
+// silence, and a list with many dead servers took many minutes. The result is the real delay through the proxy, and a
 // node no core can use shows up as an error. Up to concurrency nodes are tested
 // at once, independently of any running connection. serverAddrs, if not
 // nil, holds each node's resolved server address (see core.Options.
@@ -83,36 +85,40 @@ func (s *Supervisor) testNode(ctx context.Context, cfg Config, n *node.Node, ser
 	}
 	var errs []error
 	for _, k := range chain {
-		lat, err := s.testCore(ctx, cfg, k, n, serverAddr)
+		lat, silent, err := s.testCore(ctx, cfg, k, n, serverAddr)
 		if err == nil {
 			return LatencyResult{Core: k, Latency: lat}
 		}
 		errs = append(errs, fmt.Errorf("%s: %w", k, err))
-		if ctx.Err() != nil {
-			break
+		if ctx.Err() != nil || silent {
+			return LatencyResult{Core: k, Err: errors.Join(errs...)}
 		}
 	}
 	return LatencyResult{Core: chain[0], Err: errors.Join(errs...)}
 }
 
 // testCore measures n through one core. A failure carries the core's last
-// log line, which usually says why.
-func (s *Supervisor) testCore(ctx context.Context, cfg Config, k core.Kind, n *node.Node, serverAddr string) (time.Duration, error) {
+// log line, which usually says why. silent means the core ran and the
+// requests through it waited out their time without an answer: the server,
+// not the core, is the likely trouble. A core that fails at once (an error
+// of the protocol, a refusal) is not silent: another core may do better.
+func (s *Supervisor) testCore(ctx context.Context, cfg Config, k core.Kind, n *node.Node, serverAddr string) (lat time.Duration, silent bool, err error) {
 	tc, err := s.startTestCore(ctx, cfg, k, n, serverAddr)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	proxy := tc.inbound().URL()
-	lat, err := delayThrough(ctx, proxy, cfg.Health.URL, latencyTimeout)
+	began := time.Now()
+	lat, err = delayThrough(ctx, proxy, cfg.Health.URL, latencyTimeout)
 	// The health URL may be out of reach where others are not.
 	if err != nil && ctx.Err() == nil {
 		lat, err = checkHealth(ctx, proxy, Health{URL: cfg.Health.URL, Timeout: latencyTimeout})
 	}
 	tc.stop()
 	if err != nil {
-		return 0, tc.explain(err)
+		return 0, time.Since(began) >= latencyTimeout*3/2, tc.explain(err)
 	}
-	return max(lat, time.Microsecond), nil // the clock may not tick on loopback
+	return max(lat, time.Microsecond), false, nil // the clock may not tick on loopback
 }
 
 // testCoreProc is a core started for a test, on a free loopback port.

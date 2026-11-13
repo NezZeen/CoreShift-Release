@@ -76,6 +76,7 @@ func main() {
 	healthyUntil := time.Time{} // zero: forever
 	var hangAfter time.Duration
 	offlineFile := ""
+	silent := false
 	switch verb {
 	case "crash-start":
 		fmt.Println("fatal: config rejected by fake core")
@@ -125,6 +126,10 @@ func main() {
 	case "eof-first":
 		n, _ := strconv.Atoi(arg)
 		eofLeft.Store(int32(n))
+	case "silent":
+		// Takes connections and never answers: a server that is gone,
+		// seen through a core that runs.
+		silent = true
 	case "unhealthy":
 		healthyUntil = time.Now()
 	case "unhealthy-after":
@@ -147,6 +152,13 @@ func main() {
 				time.Sleep(time.Hour) // hung: alive, but deaf
 			}
 			return
+		}
+		if silent {
+			go func() {
+				defer c.Close()
+				io.Copy(io.Discard, c)
+			}()
+			continue
 		}
 		healthy := healthyUntil.IsZero() || time.Now().Before(healthyUntil)
 		if offlineFile != "" {

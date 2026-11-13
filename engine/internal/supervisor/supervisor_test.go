@@ -619,3 +619,28 @@ func TestOfflineDoesNotRestartAHungCore(t *testing.T) {
 		}
 	}
 }
+
+// A server that never answers through a core that runs is not tried through
+// the node's other cores: they would wait as long for the same silence. A
+// core that fails at once still gives way to the next (TestLatencyTest).
+func TestLatencyTestSilentServerTriesOneCore(t *testing.T) {
+	old := latencyTimeout
+	latencyTimeout = 300 * time.Millisecond
+	t.Cleanup(func() { latencyTimeout = old })
+	t.Setenv("FAKECORE_MIHOMO", "silent")
+	h := newHarness(t, nil)
+	h.s.SetPolicy(Policy{Priority: []core.Kind{core.Mihomo, core.Xray, core.SingBox}, Health: h.s.cfg.Health})
+	var got LatencyResult
+	start := time.Now()
+	h.s.TestLatency(context.Background(), []node.Node{mustNode(t, trojanLink)}, nil, 1, func(r LatencyResult) { got = r })
+	took := time.Since(start)
+	if got.Err == nil || got.Core != core.Mihomo {
+		t.Fatalf("silent server: %+v", got)
+	}
+	if strings.Contains(got.Err.Error(), string(core.Xray)+":") {
+		t.Errorf("the next core was tried for a silent server: %v", got.Err)
+	}
+	if took > 5*time.Second {
+		t.Errorf("took %v", took)
+	}
+}
