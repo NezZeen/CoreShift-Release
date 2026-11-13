@@ -31,13 +31,13 @@ class _Stale extends DemoBackend {
   }
 }
 
-/// The servers page on a phone: what stands above the servers, and the
-/// toolbar's buttons.
+/// The servers page, mostly on a phone: what stands above the servers, the
+/// toolbar's buttons, the subscriptions' cards, the search and the filter.
 void main() {
   const phone = Size(360, 780);
 
-  Future<AppState> pumpApp(WidgetTester tester, {Map<String, dynamic>? prefs, Backend? backend}) async {
-    tester.view.physicalSize = phone;
+  Future<AppState> pumpApp(WidgetTester tester, {Map<String, dynamic>? prefs, Backend? backend, Size size = phone}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final state = AppState(backend ?? DemoBackend(), prefs: prefs);
@@ -72,12 +72,21 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
-  testWidgets('the ping and the speed are named, not icons alone', (tester) async {
-    await pumpApp(tester, prefs: {'server_hint': true});
+  testWidgets('the ping and the speed are named, in the menu of «Проверить»', (tester) async {
+    final state = await pumpApp(tester, prefs: {'server_hint': true});
     await go(tester, 'Серверы');
-    expect(find.widgetWithText(Btn, 'Пинг'), findsOneWidget);
-    expect(find.widgetWithText(Btn, 'Скорость'), findsOneWidget);
-    expect(tester.takeException(), isNull, reason: 'they fit beside the search at 360');
+    expect(find.widgetWithText(Btn, 'Проверить'), findsOneWidget);
+    expect(tester.getSize(find.byType(TextField).first).width, greaterThan(140), reason: 'room to type beside it');
+    await tester.tap(find.widgetWithText(Btn, 'Проверить'));
+    await tester.pumpAndSettle();
+    expect(find.text('Пинг'), findsOneWidget);
+    expect(find.text('Скорость'), findsOneWidget);
+    await tester.tap(find.text('Пинг'));
+    await tester.pump();
+    expect(state.testingLatency, isTrue);
+    await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 1500)));
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 10));
   });
 
@@ -125,6 +134,62 @@ void main() {
     await tester.runAsync(() => state.refreshAll());
     expect(state.toasts.map((t) => t.message).where((m) => m.startsWith('Не удалось')), isEmpty);
     expect(state.toasts.where((t) => t.kind == ToastKind.ok).map((t) => t.message), [startsWith('Обновлено: ')]);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('the search has a cross, and «Ничего не найдено» a way back', (tester) async {
+    await pumpApp(tester, prefs: {'server_hint': true});
+    await go(tester, 'Серверы');
+    final search = find.byType(TextField).first;
+    expect(find.byTooltip('Очистить поиск'), findsNothing);
+    await tester.enterText(search, 'марс');
+    await tester.pump();
+    expect(find.text('Ничего не найдено'), findsOneWidget);
+    await tester.tap(find.widgetWithText(Btn, 'Сбросить поиск'));
+    await tester.pump();
+    expect(find.text('Ничего не найдено'), findsNothing);
+    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+
+    await tester.enterText(search, 'tokyo');
+    await tester.pump();
+    expect(find.byTooltip('Очистить поиск'), findsOneWidget);
+    expect(tester.getCenter(find.byTooltip('Очистить поиск')).dx, greaterThan(tester.getCenter(search).dx), reason: 'the cross at the end');
+    await tester.tap(find.descendant(of: find.byType(TextField).first, matching: find.byIcon(Icons.close)));
+    await tester.pump();
+    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('with no subscriptions there is one «Добавить», the page’s own', (tester) async {
+    await pumpApp(tester, backend: DemoBackend(empty: true));
+    await go(tester, 'Серверы');
+    expect(find.text('Подписок пока нет'), findsOneWidget);
+    expect(find.byIcon(Icons.add), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a long subscription name in the filter is cut, with the cross after it', (tester) async {
+    final state = await pumpApp(tester, size: const Size(1280, 800));
+    await tester.tap(find.text('Серверы').first);
+    await tester.pumpAndSettle();
+    final sub = state.subscriptions.first;
+    await tester.runAsync(() => state.renameSubscription(sub.id, 'Супер Быстрый VPN Премиум Безлимит для всей семьи (тариф «Максимальный»)'));
+    await tester.pump();
+    await tester.tap(find.text(state.subscriptionById(sub.id)!.displayName).first);
+    await tester.pump();
+    final chipW = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_Chip' && (w as dynamic).clear == true);
+    expect(chipW, findsOneWidget);
+    final chip = tester.getRect(find.descendant(of: chipW, matching: find.byType(Text)));
+    expect(chip.width, lessThanOrEqualTo(200));
+    expect(chip.right, lessThan(1280));
+    final cross = find.descendant(of: chipW, matching: find.byIcon(Icons.close));
+    expect(tester.getCenter(cross).dx, greaterThan(chip.right), reason: 'the cross comes after the name');
+    await tester.tap(cross);
+    await tester.pump();
+    expect(chipW, findsNothing, reason: 'the filter is off');
+    expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 10));
   });
 }
