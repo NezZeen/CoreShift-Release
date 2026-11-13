@@ -5,7 +5,7 @@ part of '../home_page.dart';
 /// nothing gets through ([AppState.serverUnresponsive]) is not the green
 /// «Подключено» that says all is well.
 (String, Color) _stateTitle(BuildContext context, AppState state) {
-  final st = state.status;
+  final st = state.shownStatus;
   if (!state.online) return (tr('home.state.no_service'), context.pal.warnInk);
   return switch (st.state) {
     ConnState.connected when state.serverUnresponsive => (tr('home.state.no_traffic'), context.pal.warnInk),
@@ -41,10 +41,12 @@ class _Hero extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final st = state.status;
+    // «Подключение…» from the press on; what the button does goes by the
+    // service's own status.
+    final st = state.shownStatus;
     final sel = state.selection;
     final (title, color) = _stateTitle(context, state);
-    final canConnect = state.online && (st.active || (sel.available && !state.busy));
+    final canConnect = state.online && (state.status.active || (sel.available && !state.busy));
     final muted = TextStyle(color: p.muted, fontSize: 13.5);
     // A mouse clicks; a finger taps.
     final touch = platform.isAndroid;

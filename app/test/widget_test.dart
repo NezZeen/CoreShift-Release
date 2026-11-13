@@ -1796,6 +1796,23 @@ void main() {
     }
   });
 
+  testWidgets('«Подключение…» shows from the press on, before the service says so', (tester) async {
+    for (final size in [const Size(390, 844), const Size(1400, 900)]) {
+      final state = await pumpApp(tester, size: size);
+      expect(state.status.state, ConnState.idle);
+      await tester.tap(find.bySemanticsLabel('Подключить'));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(state.status.state, ConnState.idle, reason: 'the service has not answered yet at $size');
+      expect(find.text('Подключение…'), findsWidgets, reason: 'at $size');
+      expect(find.text('Отключено'), findsNothing, reason: 'at $size');
+      await tester.pump(const Duration(seconds: 3));
+      expect(state.status.state, ConnState.connected);
+      await tester.runAsync(() => state.disconnect());
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 6));
+    }
+  });
+
   testWidgets('without the service the home page does not offer to connect', (tester) async {
     for (final size in [const Size(390, 844), const Size(1400, 900)]) {
       final state = await pumpApp(tester, size: size);

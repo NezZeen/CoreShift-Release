@@ -170,10 +170,12 @@ extension AppStateActions on AppState {
     busy = true;
     final where = from.isEmpty ? '' : ' ($from)';
     final target = name != null && name.isNotEmpty ? name : selection.name;
+    _connectAsked = target;
     _logAction((target.isEmpty ? tr('app.action.connect') : tr('app.action.connectTo', {'name': target})) + where);
     _notify();
     if (!await _vpnAllowed()) {
       busy = false;
+      _connectAsked = null;
       _notify();
       return;
     }
@@ -182,6 +184,7 @@ extension AppStateActions on AppState {
       status = Status.fromJson(await backend.call('POST', '/v1/connect', body) as Json);
     });
     busy = false;
+    _connectAsked = null;
     _notify();
   }
 
