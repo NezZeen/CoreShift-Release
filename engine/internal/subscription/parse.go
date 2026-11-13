@@ -330,12 +330,65 @@ func unwrapScheme(err error) string {
 	return msg
 }
 
+// clashTextKeys are the Clash fields that are text even when they look
+// like a number.
+var clashTextKeys = map[string]bool{
+	"name": true, "server": true, "password": true, "uuid": true, "short-id": true,
+	"public-key": true, "private-key": true, "pre-shared-key": true, "obfs-password": true,
+	"auth": true, "auth-str": true, "servername": true, "sni": true, "path": true, "host": true,
+	"Host": true, "grpc-service-name": true, "username": true,
+}
+
+// keepTextScalars puts back the text of the clashTextKeys values YAML
+// decoded as numbers in m, from n, the same mapping as a node tree. Aliases
+// and merges are left as decoded.
+func keepTextScalars(m map[string]any, n *yaml.Node, depth int) {
+	if n.Kind != yaml.MappingNode || depth > 4 {
+		return
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		k, v := n.Content[i].Value, n.Content[i+1]
+		switch v.Kind {
+		case yaml.ScalarNode:
+			if clashTextKeys[k] && (v.Tag == "!!int" || v.Tag == "!!float") {
+				if _, ok := m[k]; ok {
+					m[k] = v.Value
+				}
+			}
+		case yaml.MappingNode:
+			if sub, ok := m[k].(map[string]any); ok {
+				keepTextScalars(sub, v, depth+1)
+			}
+		case yaml.SequenceNode:
+			list, ok := m[k].([]any)
+			if !ok || len(list) != len(v.Content) {
+				continue
+			}
+			for j, e := range list {
+				if sub, ok := e.(map[string]any); ok {
+					keepTextScalars(sub, v.Content[j], depth+1)
+				}
+			}
+		}
+	}
+}
+
 func parseClash(b []byte) (Result, error) {
 	var doc struct {
 		Proxies []map[string]any `yaml:"proxies"`
 	}
 	if err := yaml.Unmarshal(b, &doc); err != nil {
 		return Result{}, fmt.Errorf("invalid Clash YAML: %w", err)
+	}
+	// The same, as written: YAML reads an unquoted 0123 as the number 83,
+	// which a password, uuid or short id must not become.
+	var raw struct {
+		Proxies []yaml.Node `yaml:"proxies"`
+	}
+	if yaml.Unmarshal(b, &raw) == nil && len(raw.Proxies) == len(doc.Proxies) {
+		for i := range doc.Proxies {
+			keepTextScalars(doc.Proxies[i], &raw.Proxies[i], 0)
+		}
 	}
 	res := Result{Format: FormatClash}
 	for i, p := range doc.Proxies {

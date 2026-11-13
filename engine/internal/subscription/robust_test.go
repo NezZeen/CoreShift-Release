@@ -227,3 +227,30 @@ func TestVMessJSONAddressAndXHTTP(t *testing.T) {
 		t.Errorf("xhttp: %+v err %v", n.Transport, err)
 	}
 }
+
+func TestClashNumbersThatAreText(t *testing.T) {
+	body := `proxies:
+  - {name: 007, type: trojan, server: a.com, port: 443, password: 0123}
+  - name: r
+    type: vless
+    server: b.com
+    port: 443
+    uuid: 1234
+    tls: true
+    reality-opts: {public-key: PK, short-id: 0123}
+  - {name: q, type: trojan, server: c.com, port: 443, password: "0123"}
+`
+	res, err := Parse([]byte(body))
+	if err != nil || len(res.Nodes) != 3 {
+		t.Fatalf("nodes %d skipped %v err %v", len(res.Nodes), res.Skipped, err)
+	}
+	if n := res.Nodes[0]; n.Password != "0123" || n.Name != "007" {
+		t.Errorf("password %q name %q", n.Password, n.Name)
+	}
+	if n := res.Nodes[1]; n.UUID != "1234" || n.TLS.Reality.ShortID != "0123" || n.Port != 443 {
+		t.Errorf("uuid %q short id %q port %d", n.UUID, n.TLS.Reality.ShortID, n.Port)
+	}
+	if n := res.Nodes[2]; n.Password != "0123" {
+		t.Errorf("quoted password %q", n.Password)
+	}
+}
