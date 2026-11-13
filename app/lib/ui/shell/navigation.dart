@@ -151,7 +151,8 @@ class _StatusPill extends StatelessWidget {
           };
     final active = state.status.active;
     final canToggle = state.online && (active || (state.selection.available && !state.busy));
-    final server = cleanNodeName(active ? state.status.node : state.selection.name);
+    // Waiting for the network the engine may not name the server yet.
+    final server = cleanNodeName(active && state.status.node.isNotEmpty ? state.status.node : state.selection.name);
     final on = st == ConnState.connected && state.online;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
@@ -185,7 +186,8 @@ class _StatusPill extends StatelessWidget {
           IconButton(
             tooltip: active ? tr('shell.pill.disconnectTip') : tr('shell.pill.connectTip'),
             onPressed: canToggle ? state.toggleConnect : null,
-            icon: Icon(Icons.power_settings_new, size: 18, color: active ? okColor : p.accentInk),
+            // Green only once connected, as the button on the home page.
+            icon: Icon(Icons.power_settings_new, size: 18, color: on ? okColor : (active ? p.ink(color) : p.accentInk)),
             visualDensity: VisualDensity.compact,
           ),
         ],
