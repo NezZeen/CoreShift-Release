@@ -39,6 +39,7 @@ extension AppStateConnection on AppState {
       if (!online) {
         online = true;
         offlineReason = '';
+        offlineServiceRuns = false;
       }
       daemonStarting = false;
       daemonStartRefused = false;
@@ -71,9 +72,14 @@ extension AppStateConnection on AppState {
     // A started service comes up within seconds; after that it is stuck.
     final sinceStart = _daemonStarted == null ? null : DateTime.now().difference(_daemonStarted!);
     if (daemonStarting && sinceStart != null && sinceStart > const Duration(seconds: 20)) daemonStarting = false;
+    // The service answered, with an error: it runs, and starting it would
+    // not help; what it said is said in the app's language.
+    offlineServiceRuns = !daemonStarting && reason is ApiError;
     offlineReason = daemonStarting
         ? tr('state.daemon.starting')
-        : reason is DaemonOffline || reason is ApiError
+        : reason is ApiError
+        ? humanApiError(reason)
+        : reason is DaemonOffline
         ? '$reason'
         : tr('state.daemon.silentTitle');
     _notify();
