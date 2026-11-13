@@ -274,11 +274,12 @@ func (s *Service) StartNodeSpeed(req NodeSpeedRequest) (NodeSpeedStart, error) {
 		return NodeSpeedStart{}, ErrNoNodesToTest
 	}
 
-	// The two tests would compete for the line and spoil each other.
+	// The two tests would compete for the line and spoil each other. The
+	// latency test's lock is held until this one is marked running, so
+	// that TestLatency, which looks under that lock, sees it.
 	s.latency.mu.Lock()
-	busy := s.latency.running
-	s.latency.mu.Unlock()
-	if busy {
+	if s.latency.running {
+		s.latency.mu.Unlock()
 		return NodeSpeedStart{}, ErrTestRunning
 	}
 
@@ -286,6 +287,7 @@ func (s *Service) StartNodeSpeed(req NodeSpeedRequest) (NodeSpeedStart, error) {
 	l.mu.Lock()
 	if l.running {
 		l.mu.Unlock()
+		s.latency.mu.Unlock()
 		return NodeSpeedStart{}, ErrNodeSpeedRunning
 	}
 	s.loadNodeSpeedLocked()
@@ -299,6 +301,7 @@ func (s *Service) StartNodeSpeed(req NodeSpeedRequest) (NodeSpeedStart, error) {
 	l.running, l.cancel = true, cancel
 	l.done, l.total, l.bytes, l.perNode = 0, len(nodes), 0, limit
 	l.mu.Unlock()
+	s.latency.mu.Unlock()
 
 	// Told before the test begins, so that no event of it comes first.
 	s.hub.publish(Event{Kind: "nodespeed", Reason: "started", Subscription: req.Subscription, Total: len(nodes), Bytes: limit})

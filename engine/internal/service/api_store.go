@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -34,7 +35,8 @@ import (
 //	POST   /v1/subscriptions/{id}/hidden       {"fingerprints": […], "hidden": true|false}: remove servers from the list or bring them back
 //	GET    /v1/selection
 //	PUT    /v1/selection                       {"subscription": id, "fingerprint": …, "name": …}
-//	POST   /v1/latency                         {"subscription": id} or {} for all; results also arrive as events
+//	POST   /v1/latency                         {"subscription": id} or {} for all; results also arrive as events; 409 while a test of latency or of the servers' speed runs
+//	DELETE /v1/latency                         stop the running latency test, keeping the results so far
 //	POST   /v1/speedtest/nodes                 {"subscription"?, "nodes"?: [fingerprints], "bytes"?}: download speed of the servers, one after another; 202 with {total, bytes, estimate} at once, progress as "nodespeed" events
 //	GET    /v1/speedtest/nodes                 how that test stands (NodeSpeedStatus), and whether the device is on mobile data
 //	DELETE /v1/speedtest/nodes                 stop it, keeping the results so far
@@ -68,6 +70,7 @@ func (a *api) routeStore(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/selection", a.withStore(a.getSelection))
 	mux.HandleFunc("PUT /v1/selection", a.withStore(a.putSelection))
 	mux.HandleFunc("POST /v1/latency", a.withStore(a.testLatency))
+	mux.HandleFunc("DELETE /v1/latency", a.stopLatency)
 	mux.HandleFunc("POST /v1/speedtest/nodes", a.withStore(a.startNodeSpeed))
 	mux.HandleFunc("GET /v1/speedtest/nodes", a.nodeSpeedStatus)
 	mux.HandleFunc("DELETE /v1/speedtest/nodes", a.stopNodeSpeed)
@@ -501,17 +504,24 @@ func (a *api) testLatency(w http.ResponseWriter, r *http.Request, st *store.Stor
 	if !decode(w, r, &req) {
 		return
 	}
-	ctx, cancel := backgroundCtx(5 * time.Minute)
+	// No limit of its own: TestLatency has one that grows with the list,
+	// and the app can stop it (DELETE).
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	res, err := a.svc.TestLatency(ctx, req.Subscription)
 	switch {
-	case errors.Is(err, ErrTestRunning):
+	case errors.Is(err, ErrTestRunning), errors.Is(err, ErrNodeSpeedRunning):
 		writeError(w, http.StatusConflict, err)
 	case err != nil:
 		writeError(w, http.StatusBadRequest, err)
 	default:
 		writeJSON(w, http.StatusOK, res)
 	}
+}
+
+func (a *api) stopLatency(w http.ResponseWriter, r *http.Request) {
+	a.svc.StopLatencyTest()
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *api) startNodeSpeed(w http.ResponseWriter, r *http.Request, st *store.Store) {
