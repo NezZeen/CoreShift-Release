@@ -40,8 +40,10 @@ class _IpCard extends StatelessWidget {
       icon: Icon(i, size: 18),
       color: p.muted,
       visualDensity: VisualDensity.compact,
-      // A phone is narrow: the address needs the room more.
-      constraints: compact ? const BoxConstraints.tightFor(width: 32, height: 36) : null,
+      // A phone is narrow: the address needs the room more. 36 wide still
+      // leaves the longest IPv4 address whole on a 360 dp phone; the height
+      // costs nothing, and makes the buttons easier to hit.
+      constraints: compact ? const BoxConstraints.tightFor(width: 36, height: 44) : null,
       padding: compact ? EdgeInsets.zero : null,
     );
 
