@@ -538,11 +538,13 @@ class _FailedBanner extends StatelessWidget {
     final st = state.status;
     final ready = state.online && !state.busy;
     final kind = failKind(st.errorCode, st.error);
+    final dropped = state.droppedAfterUp;
     final sub = state.subscriptionById(sel.subscription);
     final retry = Btn(
       label: tr('home.btn.retry'),
       small: true,
-      kind: kind == FailKind.server || kind == FailKind.port ? BtnKind.primary : BtnKind.normal,
+      // After a drop trying again is what the text offers first.
+      kind: dropped || kind == FailKind.server || kind == FailKind.port ? BtnKind.primary : BtnKind.normal,
       onPressed: ready && sel.available ? state.connect : null,
     );
     Btn another({bool main = false}) => Btn(
@@ -554,13 +556,13 @@ class _FailedBanner extends StatelessWidget {
     final settings = Btn(
       label: tr('home.btn.open_settings'),
       small: true,
-      kind: BtnKind.primary,
+      kind: dropped ? BtnKind.normal : BtnKind.primary,
       icon: Icons.tune,
       onPressed: () => Nav.to(context, PageId.settings),
     );
     final check = Btn(label: tr('home.btn.check_all'), small: true, icon: Icons.fact_check_outlined, onPressed: () => showCheckup(context, state));
     final text = switch (kind) {
-      _ when state.droppedAfterUp => tr('home.failed.dropped'),
+      _ when dropped => tr('home.failed.dropped'),
       FailKind.rejected => tr('home.failed.rejected'),
       FailKind.rights => tr('home.failed.rights'),
       FailKind.adapter => tr('home.failed.adapter'),
@@ -582,7 +584,7 @@ class _FailedBanner extends StatelessWidget {
         another(main: sub == null || sub.isLocal),
         retry,
       ],
-      FailKind.rights || FailKind.adapter => [settings, retry, check],
+      FailKind.rights || FailKind.adapter => dropped ? [retry, settings, check] : [settings, retry, check],
       FailKind.port => [retry, check],
       FailKind.noCore => [another(main: true), Btn(label: tr('home.btn.cores'), small: true, onPressed: () => Nav.to(context, PageId.cores))],
     };
