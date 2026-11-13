@@ -160,10 +160,7 @@ class _AddDialogState extends State<_AddDialog> {
                     if (error != null) ...[const Icon(Icons.error_outline, size: 15, color: errColor), const SizedBox(width: 6)],
                     if (error == null && warn) ...[Icon(Icons.warning_amber_rounded, size: 15, color: p.ink(warnColor)), const SizedBox(width: 6)],
                     Expanded(
-                      child: Text(
-                        error ?? detected,
-                        style: TextStyle(fontSize: 12, color: error != null ? errColor : (warn ? p.ink(warnColor) : p.muted)),
-                      ),
+                      child: Text(error ?? detected, style: TextStyle(fontSize: 12, color: error != null ? errColor : (warn ? p.ink(warnColor) : p.muted))),
                     ),
                   ],
                 ),

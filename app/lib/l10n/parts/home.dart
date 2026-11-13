@@ -10,6 +10,7 @@ const homeRu = <String, String>{
   'home.btn.another_server': 'Другой сервер',
   'home.btn.reconnect': 'Переподключить',
   'home.btn.check_all': 'Проверить всё',
+  'home.btn.retry': 'Повторить',
   'home.btn.again': 'Ещё раз',
   'home.btn.close': 'Закрыть',
   'home.btn.hide': 'Скрыть',
@@ -67,6 +68,12 @@ const homeRu = <String, String>{
   'home.state.blocked': 'Трафик заблокирован',
   'home.hero.blocked': 'Нет связи с VPN. CoreShift переподключается; нажмите кнопку, чтобы отключиться и вернуть обычный интернет',
   'home.hero.resumes': 'VPN продолжит работу, когда сеть вернётся',
+  'home.hero.click': 'Нажмите, чтобы подключиться',
+  'home.hero.connecting_tap': 'к «{name}» · нажмите, чтобы отменить',
+  'home.hero.connecting_click': 'к «{name}» · нажмите, чтобы отменить',
+  'home.hero.cancel_tap': 'Нажмите, чтобы отменить',
+  'home.hero.cancel_click': 'Нажмите, чтобы отменить',
+  'home.hero.no_service': 'Подключиться можно будет, когда служба CoreShift ответит',
 
   // The route: this device, the server
   'home.device.caption': 'Это устройство',
@@ -76,19 +83,21 @@ const homeRu = <String, String>{
   'home.device.rules.proxy': 'в VPN только программы с ручным прокси',
   'home.device.rules.system_proxy': 'браузеры и программы идут через VPN сами',
   'home.device.rules.selected': 'в VPN только выбранные сайты и программы',
-  'home.device.rules.russia': 'российские сайты напрямую, кроме Google и YouTube, остальное в VPN',
+  'home.device.rules.russia': 'российские сайты напрямую, остальное через VPN',
   'home.device.rules.all': 'весь трафик идёт в VPN',
   'home.server.caption': 'Сервер',
   'home.server.change': 'Сменить сервер',
   'home.server.choose': 'Выбрать сервер',
 
   // Banners
-  'home.nonet.title': 'Нет сети',
-  'home.nonet.waiting': 'Устройство сейчас не в сети. CoreShift подключится сам, как только она появится. Проверьте Wi-Fi, кабель или мобильный интернет.',
-  'home.nonet.lost': 'Связь пропала у самого устройства, сервер и ядра ни при чём. VPN остаётся включённым и продолжит работу, когда сеть вернётся.',
+  'home.nonet.waiting': 'Устройство не в сети, CoreShift подключится сам, когда она появится. Проверьте Wi-Fi, кабель или мобильный интернет.',
+  'home.nonet.lost':
+      'Связь пропала у самого устройства, сервер и VPN тут ни при чём. VPN остаётся включённым и продолжит работу, когда сеть вернётся. '
+      'Проверьте Wi-Fi, кабель или мобильный интернет.',
   'home.nonet.cancel': 'Отменить',
   'home.nonet.disconnect': 'Отключить VPN',
   'home.blocked.settings': 'Настройки VPN',
+  'home.failed.text': 'Попробуйте ещё раз или выберите другой сервер. «Проверить всё» подскажет, что не так: сеть, сервер или VPN.',
   'home.direct.title': 'Сайты напрямую не открываются',
   'home.direct.text':
       'В этой сети прямые соединения не проходят, а через VPN всё работает: похоже, оператор пропускает только белый список '
@@ -245,6 +254,7 @@ const homeEn = <String, String>{
   'home.btn.another_server': 'Another server',
   'home.btn.reconnect': 'Reconnect',
   'home.btn.check_all': 'Check everything',
+  'home.btn.retry': 'Try again',
   'home.btn.again': 'Again',
   'home.btn.close': 'Close',
   'home.btn.hide': 'Hide',
@@ -296,6 +306,12 @@ const homeEn = <String, String>{
   'home.state.blocked': 'Traffic blocked',
   'home.hero.blocked': 'No connection to the VPN. CoreShift is reconnecting; press the button to disconnect and get the normal internet back',
   'home.hero.resumes': 'The VPN will resume when the network returns',
+  'home.hero.click': 'Click to connect',
+  'home.hero.connecting_tap': 'to “{name}” · tap to cancel',
+  'home.hero.connecting_click': 'to “{name}” · click to cancel',
+  'home.hero.cancel_tap': 'Tap to cancel',
+  'home.hero.cancel_click': 'Click to cancel',
+  'home.hero.no_service': 'You can connect once the CoreShift service answers',
 
   'home.device.caption': 'This device',
   'home.device.all_apps': 'All apps',
@@ -304,19 +320,20 @@ const homeEn = <String, String>{
   'home.device.rules.proxy': 'only apps with a manual proxy go through the VPN',
   'home.device.rules.system_proxy': 'browsers and programs go through the VPN by themselves',
   'home.device.rules.selected': 'only selected sites and apps go through the VPN',
-  'home.device.rules.russia': 'Russian sites direct except Google and YouTube, the rest through the VPN',
+  'home.device.rules.russia': 'Russian sites direct, the rest via VPN',
   'home.device.rules.all': 'all traffic goes through the VPN',
   'home.server.caption': 'Server',
   'home.server.change': 'Change server',
   'home.server.choose': 'Choose a server',
 
-  'home.nonet.title': 'No network',
-  'home.nonet.waiting':
-      'The device is offline right now. CoreShift will connect on its own as soon as the network is back. Check Wi-Fi, the cable or mobile data.',
-  'home.nonet.lost': 'The device itself lost its connection; the server and cores are not to blame. The VPN stays on and will resume when the network is back.',
+  'home.nonet.waiting': 'The device is offline; CoreShift will connect on its own once the network is back. Check Wi-Fi, the cable or mobile data.',
+  'home.nonet.lost':
+      'The device itself lost its connection: not a problem with the server or the VPN. The VPN stays on and will resume when the network is back. '
+      'Check Wi-Fi, the cable or mobile data.',
   'home.nonet.cancel': 'Cancel',
   'home.nonet.disconnect': 'Disconnect VPN',
   'home.blocked.settings': 'VPN settings',
+  'home.failed.text': 'Try again or choose another server. “Check everything” tells what is wrong: the network, the server or the VPN.',
   'home.direct.title': 'Direct sites do not open',
   'home.direct.text':
       'Direct connections do not get through on this network, while everything works through the VPN: the operator seems to allow only a whitelist, '

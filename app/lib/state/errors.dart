@@ -239,7 +239,10 @@ String? _settingsErrors(String e) {
   final rules = <(RegExp, String Function(Match))>[
     (RegExp(r'"(.*)": write internationalized names in punycode'), (m) => tr('err.set.punycode', {'v': m[1]})),
     // The DNS fields: the engine's words, which the app checks before sending.
-    (RegExp(r'dns\.\w+: (?:tunlayer: )?DNS server "(.*)": unsupported scheme "?([^"]*)"?'), (m) => m[2]!.isEmpty ? tr('err.dns.bad', {'v': m[1]}) : tr('err.dns.scheme', {'scheme': m[2]})),
+    (
+      RegExp(r'dns\.\w+: (?:tunlayer: )?DNS server "(.*)": unsupported scheme "?([^"]*)"?'),
+      (m) => m[2]!.isEmpty ? tr('err.dns.bad', {'v': m[1]}) : tr('err.dns.scheme', {'scheme': m[2]}),
+    ),
     (RegExp(r'dns\.\w+: (?:tunlayer: )?DNS server "(.*)":'), (m) => tr('err.dns.bad', {'v': m[1]})),
     (RegExp(r'dns\.\w+: (?:tunlayer: )?empty DNS server'), (m) => tr('err.dns.empty')),
     (RegExp(r'"(.*)" is not a domain'), (m) => tr('err.notDomain', {'v': m[1]})),

@@ -36,7 +36,14 @@ void main() {
     final now = DateTime.now();
     // Services before this one said "обновления" for an update had through the mirror.
     for (final (i, source) in ['служба', 'обновление', 'обновления', 'подписка'].indexed) {
-      state.injectEvent(Event(time: now.add(Duration(seconds: i)), kind: 'action', source: source, line: 'x'));
+      state.injectEvent(
+        Event(
+          time: now.add(Duration(seconds: i)),
+          kind: 'action',
+          source: source,
+          line: 'x',
+        ),
+      );
       expect(state.logs.last.source, isNot(matches(RegExp('[а-яё]'))), reason: source);
     }
     state.dispose();

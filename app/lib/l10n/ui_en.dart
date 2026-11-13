@@ -27,8 +27,12 @@ const uiEn = <String, String>{
   'home.state.waiting': 'Waiting for network…',
   'home.state.no_network': 'No network',
   'home.state.idle': 'Disconnected',
+  'home.state.no_service': 'No link to the service',
+  'home.state.no_traffic': 'Connected, no traffic',
   'home.connect': 'Connect',
   'home.disconnect': 'Disconnect',
+  'home.connect_cancel': 'Cancel connecting',
+  'home.connect_tip': '{action} (Ctrl+Enter)',
 
   // The settings (ui/pages/settings_page.dart).
   'settings.language': 'Language',

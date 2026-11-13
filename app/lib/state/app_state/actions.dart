@@ -278,7 +278,10 @@ extension AppStateActions on AppState {
       toast(tr('app.sub.refresh_failed', {'name': name, 'error': err}), ToastKind.err);
     }
     if (done > 0) {
-      toast(added > 0 ? tr('app.sub.refreshed_new', {'n': done, 'added': added}) : tr('app.sub.refreshed', {'n': done}), failed.isEmpty ? ToastKind.ok : ToastKind.info);
+      toast(
+        added > 0 ? tr('app.sub.refreshed_new', {'n': done, 'added': added}) : tr('app.sub.refreshed', {'n': done}),
+        failed.isEmpty ? ToastKind.ok : ToastKind.info,
+      );
     }
   }
 

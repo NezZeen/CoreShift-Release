@@ -141,10 +141,7 @@ void main() {
       // An engine before the codes sent whole sentences.
       expect(engineText('', null, 'TUN mode needs something'), 'TUN mode needs something');
       appLang.value = Lang.en;
-      expect(
-        engineText('tun.unavailable.no_admin', null, 'fallback'),
-        startsWith('To send all apps through the VPN, CoreShift needs administrator rights'),
-      );
+      expect(engineText('tun.unavailable.no_admin', null, 'fallback'), startsWith('To send all apps through the VPN, CoreShift needs administrator rights'));
     });
 
     test('a code renders in Russian and in English', () {

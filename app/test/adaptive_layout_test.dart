@@ -176,7 +176,11 @@ void main() {
       MaterialApp(
         theme: buildTheme(Brightness.dark),
         home: Builder(
-          builder: (context) => Scaffold(body: Center(child: TextButton(onPressed: () => showDisclaimer(context), child: const Text('open')))),
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(onPressed: () => showDisclaimer(context), child: const Text('open')),
+            ),
+          ),
         ),
       ),
     );

@@ -70,6 +70,8 @@ class HomePage extends StatelessWidget {
             _Hero(state: state),
             if (state.vpnBlocked) ...[const SizedBox(height: 16), _VpnBlockedBanner(state: state)],
             if (st.state == ConnState.noNetwork) ...[const SizedBox(height: 16), _NoNetworkBanner(state: state)],
+            // Android's refusal has a banner of its own.
+            if (st.state == ConnState.failed && !state.vpnBlocked) ...[const SizedBox(height: 16), _FailedBanner(state: state)],
             if (state.serverUnresponsive) ...[const SizedBox(height: 16), _UnresponsiveBanner(state: state)],
             if (state.directHint) ...[const SizedBox(height: 16), _DirectHintBanner(state: state)],
             if (state.dnsFallbackHint) ...[const SizedBox(height: 16), _DnsFallbackBanner(state: state)],
@@ -81,8 +83,9 @@ class HomePage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _Route(state: state),
-            // Without a connection it has nothing to show.
-            if (st.active) ...[const SizedBox(height: 14), _SpeedCard(state: state)],
+            // Without a connection it has nothing to show, nor while it is
+            // still on its way or waits for the network.
+            if (st.state == ConnState.connected) ...[const SizedBox(height: 14), _SpeedCard(state: state)],
             // The speed test and the traffic, quiet, under the rest.
             const SizedBox(height: 14),
             _HomeTools(state: state),
