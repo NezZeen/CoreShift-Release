@@ -29,7 +29,16 @@ type Bind struct {
 
 // ICMP sends up to count echo requests to dst, each waiting up to timeout,
 // and returns the fastest round trip. It fails only if every request did.
+// As with TCP, two requests in a row without an answer and none answered
+// before end it: a host that ignores two seldom answers a third, and a list
+// of servers over UDP where ICMP is dropped took a timeout more for each.
 func ICMP(ctx context.Context, dst netip.Addr, b Bind, count int, timeout time.Duration) (time.Duration, error) {
+	return icmp(ctx, dst, b, count, timeout, echo)
+}
+
+// icmp is ICMP with the echo given, for tests.
+func icmp(ctx context.Context, dst netip.Addr, b Bind, count int, timeout time.Duration,
+	echo func(context.Context, netip.Addr, Bind, uint16, time.Duration) (time.Duration, error)) (time.Duration, error) {
 	best, err := time.Duration(0), error(nil)
 	for i := range count {
 		if ctx.Err() != nil {
@@ -41,6 +50,9 @@ func ICMP(ctx context.Context, dst netip.Addr, b Bind, count int, timeout time.D
 				return 0, e
 			}
 			err = e
+			if best == 0 && i >= 1 {
+				break
+			}
 			continue
 		}
 		if best == 0 || rtt < best {
