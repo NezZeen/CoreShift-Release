@@ -114,37 +114,33 @@ void main() {
         await chooseSort(tester, isPhone, 'По пингу');
         expect(state.serverSort, 'ping');
 
-        // Every number is the server's place in its subscription.
-        for (final sub in state.subscriptions) {
-          for (final (i, n) in sub.nodes.indexed) {
-            expect(tester.widget<Text>(numberOf(sub, n)).data, '${i + 1}', reason: '${n.name} keeps its place');
-          }
+        // Several subscriptions in one sorted list: their numbers repeated
+        // and read as a rank, so they are left out.
+        expect(state.subscriptions.length, greaterThan(1));
+        expect(allNumbers(), findsNothing);
+
+        // One subscription's servers: each keeps its place in it.
+        final sub = state.subscriptions.first;
+        await tap(tester, find.text(sub.displayName).first);
+        for (final (i, n) in sub.nodes.indexed) {
+          expect(tester.widget<Text>(numberOf(sub, n)).data, '${i + 1}', reason: '${n.name} keeps its place');
         }
 
         // The fastest answering server is the first row, with the number it
         // has in its subscription.
-        String keyOf(Subscription sub, NodeView n) => '${sub.id}/${n.fingerprint}';
         final fastest = <String>{};
         var best = 1 << 30;
-        for (final sub in state.subscriptions) {
-          for (final n in sub.nodes) {
-            final l = state.latencyOf(sub.id, n.fingerprint);
-            if (l == null || !l.ok) continue;
-            if (l.ms < best) {
-              best = l.ms;
-              fastest.clear();
-            }
-            if (l.ms == best) fastest.add(keyOf(sub, n));
+        for (final n in sub.nodes) {
+          final l = state.latencyOf(sub.id, n.fingerprint);
+          if (l == null || !l.ok) continue;
+          if (l.ms < best) {
+            best = l.ms;
+            fastest.clear();
           }
+          if (l.ms == best) fastest.add(n.fingerprint);
         }
         expect(fastest, isNotEmpty, reason: 'the test measured some servers');
-        final tops = <(String, double)>[];
-        for (final sub in state.subscriptions) {
-          for (final n in sub.nodes) {
-            tops.add((keyOf(sub, n), tester.getTopLeft(numberOf(sub, n)).dy));
-          }
-        }
-        tops.sort((a, b) => a.$2.compareTo(b.$2));
+        final tops = [for (final n in sub.nodes) (n.fingerprint, tester.getTopLeft(numberOf(sub, n)).dy)]..sort((a, b) => a.$2.compareTo(b.$2));
         expect(fastest, contains(tops.first.$1), reason: 'the fastest server is at the top');
         expect(tester.takeException(), isNull);
       });

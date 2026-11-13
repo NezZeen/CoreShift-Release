@@ -48,7 +48,7 @@ class _NodeTable extends StatelessWidget {
             _row(
               narrow: narrow,
               header: true,
-              number: const SizedBox(),
+              number: numbers ? const SizedBox() : null,
               // A slot for the checkboxes only while servers are picked.
               radio: picking.active ? const SizedBox() : null,
               badge: const SizedBox(),
@@ -434,11 +434,13 @@ class _NodeRowState extends State<_NodeRow> {
       narrow: narrow,
       // The place in the subscription's own order, so it stays with the
       // server whatever the sort or the filter.
-      number: Text(
-        '${widget.position + 1}',
-        key: ValueKey('server-number/${widget.sub.id}/${n.fingerprint}'),
-        style: TextStyle(fontSize: 11, color: p.muted, fontFamily: monoFont, fontFamilyFallback: monoFallback),
-      ),
+      number: !widget.numbers
+          ? null
+          : Text(
+              '${widget.position + 1}',
+              key: ValueKey('server-number/${widget.sub.id}/${n.fingerprint}'),
+              style: TextStyle(fontSize: 11, color: p.muted, fontFamily: monoFont, fontFamilyFallback: monoFallback),
+            ),
       radio: picking ? _PickBox(on: picked, enabled: pick.canPick(widget.sub, n)) : null,
       badge: CountryBadge(country, width: narrow ? 32 : 30, tip: false),
       name: Tooltip(
