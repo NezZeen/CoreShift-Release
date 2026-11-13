@@ -57,6 +57,10 @@ func TestLatencyProxyModeNeverReportsTCPAsLatency(t *testing.T) {
 	if !strings.HasPrefix(res[1].Error, "ping: ") || !strings.Contains(res[1].Error, "; proxy: ") {
 		t.Errorf("a refused port is not told in the error: %q", res[1].Error)
 	}
+	// The kinds, for the app to say in its language.
+	if res[0].ErrorCode != codeLatencyPortOpen || res[2].ErrorCode != codeLatencyFailed {
+		t.Errorf("codes: %q, %q", res[0].ErrorCode, res[2].ErrorCode)
+	}
 	// Whatever was published or stored carries no handshake's number.
 	for len(h.events) > 0 {
 		if e := <-h.events; e.Kind == "latency" && e.Fingerprint != "" && (e.LatencyMS != 0 || e.Method != methodProxy) {
@@ -65,7 +69,7 @@ func TestLatencyProxyModeNeverReportsTCPAsLatency(t *testing.T) {
 	}
 	callJSON(t, srv, "GET", "/v1/subscriptions/"+sub.ID, nil, &sub)
 	for _, n := range sub.Nodes {
-		if n.LatencyMS != 0 || n.LatencyError == "" || n.LatencyMethod != methodProxy {
+		if n.LatencyMS != 0 || n.LatencyError == "" || n.LatencyMethod != methodProxy || n.LatencyErrorCode == "" || n.LatencyAt.IsZero() {
 			t.Errorf("node view: %+v", n)
 		}
 	}

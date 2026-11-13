@@ -50,10 +50,40 @@ type NodeLatency struct {
 	Fingerprint  string `json:"fingerprint"`
 	Core         string `json:"core,omitempty"`
 	// Method is "icmp", "tcp" or "proxy" (through Core).
-	Method    string    `json:"method,omitempty"`
-	LatencyMS int64     `json:"latency_ms,omitempty"`
-	Error     string    `json:"error,omitempty"`
+	Method    string `json:"method,omitempty"`
+	LatencyMS int64  `json:"latency_ms,omitempty"`
+	Error     string `json:"error,omitempty"`
+	// ErrorCode says in a word what kind of failure Error is, for the app
+	// to say in its language (internal/msg, latencyCode): no answer, the
+	// port closed, the name not found, the port open with nothing going
+	// through, or another failure through the server.
+	ErrorCode string    `json:"error_code,omitempty"`
 	TestedAt  time.Time `json:"tested_at"`
+}
+
+// The kinds of a failed latency test (NodeLatency.ErrorCode).
+const (
+	codeLatencyTimeout   = "latency.timeout"
+	codeLatencyRefused   = "latency.refused"
+	codeLatencyNoAddress = "latency.no_address"
+	codeLatencyPortOpen  = "latency.port_open"
+	codeLatencyFailed    = "latency.failed"
+)
+
+// latencyCode is the kind of failure of a server whose ping failed with
+// pingErr, if it was pinged, and whose test through the core with proxyErr.
+func latencyCode(pingErr, proxyErr error) string {
+	var re *resolveError
+	low := strings.ToLower(fmt.Sprint(pingErr))
+	switch {
+	case pingErr != nil && (errors.As(pingErr, &re) || strings.Contains(low, "no such host")):
+		return codeLatencyNoAddress
+	case pingErr != nil && strings.Contains(low, "refused"):
+		return codeLatencyRefused
+	case proxyErr != nil && netErrText(proxyErr).Code == "net.timeout":
+		return codeLatencyTimeout
+	}
+	return codeLatencyFailed
 }
 
 type latencyState struct {
@@ -187,7 +217,7 @@ func (s *Service) TestLatency(ctx context.Context, subID string) ([]NodeLatency,
 		l.results[res.Subscription+"/"+res.Fingerprint] = res
 		l.mu.Unlock()
 		s.hub.publish(Event{Kind: "latency", Subscription: res.Subscription, Fingerprint: res.Fingerprint,
-			Core: res.Core, Method: res.Method, LatencyMS: res.LatencyMS, Error: res.Error})
+			Core: res.Core, Method: res.Method, LatencyMS: res.LatencyMS, Error: res.Error, Code: res.ErrorCode, Time: res.TestedAt})
 	}
 	all := make([]int, len(nodes))
 	for i := range all {
@@ -227,8 +257,10 @@ func (s *Service) proxyLatency(ctx context.Context, nodes []node.Node, idx []int
 			res.LatencyMS = latencyMS(r.Latency)
 		case pingErrs[i] != nil:
 			res.Error = fmt.Sprintf("ping: %v; proxy: %v", pingErrs[i], r.Err)
+			res.ErrorCode = latencyCode(pingErrs[i], r.Err)
 		default:
 			res.Error = r.Err.Error()
+			res.ErrorCode = latencyCode(nil, r.Err)
 		}
 		report(i, res)
 	})
@@ -279,8 +311,12 @@ func (s *Service) proxyOnlyLatency(ctx context.Context, nodes []node.Node, idx [
 		switch p, ok := answered[j]; {
 		case ok:
 			r.Error = fmt.Sprintf("proxy: %s; %s ping answers in %d ms: the port is open, but the request through the server failed", r.Error, p.Method, p.LatencyMS)
+			r.ErrorCode = codeLatencyPortOpen
 		case errs[j] != nil:
 			r.Error = fmt.Sprintf("ping: %v; proxy: %s", errs[j], r.Error)
+			if c := latencyCode(errs[j], nil); c != codeLatencyFailed {
+				r.ErrorCode = c
+			}
 		default:
 			continue
 		}
@@ -439,9 +475,11 @@ func bindFor(b ping.Bind, ip netip.Addr) ping.Bind {
 	return b
 }
 
-// errLocalAnswer means a reply was too fast to have come from the server: a
-// tunnel on this computer answered it, e.g. another VPN client's.
-var errLocalAnswer = errors.New("answered by a tunnel on this computer, not by the server")
+// errLocalAnswer means a reply was too fast to have come from the server:
+// most likely a tunnel on this computer answered it, e.g. another VPN
+// client's; a server in the same data centre could be as fast, so the error
+// says no more than that the direct check proved nothing.
+var errLocalAnswer = errors.New("the answer came in under a millisecond, too fast to be the server's (another VPN on this computer?): the server could not be checked directly")
 
 func checkPing(ip netip.Addr) func(time.Duration, error) (time.Duration, error) {
 	return func(rtt time.Duration, err error) (time.Duration, error) {
