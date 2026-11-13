@@ -51,6 +51,10 @@ func parseLink(link string) (node.Node, error) {
 	case "wireguard", "wg":
 		n, err = parseWireGuard(link)
 	case "http", "https":
+		if isProxyURL(link) {
+			// http://user:pass@host:8080 is an HTTP proxy, not a panel.
+			return node.Node{}, fmt.Errorf("unsupported scheme %q", "http")
+		}
 		return node.Node{}, errors.New("this is a subscription URL, not a node link; download it with Fetch")
 	default:
 		return node.Node{}, fmt.Errorf("unsupported scheme %q", scheme)
@@ -62,6 +66,13 @@ func parseLink(link string) (node.Node, error) {
 		return node.Node{}, fmt.Errorf("%s: %w", scheme, err)
 	}
 	return n, nil
+}
+
+// isProxyURL reports an http(s) URL with credentials, a port and no path:
+// how an HTTP proxy is written, which a subscription URL never is.
+func isProxyURL(link string) bool {
+	u, err := url.Parse(link)
+	return err == nil && u.User != nil && u.Port() != "" && strings.Trim(u.Path, "/") == "" && u.RawQuery == ""
 }
 
 // finish fills defaults shared by every source format and validates.

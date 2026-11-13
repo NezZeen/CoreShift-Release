@@ -299,3 +299,38 @@ func TestInfoHeadersAreSane(t *testing.T) {
 		t.Errorf("negative interval = %v", info.UpdateInterval)
 	}
 }
+
+func TestClashRealityEarlyDataAndPin(t *testing.T) {
+	body := `proxies:
+  - {name: r, type: vless, server: a.com, port: 443, uuid: ` + uuid1 + `, servername: www.microsoft.com, reality-opts: {public-key: PK}}
+  - {name: w, type: vless, server: b.com, port: 443, uuid: ` + uuid1 + `, network: ws, ws-opts: {path: "/ws?ed=2048"}}
+  - {name: h, type: hysteria2, server: c.com, port: 443, password: p, fingerprint: "` + testPin + `"}
+`
+	res, err := Parse([]byte(body))
+	if err != nil || len(res.Nodes) != 3 {
+		t.Fatalf("nodes %d skipped %v err %v", len(res.Nodes), res.Skipped, err)
+	}
+	if r := res.Nodes[0]; r.TLS == nil || r.TLS.Reality == nil || r.TLS.Reality.PublicKey != "PK" || r.TLS.ServerName != "www.microsoft.com" {
+		t.Errorf("reality without tls: %+v", r.TLS)
+	}
+	if w := res.Nodes[1].Transport; w.Path != "/ws" || w.EarlyData != 2048 {
+		t.Errorf("ws: path %q early data %d", w.Path, w.EarlyData)
+	}
+	if h := res.Nodes[2]; h.TLS.PinSHA256 != testPin {
+		t.Errorf("pin = %q", h.TLS.PinSHA256)
+	}
+}
+
+func TestMisleadingSkipReasons(t *testing.T) {
+	if _, err := ParseLink("http://user:pass@proxy.example.com:8080"); err == nil || err.Error() != `unsupported scheme "http"` {
+		t.Errorf("http proxy: %v", err)
+	}
+	if _, err := ParseLink("https://panel.example.com/sub/TOKEN"); err == nil || !strings.Contains(err.Error(), "subscription URL") {
+		t.Errorf("subscription URL: %v", err)
+	}
+	res, _ := Parse([]byte(`{"outbounds":[{"type":"shadowsocks","tag":"s","method":"aes-128-gcm","password":"p","detour":"st"},
+		{"type":"shadowtls","tag":"st","server":"a.com","server_port":443}]}`))
+	if len(res.Skipped) == 0 || !strings.Contains(res.Skipped[0].Reason, "detour") {
+		t.Errorf("skipped = %v", res.Skipped)
+	}
+}
