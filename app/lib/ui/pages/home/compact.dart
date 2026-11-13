@@ -231,7 +231,16 @@ class _Welcome extends StatelessWidget {
               step(2, tr('home.welcome.step2.title'), tr('home.welcome.step2.text')),
               step(3, tr('home.welcome.step3.title'), tr('home.welcome.step3.text'), last: true),
               const SizedBox(height: 26),
-              Btn(label: tr('home.welcome.add'), icon: Icons.add, kind: BtnKind.primary, onPressed: () => showAddSubscription(context, state)),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  Btn(label: tr('home.welcome.add'), icon: Icons.add, kind: BtnKind.primary, onPressed: () => showAddSubscription(context, state)),
+                  // The wizard skipped by chance or for later: its check of
+                  // the servers and choice of the mode are still to be had.
+                  Btn(label: tr('home.welcome.wizard'), icon: Icons.assistant_outlined, onPressed: () => showFirstRunWizard(context, state)),
+                ],
+              ),
             ],
           ),
         ),

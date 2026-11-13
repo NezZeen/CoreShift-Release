@@ -49,6 +49,7 @@ const homeRu = <String, String>{
   'home.welcome.step3.title': 'Нажмите кнопку подключения',
   'home.welcome.step3.text': 'Через VPN пойдут все приложения. Если одно ядро перестанет работать, CoreShift переключится на другое.',
   'home.welcome.add': 'Добавить подписку',
+  'home.welcome.wizard': 'Пройти настройку',
 
   // Under the state: how long it is up, in what mode
   'home.connected.proxy_only': 'только прокси',
@@ -279,6 +280,7 @@ const homeEn = <String, String>{
   'home.welcome.step3.title': 'Press the connect button',
   'home.welcome.step3.text': 'All apps will go through the VPN. If one core stops working, CoreShift switches to another.',
   'home.welcome.add': 'Add subscription',
+  'home.welcome.wizard': 'Run the setup',
 
   'home.connected.proxy_only': 'proxy only',
   'home.connected.all_apps': 'all apps through VPN',
