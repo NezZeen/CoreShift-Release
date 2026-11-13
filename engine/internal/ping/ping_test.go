@@ -135,3 +135,53 @@ func TestPhysical(t *testing.T) {
 		t.Fatalf("bind = %+v", b)
 	}
 }
+
+// Two echo requests in a row unanswered, none answered before, end ICMP:
+// the third would cost another timeout for a host that ignores pings. A
+// late answer after one loss still counts.
+func TestICMPStopsAfterTwoLosses(t *testing.T) {
+	var sent int
+	lost := func(_ context.Context, _ netip.Addr, _ Bind, _ uint16, _ time.Duration) (time.Duration, error) {
+		sent++
+		return 0, errors.New("timeout")
+	}
+	if _, err := icmp(context.Background(), netip.MustParseAddr("203.0.113.1"), Bind{}, 3, time.Second, lost); err == nil || sent != 2 {
+		t.Fatalf("silent host: err %v after %d requests", err, sent)
+	}
+	sent = 0
+	second := func(_ context.Context, _ netip.Addr, _ Bind, seq uint16, _ time.Duration) (time.Duration, error) {
+		sent++
+		if seq == 1 {
+			return 0, errors.New("timeout")
+		}
+		return 30 * time.Millisecond, nil
+	}
+	if rtt, err := icmp(context.Background(), netip.MustParseAddr("203.0.113.1"), Bind{}, 3, time.Second, second); err != nil || rtt != 30*time.Millisecond || sent != 3 {
+		t.Fatalf("one loss: rtt %v err %v after %d requests", rtt, err, sent)
+	}
+	sent = 0
+	unsupported := func(_ context.Context, _ netip.Addr, _ Bind, _ uint16, _ time.Duration) (time.Duration, error) {
+		sent++
+		return 0, ErrUnsupported
+	}
+	if _, err := icmp(context.Background(), netip.MustParseAddr("203.0.113.1"), Bind{}, 3, time.Second, unsupported); !errors.Is(err, ErrUnsupported) || sent != 1 {
+		t.Fatalf("unsupported: %v after %d", err, sent)
+	}
+}
+
+// A stopped probe returns at once, whatever its timeout.
+func TestTCPCancelReturnsPromptly(t *testing.T) {
+	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(100*time.Millisecond, cancel)
+	start := time.Now()
+	if _, err := tcp(ctx, netip.MustParseAddrPort("203.0.113.1:443"), 3, 5*time.Second, dial); err == nil {
+		t.Fatal("no error")
+	}
+	if took := time.Since(start); took > time.Second {
+		t.Fatalf("took %v", took)
+	}
+}
