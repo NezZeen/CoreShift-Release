@@ -3,8 +3,10 @@ package subscription
 import (
 	"encoding/base64"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"coreshift/engine/internal/node"
 )
@@ -267,5 +269,33 @@ func TestExactTwinsAreDropped(t *testing.T) {
 	}
 	if strings.Join(names, ",") != "A,B,A2" {
 		t.Errorf("names = %v", names)
+	}
+}
+
+func TestInfoHeadersAreSane(t *testing.T) {
+	h := http.Header{}
+	h.Set("Profile-Title", "BASE64:"+std64("line1\nline2\x00‮evil"))
+	h.Set("Subscription-Userinfo", "upload=1; download=2; total=3; expire=1798675200000")
+	h.Set("Profile-Update-Interval", "99999999999")
+	info := parseInfo(h)
+	if info.Title != "line1 line2evil" {
+		t.Errorf("title = %q", info.Title)
+	}
+	if !info.Expire.Equal(time.Unix(1798675200, 0)) {
+		t.Errorf("expire = %v", info.Expire)
+	}
+	if info.UpdateInterval != 30*24*time.Hour {
+		t.Errorf("interval = %v", info.UpdateInterval)
+	}
+
+	h = http.Header{}
+	h.Set("Profile-Title", strings.Repeat("я", 5000))
+	h.Set("Profile-Update-Interval", "-5")
+	info = parseInfo(h)
+	if n := len([]rune(info.Title)); n > maxTitle {
+		t.Errorf("title of %d characters", n)
+	}
+	if info.UpdateInterval != 0 {
+		t.Errorf("negative interval = %v", info.UpdateInterval)
 	}
 }
