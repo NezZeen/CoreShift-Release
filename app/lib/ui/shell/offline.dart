@@ -52,7 +52,9 @@ class _OfflineState extends State<_Offline> {
     final why = denied
         ? offlineDeniedText(reason)
         : waiting
-        ? (reason.isNotEmpty && !state.daemonStarting ? reason : (platform.isAndroid ? tr('shell.offline.startingEngine') : tr('shell.offline.lookingForService')))
+        ? (reason.isNotEmpty && !state.daemonStarting
+              ? reason
+              : (platform.isAndroid ? tr('shell.offline.startingEngine') : tr('shell.offline.lookingForService')))
         : '';
     final command = denied ? offlineCommand(reason) : null;
     final canStart = platform.canStartService && !state.daemonStarting && !denied;
@@ -91,10 +93,7 @@ class _OfflineState extends State<_Offline> {
                     Flexible(child: Text(title, style: dialogTitle)),
                   ],
                 ),
-                if (why.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Text(why, style: TextStyle(color: p.muted, height: 1.45)),
-                ],
+                if (why.isNotEmpty) ...[const SizedBox(height: 12), Text(why, style: TextStyle(color: p.muted, height: 1.45))],
                 if (command != null) ...[const SizedBox(height: 12), _CommandBox(command: command, onCopied: () => state.toast(tr('shell.offline.copied')))],
                 // What to do, first: the button and what it asks for.
                 if (!waiting && canStart && platform.isLinux) ...[
@@ -181,7 +180,11 @@ class _CommandBox extends StatelessWidget {
     final p = context.pal;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
-      decoration: BoxDecoration(color: p.surface2, borderRadius: BorderRadius.circular(8), border: Border.all(color: p.border)),
+      decoration: BoxDecoration(
+        color: p.surface2,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: p.border),
+      ),
       child: Row(
         children: [
           Expanded(

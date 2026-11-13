@@ -50,8 +50,7 @@ const shellRu = <String, String>{
   'shell.offline.startHintWindows': 'Windows попросит права администратора',
   'shell.offline.address': 'Адрес службы берётся из {source}',
   'shell.offline.reconnecting': '{reason}. Переподключаемся…',
-  'shell.offline.linuxStopped':
-      'Нажмите «Запустить службу» — система спросит пароль администратора. Если не поможет, переустановите CoreShift.',
+  'shell.offline.linuxStopped': 'Нажмите «Запустить службу» — система спросит пароль администратора. Если не поможет, переустановите CoreShift.',
   'shell.offline.autoConnect': 'Окно подключится к службе само, как только она заработает.',
   'shell.offline.details': 'Подробнее',
   'shell.offline.detailsHide': 'Скрыть',
@@ -263,8 +262,7 @@ const shellEn = <String, String>{
   'shell.offline.startHintWindows': 'Windows will ask for administrator rights',
   'shell.offline.address': 'The service address is read from {source}',
   'shell.offline.reconnecting': '{reason}. Reconnecting…',
-  'shell.offline.linuxStopped':
-      'Press “Start the service”: the system will ask for the administrator password. If that does not help, reinstall CoreShift.',
+  'shell.offline.linuxStopped': 'Press “Start the service”: the system will ask for the administrator password. If that does not help, reinstall CoreShift.',
   'shell.offline.autoConnect': 'The window connects to the service by itself as soon as it is up.',
   'shell.offline.details': 'Details',
   'shell.offline.detailsHide': 'Hide',

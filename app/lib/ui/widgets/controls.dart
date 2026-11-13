@@ -257,3 +257,43 @@ class _SavingFieldState extends State<SavingField> {
     );
   }
 }
+
+/// A question with its answers as buttons, the last one the main: the
+/// value of the answer chosen, null when the dialog is closed otherwise.
+Future<T?> askChoice<T>(
+  BuildContext context, {
+  required String title,
+  required String text,
+  required List<(T, String)> choices,
+  BtnKind main = BtnKind.primary,
+}) => showDialog<T>(
+  context: context,
+  builder: (context) => Dialog(
+    child: SizedBox(
+      width: 440,
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: dialogTitle),
+            const SizedBox(height: 10),
+            Text(text, style: TextStyle(color: context.pal.muted, height: 1.4)),
+            const SizedBox(height: 20),
+            // Wraps rather than overflows on a narrow phone or in large type.
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (i, (value, label)) in choices.indexed)
+                  Btn(label: label, kind: i == choices.length - 1 ? main : BtnKind.normal, onPressed: () => Navigator.pop(context, value)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  ),
+);

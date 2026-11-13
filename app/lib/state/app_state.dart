@@ -46,6 +46,7 @@ part 'app_state/address.dart';
 part 'app_state/view.dart';
 part 'app_state/selection.dart';
 part 'app_state/system_proxy.dart';
+part 'app_state/routing.dart';
 
 /// Everything the UI shows, kept in sync with the daemon through its event
 /// stream. Widgets listen to it and call its actions.
@@ -353,6 +354,7 @@ class AppState extends ChangeNotifier {
     if (asked == null || status.active || status.state == ConnState.disconnecting) return status;
     return Status(state: ConnState.connecting, node: asked, tun: setting('tun', false) == true);
   }
+
   final Set<String> refreshing = {};
 
   bool _disposed = false;

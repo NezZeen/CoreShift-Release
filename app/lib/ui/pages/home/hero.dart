@@ -370,6 +370,8 @@ class _DeviceStation extends StatelessWidget {
     final russia = state.setting('routing.russia_direct', false);
     final rules = !tun
         ? (systemProxy ? tr('home.device.rules.system_proxy') : tr('home.device.rules.proxy'))
+        : selected && state.selectedNothing
+        ? tr('home.device.rules.nothing')
         : selected
         ? tr('home.device.rules.selected')
         : russia
@@ -388,7 +390,7 @@ class _DeviceStation extends StatelessWidget {
             ),
             TextSpan(
               text: ' · $rules',
-              style: TextStyle(color: p.muted, fontSize: 12.5),
+              style: TextStyle(color: state.selectedNothing ? p.warnInk : p.muted, fontSize: 12.5),
             ),
           ],
         ),
@@ -589,7 +591,7 @@ class _Notice extends StatelessWidget {
 
   /// Several ways out, in a row under the text rather than beside it.
   final List<Widget> actions;
-  const _Notice({required this.color, required this.icon, this.title, required this.text, this.action, this.actions = const []});
+  const _Notice({super.key, required this.color, required this.icon, this.title, required this.text, this.action, this.actions = const []});
 
   @override
   Widget build(BuildContext context) {
