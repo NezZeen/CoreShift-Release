@@ -136,9 +136,9 @@ var ru = map[string]string{
 	"proxy.down.android": "прокси без VPN выключен",
 
 	// Why the TUN layer cannot work here (vpn.go, service.go).
-	"tun.unavailable.no_admin":   "Для режима TUN нужны права администратора, которых у службы нет; выключите TUN в настройках или запустите службу с повышенными правами",
-	"tun.unavailable.no_root":    "Для режима TUN нужны root или CAP_NET_ADMIN, которых у службы нет; запустите её как системную службу coreshift",
-	"tun.unavailable.no_singbox": "Для режима TUN нужно установленное ядро sing-box",
+	"tun.unavailable.no_admin":   "Чтобы пускать через VPN все приложения, CoreShift нужны права администратора, а их нет: выключите «Все приложения через VPN» в настройках (через VPN пойдут браузер и программы с прокси) или запустите CoreShift от имени администратора",
+	"tun.unavailable.no_root":    "Чтобы пускать через VPN все приложения, службе CoreShift нужны права root, а их нет: выключите «Все приложения через VPN» в настройках или запустите её как системную службу coreshift (systemd)",
+	"tun.unavailable.no_singbox": "Чтобы пускать через VPN все приложения, нужно ядро sing-box: установите его в настройках, раздел «Ядра»",
 
 	// Why a connection changes without the app's buttons: "action" events
 	// (lifecycle.go, appupdate.go, mobile/engine.go).
