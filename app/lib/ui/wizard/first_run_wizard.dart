@@ -623,10 +623,7 @@ class _FirstRunWizardState extends State<FirstRunWizard> with WidgetsBindingObse
         ],
         if (_error != null) _errorLine(_error!),
         // The link is in: nothing more to paste.
-        if (link == null) ...[
-          const SizedBox(height: 14),
-          Btn(label: WizardStrings.addPaste, icon: Icons.content_paste, onPressed: _busy ? null : _paste),
-        ],
+        if (link == null) ...[const SizedBox(height: 14), Btn(label: WizardStrings.addPaste, icon: Icons.content_paste, onPressed: _busy ? null : _paste)],
         const SizedBox(height: 16),
         // Many come without knowing that the servers are bought elsewhere.
         _textLink(p, WizardStrings.addWhat, () => setState(() => _whatOpen = !_whatOpen), icon: _whatOpen ? Icons.expand_less : Icons.help_outline),
@@ -657,7 +654,12 @@ class _FirstRunWizardState extends State<FirstRunWizard> with WidgetsBindingObse
             if (icon != null) ...[Icon(icon, size: 15, color: onTap == null ? p.dim : p.accentInk), const SizedBox(width: 6)],
             Text(
               label,
-              style: TextStyle(fontSize: 12.5, color: onTap == null ? p.dim : p.accentInk, decoration: TextDecoration.underline, decorationColor: p.accentInk.withValues(alpha: .4)),
+              style: TextStyle(
+                fontSize: 12.5,
+                color: onTap == null ? p.dim : p.accentInk,
+                decoration: TextDecoration.underline,
+                decorationColor: p.accentInk.withValues(alpha: .4),
+              ),
             ),
           ],
         ),
@@ -761,7 +763,9 @@ class _FirstRunWizardState extends State<FirstRunWizard> with WidgetsBindingObse
             children: [
               Icon(Icons.info_outline, size: 15, color: p.muted),
               const SizedBox(width: 6),
-              Expanded(child: Text(WizardStrings.modeRussiaDirect, style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.4))),
+              Expanded(
+                child: Text(WizardStrings.modeRussiaDirect, style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.4)),
+              ),
             ],
           ),
         ),

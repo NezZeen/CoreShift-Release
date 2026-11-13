@@ -126,14 +126,13 @@ class _DisclaimerDialogState extends State<_DisclaimerDialog> {
             ),
             Container(
               padding: const EdgeInsets.fromLTRB(22, 12, 22, 18),
-              decoration: BoxDecoration(border: Border(top: BorderSide(color: p.border))),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: p.border)),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (ask) ...[
-                    Text(tr('disclaimer.accept_note'), style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.4)),
-                    const SizedBox(height: 12),
-                  ],
+                  if (ask) ...[Text(tr('disclaimer.accept_note'), style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.4)), const SizedBox(height: 12)],
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: ask
@@ -192,10 +191,7 @@ class _LangSwitch extends StatelessWidget {
         border: Border.all(color: p.border),
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [item(Lang.ru, 'RU', 'Русский'), item(Lang.en, 'EN', 'English')],
-      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [item(Lang.ru, 'RU', 'Русский'), item(Lang.en, 'EN', 'English')]),
     );
   }
 }

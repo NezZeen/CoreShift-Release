@@ -28,15 +28,7 @@ class ConnectedTime extends StatefulWidget {
 
   /// What else redraws the page about once a second, if anything.
   final Listenable? ticks;
-  const ConnectedTime({
-    super.key,
-    required this.since,
-    required this.tun,
-    this.systemProxy = false,
-    this.short = false,
-    this.now = DateTime.now,
-    this.ticks,
-  });
+  const ConnectedTime({super.key, required this.since, required this.tun, this.systemProxy = false, this.short = false, this.now = DateTime.now, this.ticks});
 
   /// How long after the last of [ticks] the count ticks by itself again.
   static const ticksLate = Duration(milliseconds: 1600);
@@ -196,7 +188,27 @@ class ConnectButton extends StatefulWidget {
   final bool enabled;
   final VoidCallback onTap;
   final double size;
-  const ConnectButton({super.key, required this.state, required this.enabled, required this.onTap, this.size = 176});
+
+  /// Connected, but nothing gets through: yellow rather than the green
+  /// that says all is well.
+  final bool trouble;
+
+  /// What a press does now («Подключить», «Отключить»…), for a screen
+  /// reader and the tooltip.
+  final String label;
+
+  /// The tooltip names the keys that do the same (Ctrl+Enter): a computer.
+  final bool shortcut;
+  const ConnectButton({
+    super.key,
+    required this.state,
+    required this.enabled,
+    required this.onTap,
+    this.size = 176,
+    this.trouble = false,
+    this.label = '',
+    this.shortcut = false,
+  });
 
   /// How many ripples go out once connected before the rings rest. An
   /// animation draws a frame for every refresh of the screen: one going
@@ -266,11 +278,16 @@ class _ConnectButtonState extends State<ConnectButton> with SingleTickerProvider
     final busy = widget.state == ConnState.connecting || widget.state == ConnState.disconnecting || offline;
     // A blocked connection is red too: traffic is refused until it is back.
     final failed = widget.state == ConnState.failed || widget.state == ConnState.blocked;
+    // Green is through; connected with nothing getting through is yellow.
+    final lit = widget.trouble ? warnColor : okColor;
     // The lamp's colour: amber stands by, green is through, yellow waits
-    // for the network, red failed.
-    final lamp = on ? okColor : (failed ? errColor : (offline ? warnColor : (widget.enabled || busy ? accent : p.border2)));
-    final glyph = on ? const Color(0xFF052A1D) : (failed ? errColor : (widget.enabled || busy ? p.accentInk : p.dim));
-    return MouseRegion(
+    // for the network, red failed. On a light page yellow takes its darker
+    // ink, or the ring around the button is hardly seen.
+    final lamp = on ? lit : (failed ? errColor : (offline ? p.ink(warnColor) : (widget.enabled || busy ? accent : p.border2)));
+    final glyph = on
+        ? (widget.trouble ? const Color(0xFF3A2C00) : const Color(0xFF052A1D))
+        : (failed ? errColor : (widget.enabled || busy ? p.accentInk : p.dim));
+    final button = MouseRegion(
       cursor: widget.enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
       onEnter: (_) => setState(() => hover = true),
       onExit: (_) => setState(() => hover = false),
@@ -279,7 +296,7 @@ class _ConnectButtonState extends State<ConnectButton> with SingleTickerProvider
         child: AnimatedBuilder(
           animation: _anim,
           builder: (context, _) => CustomPaint(
-            painter: _RingPainter(t: _anim.value, busy: busy, on: on, lamp: lamp, track: p.border),
+            painter: _RingPainter(t: _anim.value, busy: busy, on: on, lamp: lamp, track: p.border, lit: lit),
             child: Padding(
               // Room for the rings around the button.
               padding: EdgeInsets.all(widget.size * .16),
@@ -293,16 +310,18 @@ class _ConnectButtonState extends State<ConnectButton> with SingleTickerProvider
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: on ? okColor : lamp.withValues(alpha: widget.enabled || busy || failed ? .9 : .6),
+                      color: on ? lit : lamp.withValues(alpha: widget.enabled || busy || failed ? .9 : .6),
                       width: on ? 0 : 2.5,
                     ),
                     gradient: RadialGradient(
                       center: const Alignment(0, -.35),
                       radius: .95,
-                      colors: on ? const [Color(0xFF5FE0B2), Color(0xFF2DB585)] : [p.surface2, p.surface],
+                      colors: on
+                          ? (widget.trouble ? const [Color(0xFFF7DE84), Color(0xFFD9AE2E)] : const [Color(0xFF5FE0B2), Color(0xFF2DB585)])
+                          : [p.surface2, p.surface],
                     ),
                     boxShadow: [
-                      if (on) BoxShadow(color: okColor.withValues(alpha: .5), blurRadius: 60, spreadRadius: -8),
+                      if (on) BoxShadow(color: lit.withValues(alpha: .5), blurRadius: 60, spreadRadius: -8),
                       if (!on && widget.enabled && hover) BoxShadow(color: accent.withValues(alpha: .28), blurRadius: 40, spreadRadius: -6),
                     ],
                   ),
@@ -312,6 +331,18 @@ class _ConnectButtonState extends State<ConnectButton> with SingleTickerProvider
             ),
           ),
         ),
+      ),
+    );
+    if (widget.label.isEmpty) return button;
+    return Semantics(
+      button: true,
+      enabled: widget.enabled,
+      label: widget.label,
+      child: Tooltip(
+        message: widget.shortcut ? tr('home.connect_tip', {'action': widget.label}) : widget.label,
+        // A screen reader has the label from above.
+        excludeFromSemantics: true,
+        child: button,
       ),
     );
   }
@@ -325,7 +356,10 @@ class _RingPainter extends CustomPainter {
   final bool on;
   final Color lamp;
   final Color track;
-  _RingPainter({required this.t, required this.busy, required this.on, required this.lamp, required this.track});
+
+  /// The colour of a connection: green, or yellow while nothing gets through.
+  final Color lit;
+  _RingPainter({required this.t, required this.busy, required this.on, required this.lamp, required this.track, this.lit = okColor});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -335,8 +369,8 @@ class _RingPainter extends CustomPainter {
     final rest = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
-    canvas.drawCircle(c, outer, rest..color = on ? okColor.withValues(alpha: .35) : track);
-    canvas.drawCircle(c, inner + (outer - inner) * .45, rest..color = on ? okColor.withValues(alpha: .2) : track.withValues(alpha: .6));
+    canvas.drawCircle(c, outer, rest..color = on ? lit.withValues(alpha: .35) : track);
+    canvas.drawCircle(c, inner + (outer - inner) * .45, rest..color = on ? lit.withValues(alpha: .2) : track.withValues(alpha: .6));
     if (busy) {
       final paint = Paint()
         ..color = accent
@@ -347,7 +381,7 @@ class _RingPainter extends CustomPainter {
     }
     if (on) {
       final paint = Paint()
-        ..color = okColor.withValues(alpha: .55 * (1 - t))
+        ..color = lit.withValues(alpha: .55 * (1 - t))
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2;
       canvas.drawCircle(c, inner + (outer - inner) * t, paint);
@@ -355,5 +389,5 @@ class _RingPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RingPainter old) => old.t != t || old.busy != busy || old.on != on || old.lamp != lamp || old.track != track;
+  bool shouldRepaint(_RingPainter old) => old.t != t || old.busy != busy || old.on != on || old.lamp != lamp || old.track != track || old.lit != lit;
 }

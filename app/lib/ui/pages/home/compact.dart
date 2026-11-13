@@ -18,6 +18,8 @@ class _CompactHome extends StatelessWidget {
         const SizedBox(height: 20),
         if (state.vpnBlocked) ...[_VpnBlockedBanner(state: state), const SizedBox(height: 10)],
         if (st.state == ConnState.noNetwork) ...[_NoNetworkBanner(state: state), const SizedBox(height: 10)],
+        // Android's refusal has a banner of its own.
+        if (st.state == ConnState.failed && !state.vpnBlocked) ...[_FailedBanner(state: state), const SizedBox(height: 10)],
         if (state.serverUnresponsive) ...[_UnresponsiveBanner(state: state), const SizedBox(height: 10)],
         if (state.directHint) ...[_DirectHintBanner(state: state), const SizedBox(height: 10)],
         if (state.dnsFallbackHint) ...[_DnsFallbackBanner(state: state), const SizedBox(height: 10)],

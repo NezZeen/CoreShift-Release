@@ -1,14 +1,30 @@
 part of '../home_page.dart';
 
-/// The state in words and the colour of its lamp.
-(String, Color) _stateTitle(BuildContext context, Status st) => switch (st.state) {
-  ConnState.connected => (tr('home.state.connected'), context.pal.okInk),
-  ConnState.connecting => (tr('home.state.connecting'), context.pal.accentInk),
-  ConnState.disconnecting => (tr('home.state.disconnecting'), context.pal.muted),
-  ConnState.failed => (tr('home.state.failed'), context.pal.errInk),
-  ConnState.blocked => (tr('home.state.blocked'), context.pal.errInk),
-  ConnState.noNetwork => (tr(st.waiting ? 'home.state.waiting' : 'home.state.no_network'), context.pal.warnInk),
-  ConnState.idle => (tr('home.state.idle'), context.pal.text),
+/// The state in words and the colour of its lamp. Without the service the
+/// state is not known and nothing can be done from here; connected while
+/// nothing gets through ([AppState.serverUnresponsive]) is not the green
+/// «Подключено» that says all is well.
+(String, Color) _stateTitle(BuildContext context, AppState state) {
+  final st = state.status;
+  if (!state.online) return (tr('home.state.no_service'), context.pal.warnInk);
+  return switch (st.state) {
+    ConnState.connected when state.serverUnresponsive => (tr('home.state.no_traffic'), context.pal.warnInk),
+    ConnState.connected => (tr('home.state.connected'), context.pal.okInk),
+    ConnState.connecting => (tr('home.state.connecting'), context.pal.accentInk),
+    ConnState.disconnecting => (tr('home.state.disconnecting'), context.pal.muted),
+    ConnState.failed => (tr('home.state.failed'), context.pal.errInk),
+    ConnState.blocked => (tr('home.state.blocked'), context.pal.errInk),
+    ConnState.noNetwork => (tr(st.waiting ? 'home.state.waiting' : 'home.state.no_network'), context.pal.warnInk),
+    ConnState.idle => (tr('home.state.idle'), context.pal.text),
+  };
+}
+
+/// What the big button does now, for a screen reader and its tooltip.
+String _buttonLabel(Status st) => switch (st.state) {
+  ConnState.connecting => tr('home.connect_cancel'),
+  ConnState.noNetwork when st.waiting => tr('home.connect_cancel'),
+  _ when st.active => tr('home.disconnect'),
+  _ => tr('home.connect'),
 };
 
 /// The button, the state in big letters, and what to do about it: the
@@ -27,10 +43,15 @@ class _Hero extends StatelessWidget {
     final p = context.pal;
     final st = state.status;
     final sel = state.selection;
-    final (title, color) = _stateTitle(context, st);
+    final (title, color) = _stateTitle(context, state);
     final canConnect = state.online && (st.active || (sel.available && !state.busy));
     final muted = TextStyle(color: p.muted, fontSize: 13.5);
+    // A mouse clicks; a finger taps.
+    final touch = platform.isAndroid;
+    final target = cleanNodeName(st.node.isEmpty ? sel.name : st.node);
     final Widget line = switch (st.state) {
+      // Without the service the button does nothing: no "press to connect".
+      _ when !state.online => Text(tr('home.hero.no_service'), textAlign: TextAlign.center, style: muted),
       ConnState.connected when st.since != null => ConnectedTime(
         since: st.since!,
         tun: st.tun,
@@ -54,9 +75,19 @@ class _Hero extends StatelessWidget {
         textAlign: TextAlign.center,
         style: TextStyle(color: p.warnInk, fontSize: 13.5),
       ),
-      ConnState.idle => Text(tr('home.hero.tap'), style: muted),
+      ConnState.idle => Text(tr(touch ? 'home.hero.tap' : 'home.hero.click'), style: muted),
       ConnState.blocked => Text(tr('home.hero.blocked'), textAlign: TextAlign.center, style: muted),
-      ConnState.noNetwork => Text(tr(st.waiting ? 'home.hero.wait_net' : 'home.hero.resumes'), textAlign: TextAlign.center, style: muted),
+      // Where it is going, and that the button stops it.
+      ConnState.connecting => Text(
+        target.isEmpty
+            ? tr(touch ? 'home.hero.cancel_tap' : 'home.hero.cancel_click')
+            : tr(touch ? 'home.hero.connecting_tap' : 'home.hero.connecting_click', {'name': target}),
+        textAlign: TextAlign.center,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: muted,
+      ),
+      // The banner under it says what there is to say.
       _ => const SizedBox(),
     };
     if (compact) {
@@ -82,7 +113,15 @@ class _Hero extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Center(
-          child: ConnectButton(state: st.state, enabled: canConnect, onTap: state.toggleConnect, size: size),
+          child: ConnectButton(
+            state: st.state,
+            enabled: canConnect,
+            onTap: state.toggleConnect,
+            size: size,
+            trouble: state.serverUnresponsive,
+            label: _buttonLabel(st),
+            shortcut: !touch,
+          ),
         ),
         const SizedBox(height: 14),
         Text(
@@ -399,7 +438,13 @@ class _ServerStation extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(cleanNodeName(n.name), style: display(17), overflow: TextOverflow.ellipsis),
+                      // A long name says what sets the server apart at its
+                      // end («только для YouTube», «резерв»): two lines, and
+                      // the whole of it on a hover or a long press.
+                      Tooltip(
+                        message: cleanNodeName(n.name),
+                        child: Text(cleanNodeName(n.name), style: display(17), maxLines: 2, overflow: TextOverflow.ellipsis),
+                      ),
                       const SizedBox(height: 3),
                       Row(
                         children: [
@@ -461,7 +506,9 @@ class _UnresponsiveBanner extends StatelessWidget {
 
 /// The device has no network: CoreShift waits for it, and says so rather
 /// than "Подключено" or an error. While it waits the user can cancel, or
-/// turn a held VPN off to use the network without it once it is back.
+/// turn a held VPN off to use the network without it once it is back. The
+/// state above says «Ждём сеть…» or «Нет сети»: the banner has no title of
+/// its own, only what to check and what is going on.
 class _NoNetworkBanner extends StatelessWidget {
   final AppState state;
   const _NoNetworkBanner({required this.state});
@@ -472,9 +519,35 @@ class _NoNetworkBanner extends StatelessWidget {
     return _Notice(
       color: warnColor,
       icon: Icons.wifi_off_outlined,
-      title: tr('home.nonet.title'),
       text: waiting ? tr('home.nonet.waiting') : tr('home.nonet.lost'),
       actions: [Btn(label: waiting ? tr('home.nonet.cancel') : tr('home.nonet.disconnect'), small: true, onPressed: state.busy ? null : state.disconnect)],
+    );
+  }
+}
+
+/// The connection failed: the reason is under the state, and here what can
+/// help: trying again, another server, the checkup that says what is wrong.
+class _FailedBanner extends StatelessWidget {
+  final AppState state;
+  const _FailedBanner({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final sel = state.selection;
+    final ready = state.online && !state.busy;
+    return _Notice(
+      color: errColor,
+      icon: Icons.error_outline,
+      text: tr('home.failed.text'),
+      actions: [
+        Btn(label: tr('home.btn.retry'), small: true, kind: BtnKind.primary, onPressed: ready && sel.available ? state.connect : null),
+        Btn(
+          label: tr('home.btn.another_server'),
+          small: true,
+          onPressed: ready ? () => showQuickPick(context, state, onAll: () => Nav.to(context, PageId.servers)) : null,
+        ),
+        Btn(label: tr('home.btn.check_all'), small: true, icon: Icons.fact_check_outlined, onPressed: () => showCheckup(context, state)),
+      ],
     );
   }
 }
@@ -539,7 +612,8 @@ class _Notice extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(10, 9, 9, 9),
                 child: Row(
                   children: [
-                    Icon(icon, size: 17, color: color),
+                    // On a light page yellow takes its darker ink.
+                    Icon(icon, size: 17, color: context.pal.ink(color)),
                     const SizedBox(width: 10),
                     Expanded(child: body),
                     if (action != null) ...[const SizedBox(width: 8), action!],

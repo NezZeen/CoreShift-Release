@@ -998,6 +998,8 @@ void main() {
       await tester.pump();
       expect(state.serverUnresponsive, isTrue);
       expect(find.text('Сервер «${cleanNodeName(name)}» не отвечает'), findsWidgets, reason: 'banner at $size');
+      // Not the green «Подключено» above it.
+      expect(find.text('Подключено, но нет связи'), findsOneWidget, reason: 'the state at $size');
       expect(find.text('Другой сервер'), findsOneWidget);
       expect(state.logs.last.message, startsWith('Сервер «$name» не отвечает'));
       expect(tester.takeException(), isNull);
@@ -1741,8 +1743,11 @@ void main() {
       expect(state.status.state, ConnState.noNetwork);
       expect(state.status.active, isTrue);
       expect(find.text('Ждём сеть…'), findsWidgets, reason: 'the state at $size');
-      expect(find.text('Подключимся, как только появится сеть'), findsOneWidget);
-      expect(find.text('Нет сети'), findsOneWidget, reason: 'the banner at $size');
+      // The state says it once; the banner says what to check, not «Нет
+      // сети» under «Ждём сеть…».
+      expect(find.textContaining('Проверьте Wi-Fi'), findsOneWidget, reason: 'the banner at $size');
+      expect(find.text('Нет сети'), findsNothing, reason: 'one name for the wait at $size');
+      expect(find.bySemanticsLabel('Отменить подключение'), findsOneWidget, reason: 'the button at $size');
       for (final wrong in ['Ошибка подключения', 'Подключено', 'не отвечает']) {
         expect(find.textContaining(wrong), findsNothing, reason: '$wrong at $size');
       }
@@ -1751,6 +1756,60 @@ void main() {
       await tester.tap(find.text('Отменить'));
       await tester.pump(const Duration(milliseconds: 500));
       expect(backend.calls, contains('POST /v1/disconnect'));
+      await tester.pump(const Duration(seconds: 6));
+    }
+  });
+
+  testWidgets('a failed connection offers to try again, another server and the checkup', (tester) async {
+    for (final size in [const Size(390, 844), const Size(1400, 900)]) {
+      final backend = _FailingBackend({
+        'state': 'failed',
+        'error': 'dns timeout',
+        'error_code': 'server.resolve.timeout',
+        'error_args': {'host': 'nl-ams-01.example'},
+      });
+      final state = await pumpApp(tester, size: size, custom: AppState(backend));
+      expect(state.status.state, ConnState.failed);
+      expect(find.text('Ошибка подключения'), findsWidgets, reason: 'the state at $size');
+      expect(find.text('Повторить'), findsOneWidget, reason: 'at $size');
+      expect(find.text('Другой сервер'), findsOneWidget, reason: 'at $size');
+      expect(find.text('Проверить всё'), findsWidgets, reason: 'at $size');
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text('Повторить'));
+      await tester.tap(find.text('Повторить'));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(backend.calls, contains('POST /v1/connect'), reason: 'at $size');
+      await tester.pump(const Duration(seconds: 6));
+    }
+  });
+
+  testWidgets('connecting names the server and says the button cancels; the speed waits for the connection', (tester) async {
+    for (final size in [const Size(390, 844), const Size(1400, 900)]) {
+      final backend = _StatusBackend({'state': 'connecting', 'node': 'Amsterdam', 'tun': true});
+      final state = await pumpApp(tester, size: size, custom: AppState(backend));
+      expect(state.status.state, ConnState.connecting);
+      expect(find.text('к «Amsterdam» · нажмите, чтобы отменить'), findsOneWidget, reason: 'at $size');
+      expect(find.bySemanticsLabel('Отменить подключение'), findsOneWidget, reason: 'at $size');
+      expect(find.text('Скорость'), findsNothing, reason: 'no empty speed card at $size');
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 6));
+    }
+  });
+
+  testWidgets('without the service the home page does not offer to connect', (tester) async {
+    for (final size in [const Size(390, 844), const Size(1400, 900)]) {
+      final state = await pumpApp(tester, size: size);
+      expect(find.text('Нажмите, чтобы подключиться'), findsOneWidget, reason: 'at $size');
+      expect(find.bySemanticsLabel('Подключить'), findsOneWidget, reason: 'the button at $size');
+      state.online = false;
+      state.offlineReason = 'Служба CoreShift не отвечает';
+      state.setPref('test_tick', 1);
+      await tester.pump();
+      expect(find.text('Нажмите, чтобы подключиться'), findsNothing, reason: 'at $size');
+      expect(find.text('Подключиться можно будет, когда служба CoreShift ответит'), findsOneWidget, reason: 'at $size');
+      expect(find.text('Нет связи со службой'), findsWidgets, reason: 'the state at $size');
+      expect(tester.takeException(), isNull);
+      state.online = true;
       await tester.pump(const Duration(seconds: 6));
     }
   });
@@ -1774,7 +1833,8 @@ void main() {
       await tester.pump();
       expect(state.serverUnresponsive, isFalse);
       expect(find.text('Нет сети'), findsWidgets, reason: 'the state and the banner at $size');
-      expect(find.text('VPN продолжит работу, когда сеть вернётся'), findsOneWidget);
+      expect(find.textContaining('продолжит работу, когда сеть вернётся'), findsOneWidget);
+      expect(find.textContaining('ядра'), findsNothing, reason: 'no jargon at $size');
       expect(find.text('Отключить VPN'), findsOneWidget);
       expect(find.textContaining('не отвечает'), findsNothing, reason: 'no server blamed at $size');
       expect(find.text('Другой сервер'), findsNothing);
@@ -1871,6 +1931,21 @@ class _StatusBackend extends DemoBackend {
   Future<dynamic> call(String method, String path, [Object? body]) async {
     calls.add('$method $path');
     if (method == 'GET' && path == '/v1/status') return status;
+    return super.call(method, path, body);
+  }
+}
+
+/// A service whose connection keeps failing: connecting again answers
+/// with the same status.
+class _FailingBackend extends _StatusBackend {
+  _FailingBackend(super.status);
+
+  @override
+  Future<dynamic> call(String method, String path, [Object? body]) async {
+    if (method == 'POST' && path == '/v1/connect') {
+      calls.add('$method $path');
+      return status;
+    }
     return super.call(method, path, body);
   }
 }

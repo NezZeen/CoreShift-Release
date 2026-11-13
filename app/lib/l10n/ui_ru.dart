@@ -28,8 +28,12 @@ const uiRu = <String, String>{
   'home.state.waiting': 'Ждём сеть…',
   'home.state.no_network': 'Нет сети',
   'home.state.idle': 'Отключено',
+  'home.state.no_service': 'Нет связи со службой',
+  'home.state.no_traffic': 'Подключено, но нет связи',
   'home.connect': 'Подключить',
   'home.disconnect': 'Отключить',
+  'home.connect_cancel': 'Отменить подключение',
+  'home.connect_tip': '{action} (Ctrl+Enter)',
 
   // The settings (ui/pages/settings_page.dart).
   'settings.language': 'Язык',
