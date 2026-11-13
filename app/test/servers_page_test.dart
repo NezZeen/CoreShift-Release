@@ -127,7 +127,7 @@ void main() {
     final stale = state.subscriptionById(backend.staleId!)!;
     final others = state.subscriptions.where((s) => !s.isLocal && s.id != stale.id).length;
     final messages = state.toasts.map((t) => t.message).toList();
-    expect(messages, contains(startsWith('Не удалось обновить «${stale.displayName}»: Не удалось найти адрес панели')));
+    expect(messages, contains(startsWith('Не удалось обновить «${stale.displayName}»: не удалось найти адрес панели')));
     expect(messages, contains(startsWith('Обновлено: $others ')));
 
     state.toasts.clear();

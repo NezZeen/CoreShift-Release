@@ -90,7 +90,7 @@ extension AppStateActions on AppState {
     try {
       return await save(name, '$text\n');
     } catch (e) {
-      toast(tr('app.journal.fileFailed', {'error': humanError('$e')}), ToastKind.err);
+      toast(tr('app.journal.fileFailed', {'error': humanApiError(e)}), ToastKind.err);
       return null;
     }
   }
@@ -164,6 +164,19 @@ extension AppStateActions on AppState {
     _notify();
   }
 
+  /// [_act] for connecting: a connection that failed (502) is said by the
+  /// service's state event too, which comes with its code and with the
+  /// home page's state; the answer's toast waits a moment for it, to show
+  /// one toast in the app's language rather than two.
+  Future<void> _connectAct(Future<void> Function() f) async {
+    try {
+      await f();
+    } catch (e) {
+      _failed(e, delay: e is ApiError && e.status == 502 ? const Duration(milliseconds: 1500) : Duration.zero);
+      if (e is DaemonOffline) _lost(e);
+    }
+  }
+
   /// [from] says where the user asked, when not in the window: "трей".
   Future<void> connect({String? subscription, String? fingerprint, String? name, String from = ''}) async {
     noteRecent(subscription ?? selection.subscription, fingerprint ?? selection.fingerprint);
@@ -179,7 +192,8 @@ extension AppStateActions on AppState {
       _notify();
       return;
     }
-    await _act(() async {
+    _upSinceConnect = false;
+    await _connectAct(() async {
       final body = subscription != null ? {'subscription': subscription, 'fingerprint': fingerprint, 'name': ?name} : null;
       status = Status.fromJson(await backend.call('POST', '/v1/connect', body) as Json);
     });
@@ -197,7 +211,7 @@ extension AppStateActions on AppState {
       _notify();
       return;
     }
-    await _act(() async => status = Status.fromJson(await backend.call('POST', '/v1/reconnect') as Json));
+    await _connectAct(() async => status = Status.fromJson(await backend.call('POST', '/v1/reconnect') as Json));
     busy = false;
     _notify();
   }
@@ -250,7 +264,8 @@ extension AppStateActions on AppState {
       }
       return null;
     } catch (e) {
-      return humanError('$e');
+      _noteUnknown(e);
+      return humanApiError(e);
     }
   }
 
@@ -258,7 +273,7 @@ extension AppStateActions on AppState {
   Future<void> refreshSubscription(String id) async {
     final name = subscriptionById(id)?.displayName ?? '';
     final err = await _refreshOne(id);
-    if (err != null) toast(tr('app.sub.refresh_failed', {'name': _shortName(name), 'error': err}), ToastKind.err);
+    if (err != null) toast(tr('app.sub.refresh_failed', {'name': _shortName(name), 'error': errorClause(err)}), ToastKind.err);
   }
 
   /// Refreshes every subscription with a link, then says how it went: each
@@ -279,10 +294,10 @@ extension AppStateActions on AppState {
     }
     // One reason for all, such as no internet: one message.
     if (failed.length > 1 && failed.every((f) => f.$2 == failed.first.$2)) {
-      toast(tr('app.sub.refresh_failed_all', {'n': failed.length, 'error': failed.first.$2}), ToastKind.err);
+      toast(tr('app.sub.refresh_failed_all', {'n': failed.length, 'error': errorClause(failed.first.$2)}), ToastKind.err);
     } else {
       for (final (name, err) in failed) {
-        toast(tr('app.sub.refresh_failed', {'name': _shortName(name), 'error': err}), ToastKind.err);
+        toast(tr('app.sub.refresh_failed', {'name': _shortName(name), 'error': errorClause(err)}), ToastKind.err);
       }
     }
     if (done > 0) {
@@ -306,7 +321,7 @@ extension AppStateActions on AppState {
       final sub = Subscription.fromJson(await backend.call('POST', '/v1/subscriptions/$id/refresh') as Json);
       subscriptions = [for (final s in subscriptions) s.id == id ? sub : s];
     } catch (e) {
-      err = humanError('$e');
+      err = humanApiError(e);
       if (e is DaemonOffline) _lost(e);
     }
     refreshing.remove(id);
@@ -335,7 +350,7 @@ extension AppStateActions on AppState {
       final url = ((await backend.call('GET', '/v1/subscriptions/$id/url')) as Json)['url'] as String?;
       return url == null || url.isEmpty ? null : url;
     } catch (e) {
-      toast(humanError('$e'), ToastKind.err);
+      toast(humanApiError(e), ToastKind.err);
       return null;
     }
   }
@@ -393,7 +408,7 @@ extension AppStateActions on AppState {
       _notify();
       return null;
     } catch (e) {
-      final msg = humanError('$e');
+      final msg = humanApiError(e);
       toast(msg, ToastKind.err);
       _notify(); // redraw controls with the unchanged value
       return msg;
@@ -415,7 +430,7 @@ extension AppStateActions on AppState {
       defaults = await backend.call('GET', '/v1/settings/defaults') as Json;
     } catch (e) {
       // A service before 0.11.2 does not know the defaults' address.
-      final msg = e is ApiError && e.status == 404 ? tr('app.reset.old') : humanError('$e');
+      final msg = e is ApiError && e.status == 404 ? tr('app.reset.old') : humanApiError(e);
       toast(msg, ToastKind.err);
       return msg;
     }
@@ -528,8 +543,9 @@ extension AppStateActions on AppState {
       coreUpdates = [for (final u in coreUpdates) u.kind == kind ? CoreUpdate(kind: kind, current: v, latest: v) : u];
       await _reloadInfo();
     } catch (e) {
-      final msg = tr('app.cores.updateFailed', {'core': AppState.coreName(kind), 'error': humanError('$e')});
-      _log(DateTime.now(), kind, msg, LogLevel.err);
+      final msg = tr('app.cores.updateFailed', {'core': AppState.coreName(kind), 'error': errorClause(humanApiError(e))});
+      // The journal with the cause as it came, where the words say less.
+      _log(DateTime.now(), kind, tr('app.cores.updateFailed', {'core': AppState.coreName(kind), 'error': errorClause(journalApiError(e))}), LogLevel.err);
       toast(msg, ToastKind.err);
       // Not tried again until the next check.
       coreUpdates = [for (final u in coreUpdates) u.kind == kind ? CoreUpdate(kind: kind, current: u.current, latest: u.latest, error: '$e') : u];

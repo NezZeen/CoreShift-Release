@@ -128,7 +128,7 @@ extension AppStateCheckup on AppState {
         ApiError(status: 404 || 405) => tr('app.checkup.oldService'),
         ApiError(status: 409) => tr('app.checkup.alreadyRunning'),
         DaemonOffline(:final message) => message,
-        _ => tr('app.checkup.failed', {'error': humanError('$e')}),
+        _ => tr('app.checkup.failed', {'error': humanApiError(e)}),
       };
       checkup = CheckupState(error: text, at: DateTime.now());
       _log(DateTime.now(), tr('app.src.checkup'), tr('app.checkup.failedLog', {'error': '$e'}), LogLevel.err);

@@ -47,9 +47,14 @@ extension AppStateEvents on AppState {
         // A core update found while a connection came up or went down
         // waits for it to settle.
         if ((e.state == 'idle' || e.state == 'connected') && live && coreUpdatesWaiting.isNotEmpty) Timer(const Duration(seconds: 2), installCoreUpdates);
+        // Whether the VPN was up before it failed: it dropped, rather than
+        // did not come up.
+        if (e.state == 'connected') _upSinceConnect = true;
+        if (e.state == 'idle') _upSinceConnect = false;
+        if (e.state == 'failed') droppedAfterUp = _upSinceConnect;
         if (e.state == 'failed' && live) {
           final why = humanCodedError(e.code, e.args, e.error);
-          toast(why, ToastKind.err);
+          toast(why, ToastKind.err, null, e.error.trim());
           _alerts.add(Alert(tr('app.alert.vpnDown'), why));
         }
         _statusSoon();
@@ -167,7 +172,7 @@ extension AppStateEvents on AppState {
         // Services before 0.7.2 sent a failure twice: in the state and here.
         if (e.error == _failedWith) break;
         _log(e.time, tr('app.src.service'), journalError(e.error), LogLevel.err);
-        if (live) toast(humanError(e.error), ToastKind.err);
+        if (live) toast(humanError(e.error), ToastKind.err, null, e.error.trim());
       case 'network':
         _onNetworkEvent(e, live);
       case 'netinfo':
@@ -196,7 +201,18 @@ extension AppStateEvents on AppState {
         _log(e.time, e.core, tr('app.cores.updated', {'version': e.line}), LogLevel.ok);
         _reloadInfo();
       case 'store':
-        if (e.error.isNotEmpty) _log(e.time, tr('app.src.subs'), tr('app.store.failed', {'error': e.error}), LogLevel.warn);
+        // Which subscription, by the name the user sees, and why in words;
+        // the cause as it came where the words say less.
+        if (e.error.isNotEmpty) {
+          final name = subscriptionById(e.subscription)?.displayName ?? '';
+          final why = errorClause(journalError(e.error));
+          _log(
+            e.time,
+            tr('app.src.subs'),
+            name.isEmpty ? tr('app.store.failed', {'error': why}) : tr('app.store.failedNamed', {'name': name, 'error': why}),
+            LogLevel.warn,
+          );
+        }
         _reloadStore(e.reason);
       case 'options':
         _statusSoon();

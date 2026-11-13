@@ -75,7 +75,7 @@ extension AppStateGeo on AppState {
       geo = GeoStatus.fromJson(await backend.call('POST', '/v1/geo/reload', {'kind': kind}) as Json);
       _notify();
     } catch (e) {
-      toast(humanError('$e'), ToastKind.err);
+      toast(humanApiError(e), ToastKind.err);
     }
     _geoPoll();
   }

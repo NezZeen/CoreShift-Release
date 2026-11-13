@@ -203,6 +203,10 @@ class AppState extends ChangeNotifier {
   bool loaded = false;
   String offlineReason = '';
 
+  /// The service answered, but with an error ([offlineReason]): it runs,
+  /// so «Запустить службу» is not what helps.
+  bool offlineServiceRuns = false;
+
   Status status = const Status();
   DaemonInfo info = const DaemonInfo();
   Json settings = {};
@@ -307,6 +311,17 @@ class AppState extends ChangeNotifier {
 
   final List<Toast> toasts = [];
   int _toastSeq = 0;
+
+  /// The connection failed after it had been up: the VPN dropped, and the
+  /// traffic goes without it, rather than a connection that did not come up.
+  bool droppedAfterUp = false;
+
+  /// The connection asked for last came up ([droppedAfterUp]).
+  bool _upSinceConnect = false;
+
+  /// What the toasts of the last seconds reported ([AppStateFeedback.toast]'s
+  /// key), and when.
+  final Map<String, DateTime> _toastKeys = {};
 
   /// Last latency test per node, by subscription + '/' + fingerprint.
   final Map<String, Latency> latency = {};
