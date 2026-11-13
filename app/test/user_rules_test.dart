@@ -140,6 +140,26 @@ void main() {
       expect(rules(), ['geosite:category-ads-all block', 'geosite:youtube proxy', 'geoip:ru direct']);
       expect(find.text('geosite:youtube'), findsOneWidget);
 
+      // No action chosen beforehand: asked for, nothing added.
+      await tester.ensureVisible(field);
+      await tester.enterText(field, 'example.com');
+      await tester.tap(find.text('Добавить').last);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('Выберите, что делать'), findsOneWidget);
+      expect(rules().length, 3);
+      // The examples of the description take their action as typed.
+      await tester.enterText(field, 'geoip:ru');
+      await tester.pump();
+      final seg = find.ancestor(of: field, matching: find.byType(Column)).first;
+      final direct = find.descendant(of: seg, matching: find.text('Напрямую'));
+      expect(direct, findsOneWidget, reason: 'every action is seen');
+      expect(tester.widget<Text>(direct).style!.fontWeight, FontWeight.w600, reason: 'chosen as in the example');
+      expect(
+        find.descendant(of: seg, matching: find.text('Блокировать')),
+        findsOneWidget,
+        reason: 'every action is seen',
+      );
+
       // A mistake is explained before anything is sent.
       await add('geosite:ads all', 'Блокировать');
       expect(find.textContaining('только латинские'), findsOneWidget);

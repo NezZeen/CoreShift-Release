@@ -25,7 +25,11 @@ class UserRulesPanel extends StatefulWidget {
 
 class _UserRulesPanelState extends State<UserRulesPanel> {
   final _input = TextEditingController();
-  String _action = 'proxy';
+
+  /// Nothing is chosen beforehand, so a rule never takes an action unseen;
+  /// the examples of the description take theirs as they are typed.
+  String? _action;
+  bool _picked = false;
   String? _error;
 
   // What the base says of the name being typed (engine /v1/geo/categories),
@@ -56,8 +60,15 @@ class _UserRulesPanelState extends State<UserRulesPanel> {
     return (kind: kind, name: name);
   }
 
+  /// The examples of the description, with the action they are given there.
+  static const _examples = {'geosite:category-ads-all': 'block', 'geosite:youtube': 'proxy', 'geoip:ru': 'direct'};
+
   void _typed(String text) {
-    setState(() => _error = null);
+    final example = _examples[text.trim().toLowerCase()];
+    setState(() {
+      _error = null;
+      if (example != null && !_picked) _action = example;
+    });
     _debounce?.cancel();
     _seq++;
     if (_geoPart(text) == null) {
@@ -106,16 +117,25 @@ class _UserRulesPanelState extends State<UserRulesPanel> {
       setState(() => _error = parsed.error);
       return;
     }
+    final action = _action;
+    if (action == null) {
+      setState(() => _error = tr('rules.own.err.action'));
+      return;
+    }
     final rules = _rules;
     final same = rules.indexWhere((r) => r['match'] == parsed.match);
     // Typed again with another action: the rule changes where it is.
     if (same >= 0) {
-      rules[same] = {'match': parsed.match, 'action': _action};
+      rules[same] = {'match': parsed.match, 'action': action};
     } else {
-      rules.add({'match': parsed.match, 'action': _action});
+      rules.add({'match': parsed.match, 'action': action});
     }
     if (await _save(rules)) {
       _input.clear();
+      setState(() {
+        _action = null;
+        _picked = false;
+      });
       _typed('');
       s.toast(tr(same >= 0 ? 'rules.own.toast.changed' : 'rules.own.toast.added'), ToastKind.ok);
     }
@@ -149,7 +169,12 @@ class _UserRulesPanelState extends State<UserRulesPanel> {
       style: const TextStyle(fontSize: 13, fontFamily: monoFont, fontFamilyFallback: monoFallback),
       decoration: const InputDecoration(hintText: 'geosite:youtube, geoip:ru, example.com'),
     );
-    final pick = Seg<String>(options: ruleActions, value: _action, onChanged: (v) => setState(() => _action = v));
+    void choose(String? v) => setState(() {
+      _action = v;
+      _picked = true;
+      _error = null;
+    });
+    final pick = Seg<String?>(options: ruleActions, value: _action, onChanged: choose);
     final add = Btn(label: tr('rules.add'), icon: Icons.add, onPressed: _add);
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -164,10 +189,12 @@ class _UserRulesPanelState extends State<UserRulesPanel> {
                   children: [
                     field,
                     const SizedBox(height: 8),
+                    // All three actions seen, in two lines if need be.
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          child: Align(alignment: Alignment.centerLeft, child: pick),
+                          child: _ActionChips(value: _action, onChanged: choose),
                         ),
                         const SizedBox(width: 8),
                         add,
@@ -277,13 +304,15 @@ class _UserRulesPanelState extends State<UserRulesPanel> {
         ], color: errColor),
       );
     }
-    // Names to pick while typing, unless the one typed is all there is.
-    final more = c.matches.where((m) => m != c.resolved || c.matches.length > 1).toList();
+    // Names to pick while typing, but not those the line above offers
+    // already: one name, one place to tap.
+    final offered = {if (!c.exact) c.resolved, ...c.ambiguous, ...c.suggestions};
+    final more = c.matches.where((m) => !offered.contains(m)).toList();
     if (more.isNotEmpty && !(c.exact && c.matches.length == 1)) {
       out.add(
         Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Wrap(key: const ValueKey('geo-matches'), spacing: 6, runSpacing: 6, children: [for (final m in c.matches) pick(m)]),
+          child: Wrap(key: const ValueKey('geo-matches'), spacing: 6, runSpacing: 6, children: [for (final m in more) pick(m)]),
         ),
       );
     }
@@ -377,29 +406,71 @@ class _UserRulesPanelState extends State<UserRulesPanel> {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: p.border),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  ruleLabel(r['match']!),
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, fontFamily: monoFont, fontFamilyFallback: monoFallback),
+      // A narrow row has the action under the name, which is read whole.
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final narrow = c.maxWidth < 420;
+          final pill = Pill(ruleActionName(r['action']!), color: color);
+          return Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      ruleLabel(r['match']!),
+                      style: const TextStyle(fontSize: 13, fontFamily: monoFont, fontFamilyFallback: monoFallback),
+                    ),
+                    if (narrow) Padding(padding: const EdgeInsets.only(top: 3), child: pill),
+                    ?_ruleNote(context, rules, i),
+                  ],
                 ),
-                ?_ruleNote(context, rules, i),
-              ],
+              ),
+              if (!narrow) ...[const SizedBox(width: 8), pill],
+              const SizedBox(width: 4),
+              icon(Icons.arrow_upward, tr('rules.own.up'), i > 0 ? () => _move(i, -1) : null),
+              icon(Icons.arrow_downward, tr('rules.own.down'), i < rules.length - 1 ? () => _move(i, 1) : null),
+              icon(Icons.close, tr('rules.own.delete'), () => _save([...rules]..removeAt(i))),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// The actions of a rule as three chips that wrap: a phone sees them all.
+class _ActionChips extends StatelessWidget {
+  final String? value;
+  final ValueChanged<String> onChanged;
+  const _ActionChips({required this.value, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final (v, label) in ruleActions)
+          InkWell(
+            borderRadius: BorderRadius.circular(99),
+            onTap: v == value ? null : () => onChanged(v),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: v == value ? p.text : p.bg2,
+                borderRadius: BorderRadius.circular(99),
+                border: Border.all(color: v == value ? p.text : p.border),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 13, fontWeight: v == value ? FontWeight.w600 : FontWeight.w500, color: v == value ? p.bg : p.muted),
+              ),
             ),
           ),
-          const SizedBox(width: 8),
-          Pill(ruleActionName(r['action']!), color: color),
-          const SizedBox(width: 4),
-          icon(Icons.arrow_upward, tr('rules.own.up'), i > 0 ? () => _move(i, -1) : null),
-          icon(Icons.arrow_downward, tr('rules.own.down'), i < rules.length - 1 ? () => _move(i, 1) : null),
-          icon(Icons.close, tr('rules.own.delete'), () => _save([...rules]..removeAt(i))),
-        ],
-      ),
+      ],
     );
   }
 }

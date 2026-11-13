@@ -349,23 +349,26 @@ class _RuleListPanelState extends State<RuleListPanel> {
             ),
             const SizedBox(width: 8),
             // On a phone the button is a «+», leaving the field room for its example.
-            Btn(
-              label: compact ? null : tr('rules.add'),
-              icon: Icons.add,
-              tooltip: compact ? tr('rules.add') : null,
-              onPressed: _addEntries,
-            ),
+            Btn(label: compact ? null : tr('rules.add'), icon: Icons.add, tooltip: compact ? tr('rules.add') : null, onPressed: _addEntries),
           ],
         ),
         if (_note != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(_note!, key: const ValueKey('list-taken'), style: TextStyle(color: p.ink(okColor), fontSize: 12)),
+            child: Text(
+              _note!,
+              key: const ValueKey('list-taken'),
+              style: TextStyle(color: p.ink(okColor), fontSize: 12),
+            ),
           ),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(_error!, key: const ValueKey('list-error'), style: const TextStyle(color: errColor, fontSize: 12)),
+            child: Text(
+              _error!,
+              key: const ValueKey('list-error'),
+              style: const TextStyle(color: errColor, fontSize: 12),
+            ),
           ),
         const SizedBox(height: 12),
         if (domains.isEmpty && ips.isEmpty)

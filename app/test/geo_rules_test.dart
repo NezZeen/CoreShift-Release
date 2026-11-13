@@ -142,7 +142,9 @@ void main() {
       // Autocomplete: the names of the base that fit.
       final matches = find.byKey(const ValueKey('geo-matches'));
       expect(matches, findsOneWidget);
-      expect(find.descendant(of: matches, matching: find.text('category-ru')), findsOneWidget);
+      // The name the line above offers is not offered twice.
+      expect(find.descendant(of: matches, matching: find.text('category-ru')), findsNothing);
+      expect(find.text('category-ru'), findsOneWidget);
       expect(find.descendant(of: matches, matching: find.text('category-media-ru-blocked')), findsOneWidget);
 
       // The name as it is: nothing to guess.
@@ -156,6 +158,7 @@ void main() {
       expect(find.textContaining('Нет в базе. Может быть,'), findsOneWidget);
       final offer = find.descendant(of: find.byKey(const ValueKey('geo-note-typo')), matching: find.text('category-ua'));
       expect(offer, findsOneWidget);
+      expect(find.text('category-ua'), findsOneWidget, reason: 'one offer, one place to tap');
       await tester.tap(offer);
       await wait(tester, 300);
       await wait(tester, 300);
