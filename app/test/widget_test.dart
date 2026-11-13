@@ -1176,7 +1176,7 @@ void main() {
     await tester.pump(const Duration(seconds: 30));
   });
 
-  testWidgets('a phone hides explanations behind an icon', (tester) async {
+  testWidgets('a phone shows a line of an explanation, the rest behind an icon', (tester) async {
     await pumpApp(tester, size: const Size(390, 844));
     await tester.tap(find.byTooltip('Настройки'));
     await tester.pump(const Duration(milliseconds: 500));
@@ -1186,6 +1186,7 @@ void main() {
     const text = 'IPv6-трафик тоже идёт через VPN';
     expect(find.textContaining(text), findsNothing);
     final row = find.ancestor(of: find.text('IPv6 через туннель'), matching: find.byType(Row)).first;
+    await tester.ensureVisible(row);
     await tester.tap(find.descendant(of: row, matching: find.byIcon(Icons.info_outline)));
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.textContaining(text), findsOneWidget);

@@ -205,6 +205,7 @@ class SettingsPage extends StatelessWidget {
               first: platform.isAndroid && !androidProxy && state.setting('tun', true) && !state.hasSetting('ipv6'),
               title: tr('settings.dpi.title'),
               description: tr('settings.dpi.desc'),
+              short: tr('settings.dpi.short'),
               trailing: _switch('cores.fragment'),
             ),
           if (state.hasSetting('cores.switch_server'))
@@ -225,6 +226,7 @@ class SettingsPage extends StatelessWidget {
               first: !rowsBefore,
               title: tr('settings.latency.title'),
               description: tr('settings.latency.desc'),
+              short: tr('settings.latency.short'),
               trailing: Seg<String>(
                 value: state.setting('cores.latency_test', 'proxy'),
                 // Both words fit a phone's width only without the hints; the text explains them.

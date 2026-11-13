@@ -25,26 +25,49 @@ class SettingRow extends StatelessWidget {
   final bool first;
   final bool enabled;
 
-  const SettingRow({super.key, required this.title, this.description, this.descriptionWidget, this.trailing, this.first = false, this.enabled = true});
+  /// What a phone shows of [description] under the title; its first
+  /// sentence when not given. The whole of it is behind an icon.
+  final String? short;
+
+  const SettingRow({
+    super.key,
+    required this.title,
+    this.description,
+    this.descriptionWidget,
+    this.trailing,
+    this.first = false,
+    this.enabled = true,
+    this.short,
+  });
 
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
     final compact = isCompact(context);
+    final lead = compact && description != null ? (short ?? leadSentence(description!)) : null;
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (compact && description != null)
-          // On a phone the explanation waits behind an icon.
+        if (compact && description != null) ...[
+          // On a phone a line of the explanation, the rest behind an icon.
           Row(
             children: [
               Flexible(
                 child: Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
               ),
-              InfoIcon(title: title, text: description!),
+              if (lead != description) InfoIcon(title: title, text: description!),
             ],
-          )
-        else
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              lead!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: p.muted),
+            ),
+          ),
+        ] else
           Text(title, style: const TextStyle(fontWeight: FontWeight.w500)),
         if (description != null && !compact)
           Padding(
@@ -89,6 +112,15 @@ class SettingRow extends StatelessWidget {
     if (enabled) return body;
     return Opacity(opacity: .55, child: body);
   }
+}
+
+/// The first sentence of [text], or its first line: what a phone shows of
+/// an explanation.
+String leadSentence(String text) {
+  final nl = text.indexOf('\n');
+  final line = nl < 0 ? text : text.substring(0, nl);
+  final end = RegExp(r'[.!?…](?=\s)').firstMatch(line);
+  return (end == null ? line : line.substring(0, end.end)).trim();
 }
 
 /// An "i" that shows [text] in a sheet: a phone's stand-in for the
