@@ -169,7 +169,10 @@ func parseInfo(h http.Header) Info {
 		case "total":
 			info.Total = n
 		case "expire":
-			if n > 0 {
+			if n > 1e12 {
+				n /= 1000 // milliseconds, as some hand-made panels send
+			}
+			if n > 0 && n < 1e12 {
 				info.Expire = time.Unix(int64(n), 0)
 			}
 		}
@@ -177,11 +180,11 @@ func parseInfo(h http.Header) Info {
 	info.Title = decodeTitle(h.Get("Profile-Title"))
 	if info.Title == "" {
 		if _, params, err := mime.ParseMediaType(h.Get("Content-Disposition")); err == nil {
-			info.Title = params["filename"]
+			info.Title = cleanTitle(params["filename"])
 		}
 	}
 	if hours, err := strconv.Atoi(strings.TrimSpace(h.Get("Profile-Update-Interval"))); err == nil && hours > 0 {
-		info.UpdateInterval = time.Duration(hours) * time.Hour
+		info.UpdateInterval = time.Duration(min(hours, maxUpdateHours)) * time.Hour
 	}
 	// The app opens the links: web, Telegram and mail ones only.
 	info.SupportURL = cleanLink(h.Get("Support-Url"), "http", "https", "tg", "mailto")
@@ -202,13 +205,26 @@ func parseUint(s string) uint64 {
 	return 0
 }
 
+// maxUpdateHours caps the refresh interval a panel asks for: 30 days. A
+// larger one is a mistake, and a huge one overflowed into a negative
+// interval.
+const maxUpdateHours = 30 * 24
+
+// maxTitle is how many characters of a subscription's title are kept.
+const maxTitle = 100
+
 // decodeTitle handles the "base64:…" form panels use for non-ASCII titles.
 func decodeTitle(s string) string {
 	s = strings.TrimSpace(s)
-	if enc, ok := strings.CutPrefix(s, "base64:"); ok {
+	if enc, ok := cutPrefixFold(s, "base64:"); ok {
 		if b, err := decodeBase64(enc); err == nil {
-			return string(b)
+			s = string(b)
 		}
 	}
-	return s
+	return cleanTitle(s)
+}
+
+// cleanTitle makes a title one line of visible text, as the app shows it.
+func cleanTitle(s string) string {
+	return strings.Join(strings.Fields(cleanText(s, maxTitle)), " ")
 }
