@@ -281,4 +281,11 @@ var ru = map[string]string{
 
 	// The speed test of the servers in the list (nodespeed.go).
 	"speed.nodata": "через сервер ничего не скачалось: {err}",
+
+	// Why a server failed the latency test (latency.go, latencyCode).
+	"latency.timeout":    "нет ответа",
+	"latency.refused":    "порт закрыт",
+	"latency.no_address": "адрес не найден",
+	"latency.port_open":  "порт открыт, трафик не идёт",
+	"latency.failed":     "не работает",
 }

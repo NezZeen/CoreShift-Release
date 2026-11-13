@@ -259,6 +259,10 @@ type nodeView struct {
 	LatencyError  string `json:"latency_error,omitempty"`
 	LatencyCore   string `json:"latency_core,omitempty"`
 	LatencyMethod string `json:"latency_method,omitempty"`
+	// LatencyErrorCode is the kind of failure (NodeLatency.ErrorCode);
+	// LatencyAt when the test was.
+	LatencyErrorCode string    `json:"latency_error_code,omitempty"`
+	LatencyAt        time.Time `json:"latency_at,omitzero"`
 	// The last speed test of the server (nodespeed.go): its download speed
 	// in Mbit/s, or the error, and when; kept across restarts.
 	SpeedMbps      float64        `json:"speed_mbps,omitempty"`
@@ -286,6 +290,7 @@ func (a *api) nodeView(subID string, n *node.Node, fp string) nodeView {
 	}
 	if l, ok := a.svc.Latency(subID, v.Fingerprint); ok {
 		v.LatencyMS, v.LatencyError, v.LatencyCore, v.LatencyMethod = l.LatencyMS, l.Error, l.Core, l.Method
+		v.LatencyErrorCode, v.LatencyAt = l.ErrorCode, l.TestedAt
 	}
 	if sp, ok := a.svc.NodeSpeed(subID, v.Fingerprint); ok {
 		v.SpeedMbps, v.SpeedBytes, v.SpeedSource, v.SpeedAt = sp.Mbps, sp.Bytes, sp.Source, sp.TestedAt

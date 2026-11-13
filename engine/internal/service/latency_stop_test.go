@@ -216,3 +216,22 @@ func TestLatencyAndNodeSpeedExclusive(t *testing.T) {
 	h.svc.latency.running = false
 	h.svc.latency.mu.Unlock()
 }
+
+// The kind of a failure follows from the ping's error and the core's.
+func TestLatencyCode(t *testing.T) {
+	timeout := fmt.Errorf("xray: %w", context.DeadlineExceeded)
+	for _, c := range []struct {
+		ping, proxy error
+		want        string
+	}{
+		{&resolveError{host: "x.example.com", err: errors.New("no such host")}, timeout, codeLatencyNoAddress},
+		{errors.New("TCP: dial tcp 203.0.113.1:443: connect: connection refused"), timeout, codeLatencyRefused},
+		{errors.New("TCP: dial tcp 203.0.113.1:443: i/o timeout"), timeout, codeLatencyTimeout},
+		{nil, timeout, codeLatencyTimeout},
+		{nil, errors.New("xray: health.test: unexpected response 503"), codeLatencyFailed},
+	} {
+		if got := latencyCode(c.ping, c.proxy); got != c.want {
+			t.Errorf("ping %v, proxy %v: %s, want %s", c.ping, c.proxy, got, c.want)
+		}
+	}
+}

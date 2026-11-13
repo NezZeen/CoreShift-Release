@@ -492,6 +492,9 @@ func TestLatencyPingAndCoreFail(t *testing.T) {
 			t.Errorf("%s: %+v", links[i], r)
 		}
 	}
+	if res[0].ErrorCode != codeLatencyNoAddress || res[1].ErrorCode == "" {
+		t.Errorf("codes: %q, %q", res[0].ErrorCode, res[1].ErrorCode)
+	}
 }
 
 // In proxy mode every server goes through its core, as before; a name only
