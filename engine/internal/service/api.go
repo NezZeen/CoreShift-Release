@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"coreshift/engine/internal/core"
+	"coreshift/engine/internal/msg"
 	"coreshift/engine/internal/node"
 	"coreshift/engine/internal/subscription"
 	"coreshift/engine/internal/supervisor"
@@ -499,6 +500,17 @@ func writeBodyError(w http.ResponseWriter, what string, err error) {
 	writeError(w, http.StatusBadRequest, fmt.Errorf("%s: %w", what, err))
 }
 
+// writeError answers with err's text. A sentence of CoreShift's own
+// (engine/internal/msg) also goes as its code and arguments, as a failed
+// connection's status does, so that the app says it in its language: the
+// text alone is Russian.
 func writeError(w http.ResponseWriter, code int, err error) {
-	writeJSON(w, code, map[string]string{"error": strings.TrimSpace(err.Error())})
+	body := map[string]any{"error": strings.TrimSpace(err.Error())}
+	if m, ok := msg.Of(err); ok {
+		body["error_code"] = m.Code
+		if len(m.Args) > 0 {
+			body["error_args"] = m.Args
+		}
+	}
+	writeJSON(w, code, body)
 }
