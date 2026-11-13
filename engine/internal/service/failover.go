@@ -23,7 +23,8 @@ import (
 //     connected server is one of them, among those;
 //   - otherwise, when the user allows it (store.CoreSettings.SwitchServer)
 //     and the server itself does not answer, among the subscription's
-//     servers that answer a handshake from here.
+//     servers that answer a handshake from here, those the last latency
+//     test found working first, fastest first (byLastLatency).
 // Servers that did not answer in this round are not tried again, nor are
 // those the user removed from the list (Subscription.Hidden); the round
 // ends when a server answers or the user connects.
@@ -94,6 +95,56 @@ func pickNext(nodes []node.Node, fps []string, from string, tried map[string]boo
 	return node.Node{}, false
 }
 
+// byLastLatency is nodes and fps in the order to try them when the user's
+// server went down: after from, round the list as pickNext goes, but the
+// servers the last latency test found working first, fastest first, those
+// tested through their core before those only pinged; then the untested;
+// the servers it found failing last. A dead server costs seconds of
+// waiting, and a list may hold many from one dead provider. from itself is
+// left out. last returns the node's last result, if it was tested.
+func byLastLatency(nodes []node.Node, fps []string, from string, last func(fp string) (NodeLatency, bool)) ([]node.Node, []string) {
+	start := slices.Index(fps, from)
+	type cand struct {
+		n    node.Node
+		fp   string
+		tier int
+		ms   int64
+	}
+	var cs []cand
+	for step := 1; step <= len(nodes); step++ {
+		i := (start + step + len(nodes)) % len(nodes)
+		if fps[i] == from {
+			continue
+		}
+		c := cand{n: nodes[i], fp: fps[i], tier: 2}
+		if r, ok := last(fps[i]); ok {
+			switch {
+			case r.Error != "":
+				c.tier = 3
+			case r.Method == methodProxy:
+				c.tier, c.ms = 0, r.LatencyMS
+			default:
+				c.tier, c.ms = 1, r.LatencyMS
+			}
+		}
+		cs = append(cs, c)
+	}
+	slices.SortStableFunc(cs, func(a, b cand) int {
+		if a.tier != b.tier {
+			return a.tier - b.tier
+		}
+		if a.tier <= 1 {
+			return int(a.ms - b.ms)
+		}
+		return 0
+	})
+	outN, outF := make([]node.Node, len(cs)), make([]string, len(cs))
+	for i, c := range cs {
+		outN[i], outF[i] = c.n, c.fp
+	}
+	return outN, outF
+}
+
 // subscriptionOf finds the subscription that lists the node with the
 // fingerprint; the selected one first, as the same server may be in several.
 func subscriptionOf(subs []store.Subscription, selected, fingerprint string) (store.Subscription, bool) {
@@ -156,6 +207,8 @@ func (s *Service) switchServer(gen int, r Reach) {
 	// the subscription must answer a handshake, so the switch does not
 	// land on one as dead as this one.
 	answers := func(node.Node) bool { return true }
+	// The order to try them: the panel's for its group, as it set it up.
+	order := func(cur string) ([]node.Node, []string, string) { return sub.Nodes, sub.Fingerprints(), cur }
 	if !group[from.Fingerprint()] {
 		// The panel set up no automatic selection, or this server is not
 		// in it: the user's own pick, left only when the server itself is
@@ -168,6 +221,12 @@ func (s *Service) switchServer(gen int, r Reach) {
 			group[fp] = true
 		}
 		answers = func(n node.Node) bool { return s.serverAnswers(ctx, n) }
+		order = func(cur string) ([]node.Node, []string, string) {
+			nodes, fps := byLastLatency(sub.Nodes, sub.Fingerprints(), cur, func(fp string) (NodeLatency, bool) {
+				return s.Latency(sub.ID, fp)
+			})
+			return nodes, fps, "" // already round from cur: pickNext starts at the top
+		}
 	}
 	cur := from
 	for {
@@ -175,7 +234,8 @@ func (s *Service) switchServer(gen int, r Reach) {
 			return // the user disconnected: no more servers to try
 		}
 		s.fo.markTried(cur.Fingerprint())
-		next, ok := pickNext(sub.Nodes, sub.Fingerprints(), cur.Fingerprint(), s.fo.triedSet(), func(n node.Node) bool {
+		nodes, fps, after := order(cur.Fingerprint())
+		next, ok := pickNext(nodes, fps, after, s.fo.triedSet(), func(n node.Node) bool {
 			return group[n.Fingerprint()] && !sub.IsHidden(n.Fingerprint()) && len(s.Compatible(&n)) > 0 && answers(n)
 		})
 		if !ok {

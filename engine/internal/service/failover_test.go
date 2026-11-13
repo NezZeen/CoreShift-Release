@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -50,6 +51,36 @@ func TestPickNext(t *testing.T) {
 	// The server is not in the list any more: begin at the first.
 	if got, ok := pickNext(nodes, fps(nodes), "gone", nil, any); !ok || got.Name != "a" {
 		t.Errorf("a server missing from the list: got %q, want the first", got.Name)
+	}
+}
+
+// The user's server went down: the servers the last latency test found
+// working come first, fastest first and those tested through their core
+// before those only pinged; the untested next, in list order from the
+// current one; those that failed last.
+func TestByLastLatency(t *testing.T) {
+	nodes := []node.Node{
+		trojan("current", "a.example"), trojan("dead", "b.example"), trojan("untested1", "c.example"),
+		trojan("slow", "d.example"), trojan("fast", "e.example"), trojan("tcp-fast", "f.example"), trojan("untested2", "g.example"),
+	}
+	results := map[string]NodeLatency{
+		nodes[1].Fingerprint(): {Error: "no reply", Method: methodProxy},
+		nodes[3].Fingerprint(): {LatencyMS: 900, Method: methodProxy},
+		nodes[4].Fingerprint(): {LatencyMS: 30, Method: methodProxy},
+		nodes[5].Fingerprint(): {LatencyMS: 10, Method: methodTCP},
+	}
+	last := func(fp string) (NodeLatency, bool) { r, ok := results[fp]; return r, ok }
+	got, gotFps := byLastLatency(nodes, fps(nodes), nodes[0].Fingerprint(), last)
+	var names []string
+	for _, n := range got {
+		names = append(names, n.Name)
+	}
+	want := []string{"fast", "slow", "tcp-fast", "untested1", "untested2", "dead"}
+	if !slices.Equal(names, want) || len(gotFps) != len(want) || gotFps[0] != nodes[4].Fingerprint() {
+		t.Fatalf("order %v, want %v", names, want)
+	}
+	if next, _ := pickNext(got, gotFps, "", nil, func(node.Node) bool { return true }); next.Name != "fast" {
+		t.Errorf("next: %s", next.Name)
 	}
 }
 
