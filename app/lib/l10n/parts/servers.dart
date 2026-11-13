@@ -58,7 +58,10 @@ const serversRu = <String, String>{
   // The subscription cards and the bar of the selected server (ui/pages/servers/cards.dart).
   'servers.empty.title': 'Подписок пока нет',
   'servers.empty.text': 'Добавьте ссылку на подписку от вашего провайдера или вставьте ссылки на серверы (vless://, trojan://, hy2://…)',
-  'servers.sub.last_error': 'Последнее обновление не удалось:\n{error}',
+  'servers.sub.stale': 'Не обновляется:',
+  'servers.sub.stale_days': 'Не обновляется {n} {n|день|дня|дней}:',
+  'servers.sub.retry': 'Повторить',
+  'servers.sub.carousel': 'Подписка {at} из {n}',
   'servers.sub.pasted': 'вставленный список',
   'servers.sub.auto': 'Автовыбор: {servers}, при отказе подключится следующий',
   'servers.sub.traffic': 'Трафик',
@@ -239,7 +242,10 @@ const serversEn = <String, String>{
   // The subscription cards and the bar of the selected server (ui/pages/servers/cards.dart).
   'servers.empty.title': 'No subscriptions yet',
   'servers.empty.text': 'Add your provider’s subscription link or paste server links (vless://, trojan://, hy2://…)',
-  'servers.sub.last_error': 'The last refresh failed:\n{error}',
+  'servers.sub.stale': 'Not refreshing:',
+  'servers.sub.stale_days': 'Not refreshing for {n} {n|day|days}:',
+  'servers.sub.retry': 'Retry',
+  'servers.sub.carousel': 'Subscription {at} of {n}',
   'servers.sub.pasted': 'pasted list',
   'servers.sub.auto': 'Auto-select: {servers}, the next one connects on failure',
   'servers.sub.traffic': 'Traffic',
