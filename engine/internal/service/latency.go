@@ -63,7 +63,8 @@ type latencyState struct {
 	results map[string]NodeLatency // by subscription + "/" + fingerprint
 }
 
-// stopLatencyTest ends a running latency test, keeping the results so far:
+// stopLatencyTest ends a running latency test, keeping the results so far
+// (the servers it did not get to keep their previous ones):
 // connecting should not wait for it, least of all on a phone, where test
 // cores compete with the connection's for the processor.
 func (s *Service) stopLatencyTest() {
@@ -73,6 +74,23 @@ func (s *Service) stopLatencyTest() {
 	if l.cancel != nil {
 		l.cancel()
 	}
+}
+
+// StopLatencyTest ends the running latency test early, if one runs.
+func (s *Service) StopLatencyTest() { s.stopLatencyTest() }
+
+// latencyNodeBudget is about the most one server costs a test through its
+// core when it does not answer: the core's start, the request and the
+// second try at it (supervisor.TestLatency), and a ping before.
+const latencyNodeBudget = 15 * time.Second
+
+// latencyBudget bounds a whole test of n servers: a safety net for a test
+// that hangs, never meant to cut a long list short. A fixed limit did: the
+// tail of a list of hundreds of servers went untested.
+func latencyBudget(n int, goos string) time.Duration {
+	c := coreConcurrency(goos)
+	rounds := (n + c - 1) / c
+	return max(5*time.Minute, time.Duration(rounds)*latencyNodeBudget+time.Minute)
 }
 
 // TestLatency tests the nodes of subscription subID, or of all subscriptions
@@ -111,8 +129,18 @@ func (s *Service) TestLatency(ctx context.Context, subID string) ([]NodeLatency,
 		l.mu.Unlock()
 		return nil, ErrTestRunning
 	}
+	// The servers' speed test would compete with this one for the line:
+	// its figures and these delays would both come out wrong. Held under
+	// l.mu, as StartNodeSpeed holds it, so that the two cannot start at once.
+	s.nodeSpeed.mu.Lock()
+	speedBusy := s.nodeSpeed.running
+	s.nodeSpeed.mu.Unlock()
+	if speedBusy {
+		l.mu.Unlock()
+		return nil, ErrNodeSpeedRunning
+	}
 	l.running = true
-	ctx, cancel := context.WithCancel(ctx)
+	ctx, cancel := context.WithTimeout(ctx, latencyBudget(len(nodes), latencyGOOS))
 	l.cancel = cancel
 	if l.results == nil {
 		l.results = map[string]NodeLatency{}
@@ -131,16 +159,28 @@ func (s *Service) TestLatency(ctx context.Context, subID string) ([]NodeLatency,
 	}
 	l.mu.Unlock()
 	defer func() {
+		// Line "stopped": the test was ended (stopLatencyTest, a connection
+		// being made, its time up) before every server had a result.
+		fin := Event{Kind: "latency", Reason: "finished", Subscription: subID}
+		if ctx.Err() != nil {
+			fin.Line = "stopped"
+		}
 		cancel()
 		l.mu.Lock()
 		l.running, l.cancel = false, nil
 		l.mu.Unlock()
-		s.hub.publish(Event{Kind: "latency", Reason: "finished", Subscription: subID})
+		s.hub.publish(fin)
 	}()
-	s.hub.publish(Event{Kind: "latency", Reason: "started", Subscription: subID})
+	s.hub.publish(Event{Kind: "latency", Reason: "started", Subscription: subID, Total: len(nodes)})
 
 	out := make([]NodeLatency, len(nodes))
 	report := func(i int, res NodeLatency) {
+		if res.Error != "" && ctx.Err() != nil {
+			// Stopped, or out of time, before this server had its answer:
+			// that says nothing of the server. Its previous result stays,
+			// or none: a server not tested is not a server that failed.
+			return
+		}
 		res.Subscription, res.Fingerprint, res.TestedAt = refs[i].sub, refs[i].fp, time.Now()
 		out[i] = res
 		l.mu.Lock()
@@ -156,12 +196,13 @@ func (s *Service) TestLatency(ctx context.Context, subID string) ([]NodeLatency,
 	names := s.serverNames(ctx)
 	if s.Options().LatencyTest == store.LatencyProxy {
 		s.proxyOnlyLatency(ctx, nodes, all, names, report)
-		return out, nil
+	} else {
+		// A node the light probes cannot time is measured through its core.
+		failed, errs := s.pingLatency(ctx, nodes, names, report)
+		s.proxyLatency(ctx, nodes, failed, errs, names, report)
 	}
-	// A node the light probes cannot time is measured through its core.
-	failed, errs := s.pingLatency(ctx, nodes, names, report)
-	s.proxyLatency(ctx, nodes, failed, errs, names, report)
-	return out, nil
+	// The servers the test did not get to have no result.
+	return slices.DeleteFunc(out, func(r NodeLatency) bool { return r.Fingerprint == "" }), nil
 }
 
 func latencyMS(d time.Duration) int64 { return max(d.Milliseconds(), 1) }
@@ -344,24 +385,16 @@ func (s *Service) pingLatency(ctx context.Context, nodes []node.Node, names *ser
 		select {
 		case workers <- struct{}{}:
 		case <-ctx.Done():
-			// Not started: reported as cancelled, like the rest.
-			report(i, NodeLatency{Error: ctx.Err().Error()})
-			continue
+			continue // not started: no result, as for the rest
 		}
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			defer func() { <-workers }()
 			n := &nodes[i]
-			method := methodTCP
-			if overUDP(n) {
-				method = methodICMP
-			}
 			retry := func(err error) {
 				if ctx.Err() != nil {
-					// Cancelled: no core is started for it.
-					report(i, NodeLatency{Method: method, Error: ctx.Err().Error()})
-					return
+					return // cancelled: no result, and no core started for it
 				}
 				mu.Lock()
 				failed = append(failed, i)
