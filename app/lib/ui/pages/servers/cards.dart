@@ -147,7 +147,7 @@ class _SubCard extends StatelessWidget {
                 maxLines: 1,
                 textDirection: TextDirection.ltr,
               )..layout();
-              final besides = 48 + (i.supportUrl.isEmpty ? 0 : 116) + (i.webPageUrl.isEmpty ? 0 : 40) + (sub.lastError.isEmpty ? 0 : 20);
+              final besides = 48 + (i.supportUrl.isEmpty ? 0 : 116) + (i.webPageUrl.isEmpty ? 0 : 40);
               final iconOnly = name.width + besides > c.maxWidth;
               name.dispose();
               return Row(
@@ -168,25 +168,38 @@ class _SubCard extends StatelessWidget {
                     const SizedBox(width: 4),
                   ],
                   if (refreshing) const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
-                  if (sub.lastError.isNotEmpty && !refreshing)
-                    Tooltip(
-                      message: tr('servers.sub.last_error', {'error': humanError(sub.lastError)}),
-                      child: const Icon(Icons.error_outline, size: 16, color: warnColor),
-                    ),
                   _SubMenu(state: state, sub: sub),
                 ],
               );
             },
           ),
-          if (!compact)
+          // Where the servers come from and how fresh they are: «обновлено
+          // 12 мин назад» on every card, with a term or without. A phone
+          // leaves the panel's address out.
+          if (sub.lastError.isEmpty || sub.isLocal)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: Text(
-                sub.isLocal ? tr('servers.sub.pasted') : sub.host,
-                style: TextStyle(fontSize: 12, color: p.dim, fontFamily: monoFont, fontFamilyFallback: monoFallback),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    if (!compact || sub.isLocal)
+                      TextSpan(
+                        text: sub.isLocal ? tr('servers.sub.pasted') : sub.host,
+                        style: const TextStyle(fontFamily: monoFont, fontFamilyFallback: monoFallback),
+                      ),
+                    if (!compact && !sub.isLocal) const TextSpan(text: '  ·  '),
+                    if (!sub.isLocal) TextSpan(text: tr('servers.sub.updated', {'ago': formatAgo(sub.updatedAt)})),
+                  ],
+                ),
+                style: TextStyle(fontSize: 12, color: p.dim),
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-            ),
+            )
+          else
+            // The last refresh failed: said on the card, not in a tooltip a
+            // phone cannot open, with the way to try again.
+            _StaleNote(state: state, sub: sub, refreshing: refreshing),
           if (sub.auto.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4, right: 8),
@@ -301,6 +314,62 @@ extension _CompactFacts on _SubCard {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// «Не обновляется 9 дн.: …» and «Повторить», on the card of a subscription
+/// whose last refresh failed: its servers may no longer work.
+class _StaleNote extends StatelessWidget {
+  final AppState state;
+  final Subscription sub;
+  final bool refreshing;
+  const _StaleNote({required this.state, required this.sub, required this.refreshing});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final ink = p.ink(warnColor);
+    final at = sub.updatedAt;
+    final days = at == null ? 0 : DateTime.now().difference(at).inDays;
+    final head = days >= 1 ? tr('servers.sub.stale_days', {'n': days}) : tr('servers.sub.stale');
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, right: 8),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+        decoration: BoxDecoration(
+          color: warnColor.withValues(alpha: .1),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: ink.withValues(alpha: .45)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.error_outline, size: 16, color: ink),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: '$head ', style: const TextStyle(fontWeight: FontWeight.w600)),
+                    TextSpan(text: humanError(sub.lastError)),
+                  ],
+                ),
+                style: TextStyle(fontSize: 12, color: ink, height: 1.3),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Btn(
+              label: tr('servers.sub.retry'),
+              small: true,
+              kind: BtnKind.ghost,
+              loading: refreshing,
+              onPressed: () => state.refreshSubscription(sub.id),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -595,4 +664,86 @@ class _ListFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => compact ? child : Panel(padding: const EdgeInsets.all(6), child: child);
+/// Whether a subscription needs the user: its refresh failed, or its term
+/// is over.
+bool subTrouble(Subscription sub) => sub.lastError.isNotEmpty || (sub.info.expire != null && sub.info.expire!.isBefore(DateTime.now()));
+
+/// A phone's subscriptions side by side, swiped through, with a dot for
+/// each under them: how many there are and which one is in view; an amber
+/// dot for one in trouble.
+class _SubCarousel extends StatefulWidget {
+  final List<Subscription> subs;
+  final double width;
+  final Widget Function(Subscription) card;
+  const _SubCarousel({required this.subs, required this.width, required this.card});
+
+  @override
+  State<_SubCarousel> createState() => _SubCarouselState();
+}
+
+class _SubCarouselState extends State<_SubCarousel> {
+  final _scroll = ScrollController();
+  int _at = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      final pos = _scroll.position;
+      // The last card cannot scroll to the left edge: at the end, it is the one in view.
+      final at = pos.pixels >= pos.maxScrollExtent - 1 ? widget.subs.length - 1 : (pos.pixels / (widget.width + 10)).round();
+      if (at != _at) setState(() => _at = at);
+    });
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SingleChildScrollView(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (i, sub) in widget.subs.indexed) ...[
+                if (i > 0) const SizedBox(width: 10),
+                SizedBox(width: widget.width, child: widget.card(sub)),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Semantics(
+          label: tr('servers.sub.carousel', {'at': _at + 1, 'n': widget.subs.length}),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              for (final (i, sub) in widget.subs.indexed)
+                AnimatedContainer(
+                  key: ValueKey('sub-dot/${sub.id}'),
+                  duration: const Duration(milliseconds: 150),
+                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                  width: i == _at ? 16 : 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: subTrouble(sub) ? p.ink(warnColor) : (i == _at ? p.text : p.border2),
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }

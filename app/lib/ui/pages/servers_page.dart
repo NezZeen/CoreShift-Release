@@ -358,18 +358,12 @@ class _ServersPageState extends State<ServersPage> {
                       if (subs.length == 1)
                         card(subs.single)
                       else
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          clipBehavior: Clip.none,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              for (final (i, sub) in subs.indexed) ...[
-                                if (i > 0) const SizedBox(width: 10),
-                                SizedBox(width: min(300, c.maxWidth - 44), child: card(sub)),
-                              ],
-                            ],
-                          ),
+                        _SubCarousel(
+                          // The ones in trouble first: one out of sight
+                          // past the edge would go unnoticed.
+                          subs: [...subs.where(subTrouble), ...subs.where((x) => !subTrouble(x))],
+                          width: min(300, c.maxWidth - 44),
+                          card: card,
                         ),
                       const SizedBox(height: 14),
                       list,
