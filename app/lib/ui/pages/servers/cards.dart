@@ -385,20 +385,31 @@ class _StaleNote extends StatelessWidget {
           children: [
             Icon(Icons.error_outline, size: 16, color: ink),
             const SizedBox(width: 8),
+            // Cut to three lines; a tap shows the reason whole.
             Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: '$head ',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
+              child: Tooltip(
+                message: humanError(sub.lastError),
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => showErrorDetails(context, text: humanError(sub.lastError), raw: sub.lastError),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '$head ',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          TextSpan(text: humanError(sub.lastError)),
+                        ],
+                      ),
+                      style: TextStyle(fontSize: 12, color: ink, height: 1.3),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    TextSpan(text: humanError(sub.lastError)),
-                  ],
+                  ),
                 ),
-                style: TextStyle(fontSize: 12, color: ink, height: 1.3),
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
               ),
             ),
             const SizedBox(width: 4),
