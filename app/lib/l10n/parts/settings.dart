@@ -75,6 +75,8 @@ const settingsRu = <String, String>{
   'settings.latency.desc':
       'Через сервер — запрос через сам сервер: видно, что он действительно пропускает трафик.\n'
       'TCP-пинг — только проверка, что порт сервера открыт; быстрее и экономнее для батареи и трафика',
+  'settings.latency.short': 'Как мерить задержку серверов: точнее или быстрее',
+  'settings.dpi.short': 'Включите, если VPN то работает, то нет: помогает против блокировок провайдера',
   'settings.latency.proxy': 'Через сервер',
   'settings.latency.ping': 'TCP-пинг',
   'settings.latency.proxy.long': 'Через сервер (точнее)',
@@ -362,6 +364,8 @@ const settingsEn = <String, String>{
   'settings.latency.desc':
       'Through server: a request through the server itself, so you see it really passes traffic.\n'
       'TCP ping: only checks that the server port is open; faster and lighter on battery and data',
+  'settings.latency.short': 'How to measure server latency: more exact or faster',
+  'settings.dpi.short': 'Turn on if the VPN works on and off: helps against provider blocking',
   'settings.latency.proxy': 'Through server',
   'settings.latency.ping': 'TCP ping',
   'settings.latency.proxy.long': 'Through server (exact)',
