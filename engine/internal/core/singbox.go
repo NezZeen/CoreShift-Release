@@ -161,7 +161,12 @@ func singBoxTLS(t *node.TLS, sni string) obj {
 	if sni != "" {
 		tls["server_name"] = sni
 	}
-	if len(t.ALPN) > 0 {
+	if len(t.ALPN) > 0 && t.Reality == nil {
+		// Not with REALITY: Xray's realitySettings have no ALPN, the uTLS
+		// fingerprint's own goes, and so it does here and in mihomo, for
+		// one handshake whichever core runs. (Xray's spiderX, which only
+		// steers its crawl when the server's certificate is not the
+		// expected one, has no counterpart in the other two.)
 		tls["alpn"] = t.ALPN
 	}
 	if t.Insecure {

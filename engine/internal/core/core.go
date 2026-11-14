@@ -357,21 +357,36 @@ var sip003Keys = map[string][]string{
 }
 
 // sip003Clean keeps the options of plugin that sip003Keys allows, in their
-// order; values are kept as written.
+// order; values are kept as written. obfs-local without a mode gets
+// obfs=http, its own default, written out: mihomo has none and would not
+// start (mihomoPlugin), and both cores must do the same.
 func sip003Clean(plugin, opts string) string {
 	allowed := sip003Keys[plugin]
 	var out []string
+	mode := false
 	for _, part := range strings.Split(opts, ";") {
 		if part = strings.TrimSpace(part); part == "" {
 			continue
 		}
-		k, _, _ := strings.Cut(part, "=")
+		k, v, _ := strings.Cut(part, "=")
+		if k == "obfs" && plugin == "obfs-local" {
+			if v == "" {
+				continue
+			}
+			mode = true
+		}
 		if slices.Contains(allowed, k) {
 			out = append(out, part)
 		}
 	}
+	if plugin == "obfs-local" && !mode {
+		out = append([]string{"obfs=" + obfsDefault}, out...)
+	}
 	return strings.Join(out, ";")
 }
+
+// obfsDefault is simple-obfs's mode when a link names none.
+const obfsDefault = "http"
 
 var errNoWireGuard = errors.New("wireguard options missing")
 

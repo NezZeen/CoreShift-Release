@@ -167,7 +167,10 @@ func mihomoProxy(n *node.Node, o Options) (obj, error) {
 		if sni != "" {
 			p[sniKey] = sni
 		}
-		if len(t.ALPN) > 0 {
+		if len(t.ALPN) > 0 && t.Reality == nil {
+			// Not with REALITY: Xray has no ALPN for it, the fingerprint's
+			// own goes, and a switch of cores must not change the
+			// handshake the server sees (singBoxTLS likewise).
 			p["alpn"] = t.ALPN
 		}
 		if t.PinSHA256 != "" && t.Reality == nil {
@@ -232,7 +235,7 @@ func mihomoPlugin(pl *node.ShadowsocksOptions) (string, obj) {
 	opts := sip003Opts(pl.PluginOpts)
 	switch pl.Plugin {
 	case "obfs-local":
-		return "obfs", obj{"mode": opts["obfs"], "host": opts["obfs-host"]}
+		return "obfs", obj{"mode": orDefault(opts["obfs"], obfsDefault), "host": opts["obfs-host"]}
 	case "v2ray-plugin":
 		o := obj{"mode": orDefault(opts["mode"], "websocket")}
 		if _, ok := opts["tls"]; ok {
