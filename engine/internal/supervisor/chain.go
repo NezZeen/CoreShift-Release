@@ -30,6 +30,9 @@ func (c Config) chain(n *node.Node) ([]core.Kind, error) {
 		return []core.Kind{k}, nil
 	}
 	chain := core.Compatible(n, installed)
+	if c.Fragment {
+		chain = core.WithFragment(n, chain)
+	}
 	if len(chain) == 0 {
 		var why []string
 		for _, k := range installed {

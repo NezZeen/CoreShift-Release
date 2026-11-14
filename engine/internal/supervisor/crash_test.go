@@ -2,6 +2,7 @@ package supervisor
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -148,5 +149,20 @@ func TestReturnBackoff(t *testing.T) {
 	}
 	if b = returnBackoff(b, stable, stable); b != 0 {
 		t.Errorf("after a long run: %d", b)
+	}
+}
+
+// With fragmentation on, a node with a ClientHello to split is not given
+// to mihomo, which cannot split it; a core chosen by hand is still used.
+func TestChainWithFragment(t *testing.T) {
+	bins := map[core.Kind]string{core.Xray: "x", core.SingBox: "s", core.Mihomo: "m"}
+	n := mustNode(t, trojanLink)
+	c := Config{Binaries: bins, Fragment: true}.withDefaults()
+	if chain, err := c.chain(&n); err != nil || !slices.Equal(chain, []core.Kind{core.Xray, core.SingBox}) {
+		t.Errorf("auto: %v %v", chain, err)
+	}
+	c.Mode, c.ManualCore = Manual, core.Mihomo
+	if chain, err := c.chain(&n); err != nil || !slices.Equal(chain, []core.Kind{core.Mihomo}) {
+		t.Errorf("manual mihomo: %v %v", chain, err)
 	}
 }
