@@ -164,10 +164,18 @@ func findCores(dir string) (map[core.Kind]string, error) { return findCoresFor(d
 // beside these, as engine/testdata/bin does: android-arm64, linux-amd64.
 var platformDir = regexp.MustCompile(`^(android|linux|windows|darwin)-[a-z0-9_]+$`)
 
+// mihomoRelease matches mihomo's executable as its releases name it,
+// "mihomo-linux-amd64-v1.19.31", "mihomo-windows-amd64-compatible" (with
+// .exe cut off), and not what may lie beside it: "mihomo.yaml",
+// "mihomo.sha256sum", "mihomo-linux-amd64-v1.19.30.gz", which exec would
+// refuse, dropping mihomo from every chain.
+var mihomoRelease = regexp.MustCompile(`^mihomo(-[a-z0-9_]+)*(-v\d+(\.\d+)*)?$`)
+
 // findCoresFor is findCores for the executables of goos: .exe files on
 // Windows, files without an extension elsewhere.
 func findCoresFor(dir, goos string) (map[core.Kind]string, error) {
 	bins := map[core.Kind]string{}
+	exactMihomo := false // a "mihomo" found wins over release names
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -191,7 +199,9 @@ func findCoresFor(dir, goos string) (map[core.Kind]string, error) {
 			bins[core.Xray] = path
 		case name == "sing-box":
 			bins[core.SingBox] = path
-		case strings.HasPrefix(name, "mihomo"):
+		case name == "mihomo":
+			bins[core.Mihomo], exactMihomo = path, true
+		case mihomoRelease.MatchString(name) && !exactMihomo:
 			bins[core.Mihomo] = path
 		}
 		return nil
