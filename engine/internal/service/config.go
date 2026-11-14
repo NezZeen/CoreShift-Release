@@ -197,6 +197,7 @@ type Config struct {
 	ipv6Off         func() bool // the system refuses IPv6 on new interfaces
 	physical        func() (ping.Bind, error)
 	icmpPing        func(ctx context.Context, ip netip.Addr, b ping.Bind) (time.Duration, error)
+	verboseKeep     time.Duration // verbose.go; tests shorten it
 	tcpPing         func(ctx context.Context, ap netip.AddrPort, b ping.Bind) (time.Duration, error)
 	// routeAdd and routeDel manage the host route that keeps the connected
 	// server's own traffic out of the tunnel (serverroute.go). nil means the

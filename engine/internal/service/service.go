@@ -114,6 +114,8 @@ type Service struct {
 	logs    *logGrouper
 	rules   *ruleSets
 	latency latencyState
+	// verboseOff turns the verbose journal off in time (verbose.go).
+	verboseOff verboseWatch
 	// nodeSpeed is the speed test of the servers in the list (nodespeed.go).
 	nodeSpeed nodeSpeedState
 	cores     coreState
@@ -283,6 +285,9 @@ func New(cfg Config) (*Service, error) {
 	}
 	if cfg.physical == nil {
 		cfg.physical = func() (ping.Bind, error) { return ping.Physical(tunlayer.DefaultInterface) }
+	}
+	if cfg.verboseKeep == 0 {
+		cfg.verboseKeep = verboseKeep
 	}
 	if cfg.icmpPing == nil {
 		cfg.icmpPing = func(ctx context.Context, ip netip.Addr, b ping.Bind) (time.Duration, error) {
@@ -484,6 +489,7 @@ func New(cfg Config) (*Service, error) {
 	if cfg.Store != nil {
 		cfg.Store.Watch(s.onStoreChange)
 		cfg.Store.SetVia(s.subscriptionVia)
+		s.watchVerbose()
 	}
 	return s, nil
 }
@@ -560,6 +566,7 @@ func (s *Service) SetOptions(o Options) {
 func (s *Service) onStoreChange(c store.Change) {
 	if c.What == "settings" {
 		s.SetOptions(OptionsFromSettings(s.cfg.Store.Settings()))
+		s.watchVerbose()
 	}
 	s.noteSubscription(c)
 	s.noteAnnouncement(c)

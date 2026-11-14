@@ -127,13 +127,14 @@ var ru = map[string]string{
 	"dnscheck.skip.no_physical":   "не удалось выйти в сеть мимо VPN для проверки",
 
 	// The proxy without the TUN layer (proxymode.go).
-	"proxy.up.system":    "прокси SOCKS5 и HTTP на {addr} открыт; системный прокси настроит приложение",
-	"proxy.up.manual":    "прокси SOCKS5 и HTTP на {addr} открыт для программ, настроенных на него",
-	"proxy.up.no_auth":   "прокси без VPN на {addr}: нет логина и пароля, приложения не смогут им пользоваться",
-	"proxy.up.open_http": "прокси без VPN на {addr}: SOCKS5 по логину и паролю, HTTP без пароля — им может пользоваться любое приложение на телефоне",
-	"proxy.up.auth":      "прокси без VPN на {addr}: SOCKS5 и HTTP по логину и паролю из настроек",
-	"proxy.down":         "прокси закрыт",
-	"proxy.down.android": "прокси без VPN выключен",
+	"proxy.up.system":     "прокси SOCKS5 и HTTP на {addr} открыт; системный прокси настроит приложение",
+	"proxy.up.manual":     "прокси SOCKS5 и HTTP на {addr} открыт для программ, настроенных на него",
+	"proxy.up.no_auth":    "прокси без VPN на {addr}: нет логина и пароля, приложения не смогут им пользоваться",
+	"proxy.up.open_http":  "прокси без VPN на {addr}: SOCKS5 по логину и паролю, HTTP без пароля — им может пользоваться любое приложение на телефоне",
+	"proxy.up.auth":       "прокси без VPN на {addr}: SOCKS5 и HTTP по логину и паролю из настроек",
+	"proxy.down":          "прокси закрыт",
+	"journal.verbose_off": "подробный журнал выключен: прошёл час, как его включили. В нём видны адреса сайтов, поэтому он не остаётся включённым сам",
+	"proxy.down.android":  "прокси без VPN выключен",
 
 	// Why the TUN layer cannot work here (vpn.go, service.go).
 	"tun.unavailable.no_admin":   "Чтобы пускать через VPN все приложения, CoreShift нужны права администратора, а их нет: выключите «Все приложения через VPN» в настройках (через VPN пойдут браузер и программы с прокси) или запустите CoreShift от имени администратора",

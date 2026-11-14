@@ -2,6 +2,7 @@ package store
 
 import (
 	"slices"
+	"time"
 )
 
 // Settings returns the current settings.
@@ -18,6 +19,17 @@ func (s *Store) SetSettings(set Settings) (Settings, error) {
 		return Settings{}, err
 	}
 	err = s.modify(Change{What: "settings"}, func(d *fileData) error {
+		// When the verbose journal was turned on is the store's to say,
+		// not the caller's: from the moment it changed from off, or from
+		// now for one left on before the time was kept.
+		switch old := d.Settings.Log; {
+		case !set.Log.Verbose:
+			set.Log.VerboseSince = time.Time{}
+		case old.Verbose && !old.VerboseSince.IsZero():
+			set.Log.VerboseSince = old.VerboseSince
+		default:
+			set.Log.VerboseSince = s.opts.now().UTC()
+		}
 		d.Settings = set
 		return nil
 	})
