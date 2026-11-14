@@ -85,13 +85,39 @@ class _DisclaimerDialogState extends State<_DisclaimerDialog> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(22, 18, 14, 10),
-              child: Row(
-                children: [
-                  Icon(Icons.info_outline, color: p.accentInk),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(tr('disclaimer.title'), style: dialogTitle)),
-                  if (ask && state != null) _LangSwitch(state: state),
-                ],
+              // In large type «RU | EN» took half the width and the title
+              // broke by syllables: it goes on a line above the title then.
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final title = Row(
+                    children: [
+                      Icon(Icons.info_outline, color: p.accentInk, size: scaledWidth(context, 24, max: 36)),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(tr('disclaimer.title'), style: dialogTitle)),
+                    ],
+                  );
+                  if (!ask || state == null) return title;
+                  final wide = c.maxWidth >= scaledWidth(context, 380);
+                  if (wide) {
+                    return Row(
+                      children: [
+                        Expanded(child: title),
+                        _LangSwitch(state: state),
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: _LangSwitch(state: state),
+                      ),
+                      const SizedBox(height: 8),
+                      title,
+                    ],
+                  );
+                },
               ),
             ),
             Flexible(
@@ -119,6 +145,12 @@ class _DisclaimerDialogState extends State<_DisclaimerDialog> {
                             ],
                           ),
                         ),
+                      // In the scrolled part: in large type, under the
+                      // buttons it took half the screen.
+                      if (ask) ...[
+                        Text(tr('disclaimer.accept_note'), style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.4)),
+                        const SizedBox(height: 8),
+                      ],
                     ],
                   ),
                 ),
@@ -133,12 +165,14 @@ class _DisclaimerDialogState extends State<_DisclaimerDialog> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (ask) ...[Text(tr('disclaimer.accept_note'), style: TextStyle(fontSize: 12.5, color: p.muted, height: 1.4)), const SizedBox(height: 12)],
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                  // One under the other when the two do not fit in a row.
+                  Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: ask
                         ? [
                             Btn(label: tr('disclaimer.quit'), onPressed: () => Navigator.pop(context, false)),
-                            const SizedBox(width: 8),
                             Btn(label: tr('disclaimer.accept'), icon: Icons.check, kind: BtnKind.primary, onPressed: () => Navigator.pop(context, true)),
                           ]
                         : [Btn(label: tr('disclaimer.close'), onPressed: () => Navigator.pop(context))],
