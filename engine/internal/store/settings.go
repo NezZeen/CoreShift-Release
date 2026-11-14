@@ -56,22 +56,25 @@ type LogSettings struct {
 	// Verbose keeps the lines of the cores and the TUN layer that the
 	// journal leaves out as harmless, and has the cores tell more (log
 	// level info, from the next connection): for finding out what goes
-	// wrong. It names the sites the device opens. On by default since
-	// 0.9.3.
+	// wrong. It names every site the device opens, so it is off unless
+	// the user turns it on (0.9.3 to 0.9.x turned it on for everyone; a
+	// fresh install no longer does), and only then does the service's log
+	// file keep such lines (cmd/coreshiftd).
 	Verbose bool `json:"verbose"`
-	// Version is logVersion once the defaults of that version applied; a
-	// file without it (0.9.2 saved verbose off for everyone) is moved on
-	// to them once, after which the user's choice stays.
+	// Version is logVersion once the defaults of that version applied.
+	// A file without it (0.9.2) keeps what it saved: version 1 used to
+	// turn verbose on there, a site history nobody asked for.
 	Version int `json:"version"`
 }
 
 // logVersion is the version of LogSettings' defaults.
 const logVersion = 1
 
-// upgrade moves settings saved before logVersion on to its defaults.
+// upgrade marks settings saved before logVersion as seen; what they say
+// stays: the verbose journal is the user's choice, on or off.
 func (l *LogSettings) upgrade() {
 	if l.Version < logVersion {
-		l.Verbose, l.Version = true, logVersion
+		l.Version = logVersion
 	}
 }
 
@@ -306,7 +309,7 @@ func Defaults() Settings {
 	return Settings{
 		TUN:  true,
 		IPv6: true,
-		Log:  LogSettings{Verbose: true, Version: logVersion},
+		Log:  LogSettings{Version: logVersion},
 		Cores: CoreSettings{
 			Priority:        []core.Kind{core.Xray, core.SingBox, core.Mihomo},
 			Mode:            ModeAuto,
