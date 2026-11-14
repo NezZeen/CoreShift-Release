@@ -127,7 +127,8 @@ extension AppStateEvents on AppState {
           _notify();
         }
       case 'log':
-        _log(e.time, e.source, e.lineText, _outputLevel(e.line), output: true);
+        // The TUN layer's output and its events are one source, «TUN».
+        _log(e.time, e.source == 'tun' ? 'TUN' : e.source, e.lineText, _outputLevel(e.line), output: true);
       case 'app-update':
         _onAppUpdate(e, live);
       case 'tun' when e.reason == 'retry':

@@ -36,6 +36,19 @@ LogLevel _outputLevel(String line) {
   return LogLevel.info;
 }
 
+String _two(int n) => n.toString().padLeft(2, '0');
+String _clock(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}:${_two(t.second)}';
+String _date(DateTime t) => '${t.year}-${_two(t.month)}-${_two(t.day)}';
+String _dateTime(DateTime t) => '${_date(t)} ${_clock(t)}';
+
+/// The zone of [t] as UTC+3, UTC+5:30, UTC−4 or UTC.
+String _zone(DateTime t) {
+  final o = t.timeZoneOffset;
+  if (o == Duration.zero) return 'UTC';
+  final m = o.inMinutes.abs();
+  return 'UTC${o.isNegative ? '−' : '+'}${m ~/ 60}${m % 60 == 0 ? '' : ':${_two(m % 60)}'}';
+}
+
 /// What the app does on the user's behalf: connecting, subscriptions, settings,
 /// cores, the leak test. Kept apart from the state it works on.
 extension AppStateActions on AppState {
@@ -69,6 +82,7 @@ extension AppStateActions on AppState {
       tr('app.diag.now', {'state': AppState._stateText(status.state.name)}) +
           (status.core.isEmpty ? '' : ' ${tr('app.diag.via', {'core': status.core})}') +
           (selection.name.isEmpty ? '' : ', ${tr('app.diag.server', {'name': selection.name})}'),
+      tr('app.diag.time', {'time': _dateTime(DateTime.now()), 'zone': _zone(DateTime.now())}),
       '',
     ];
   }
@@ -78,8 +92,10 @@ extension AppStateActions on AppState {
   /// from its private cache, saving nothing in shared storage.
   /// Returns where the file is, null when none was saved.
   /// [before] goes first, a checkup's report; [kind] names the file.
-  Future<String?> copyJournal({List<String> before = const [], String kind = 'log'}) async {
-    final text = [...before, ...journalForSupport()].join('\n');
+  /// [hideSites]: the names of the sites in the cores' and the TUN layer's
+  /// lines become `<site>`, the server's stays ([journalNamesSites]).
+  Future<String?> copyJournal({List<String> before = const [], String kind = 'log', bool hideSites = false}) async {
+    final text = [...before, ...journalForSupport(hideSites: hideSites)].join('\n');
     // Not waited for: the file need not wait on the clipboard.
     unawaited(Clipboard.setData(ClipboardData(text: text)));
     final save = journalSaver;
@@ -99,8 +115,43 @@ extension AppStateActions on AppState {
   /// header, every event, and of what the cores and the TUN layer print
   /// themselves only warnings and errors, plus everything they printed
   /// around a failure. Their start-up lines are left out: the banner, the
-  /// config's path, "started"; the header has the versions.
-  List<String> journalForSupport() {
+  /// config's path, "started"; the header has the versions. A line with the
+  /// date and the zone starts each day. [hideSites]: see [copyJournal].
+  List<String> journalForSupport({bool hideSites = false}) {
+    final keep = _serverHosts();
+    String? day;
+    return [
+      ...diagnosticsHeader(),
+      for (final l in _supportLines()) ...[
+        if (_date(l.time) != day) '— ${day = _date(l.time)} (${_zone(l.time)}) —',
+        '${_clock(l.time)}  ${l.source}  ${_supportText(l, hideSites ? keep : null)}',
+      ],
+    ];
+  }
+
+  /// Whether the journal copied for support names sites the user opened: the
+  /// cores' and the TUN layer's lines do, «Подробно» most of all. The app
+  /// asks before copying them.
+  bool journalNamesSites() {
+    final keep = _serverHosts();
+    return _supportLines().any((l) => l.output && namesSite(redactForSupport(l.message), keep));
+  }
+
+  String _supportText(LogLine l, List<String>? hideSitesBut) {
+    final text = redactForSupport(l.message);
+    return hideSitesBut != null && l.output ? hideSites(text, hideSitesBut) : text;
+  }
+
+  /// The hosts of the selected server: they stay where the sites are hidden.
+  List<String> _serverHosts() => [
+    for (final sub in subscriptions)
+      if (sub.id == selection.subscription)
+        for (final n in sub.nodes)
+          if (n.fingerprint == selection.fingerprint && n.server.isNotEmpty) n.server,
+  ];
+
+  /// The lines [journalForSupport] keeps.
+  Iterable<LogLine> _supportLines() {
     final failures = [
       for (final l in logs)
         if (!l.output && (l.level == LogLevel.err || l.level == LogLevel.swap)) l.time,
@@ -115,14 +166,9 @@ extension AppStateActions on AppState {
       return next < failures.length && !t.isBefore(failures[next].subtract(_nearFailureBefore));
     }
 
-    String two(int n) => n.toString().padLeft(2, '0');
-    String time(DateTime t) => '${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
-
     return [
-      ...diagnosticsHeader(),
       for (final l in logs)
-        if (!l.output || (!_startupLine(l.message) && (_outputWarns(l.message) || nearFailure(l.time))))
-          '${time(l.time)}  ${l.source}  ${redactForSupport(l.message)}',
+        if (!l.output || (!_startupLine(l.message) && (_outputWarns(l.message) || nearFailure(l.time)))) l,
     ];
   }
 
