@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"time"
 
 	"golang.org/x/net/idna"
 
@@ -61,6 +62,11 @@ type LogSettings struct {
 	// fresh install no longer does), and only then does the service's log
 	// file keep such lines (cmd/coreshiftd).
 	Verbose bool `json:"verbose"`
+	// VerboseSince is when Verbose was turned on, kept by the store itself
+	// (SetSettings): the service turns it off an hour later
+	// (service/verbose.go), so that a journal turned on to look into one
+	// problem does not go on keeping the sites for months.
+	VerboseSince time.Time `json:"verbose_since,omitzero"`
 	// Version is logVersion once the defaults of that version applied.
 	// A file without it (0.9.2) keeps what it saved: version 1 used to
 	// turn verbose on there, a site history nobody asked for.
