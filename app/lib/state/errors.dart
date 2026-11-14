@@ -259,8 +259,16 @@ bool _portTaken(String low) =>
     low.contains('another program holds it') ||
     low.contains('open the socks port');
 
-/// What a core logs when the server answered and turned it down.
-const _rejected = ['reality: processed invalid connection', 'invalid user', 'authentication failed'];
+/// What a core logs when the server answered and turned it down, and what
+/// the service adds when the cores passed nothing though the server takes a
+/// handshake (connect.go, serverAnswersNote): a VLESS server closes on a
+/// wrong UUID without a word.
+const _rejected = [
+  'reality: processed invalid connection',
+  'invalid user',
+  'authentication failed',
+  'the server takes a handshake from here',
+];
 
 /// What sort of trouble a failed connection is: the home page's banner
 /// says what helps against it and offers its buttons.

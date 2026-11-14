@@ -172,6 +172,13 @@ void main() {
     expect(failKind('', 'every compatible core failed: xray: the core could not open its port 127.0.0.1:17890: another program holds it'), FailKind.port);
     expect(failKind('', 'every compatible core failed: xray: EOF; core log: REALITY: processed invalid connection'), FailKind.rejected);
     expect(failKind('', 'every compatible core failed: xray: EOF'), FailKind.server);
+    // The service's own word that the server takes a handshake: a VLESS
+    // server closes on a wrong UUID without one.
+    expect(
+      failKind('', 'every compatible core failed: xray: health check failed: EOF; sing-box: health check failed: EOF; the server takes a handshake from here'),
+      FailKind.rejected,
+    );
+    expect(failKind('', 'every compatible core failed: xray: health check failed: EOF'), FailKind.server);
     expect(failKind('', 'start TUN layer: wintun: access denied'), FailKind.adapter);
     expect(failKind('', 'TUN layer stopped: exit status 2'), FailKind.adapter);
     expect(failKind('', 'no installed core supports this node (xray: unexpected transport "kcp")'), FailKind.noCore);
