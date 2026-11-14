@@ -625,7 +625,11 @@ func (s *Service) Compatible(n *node.Node) []core.Kind {
 			installed = append(installed, k)
 		}
 	}
-	return core.Compatible(n, installed)
+	chain := core.Compatible(n, installed)
+	if o.Fragment {
+		chain = core.WithFragment(n, chain)
+	}
+	return chain
 }
 
 // LogVerbose reports whether the user asked for the verbose journal

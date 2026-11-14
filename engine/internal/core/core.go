@@ -61,7 +61,8 @@ type Options struct {
 	ServerAddr string
 	// Fragment splits the TLS ClientHello of the connection to the server
 	// into pieces, which gets past DPI that blocks by the name it carries.
-	// Xray and sing-box support it; mihomo connects without it.
+	// Xray and sing-box support it; mihomo connects without it, and is left
+	// out of a chain that has another core (WithFragment).
 	Fragment bool
 }
 
@@ -129,6 +130,14 @@ const (
 	// FeatTLSPin: the server's certificate is checked against its SHA-256
 	// (node.TLS.PinSHA256). sing-box pins public keys, not certificates.
 	FeatTLSPin Feature = "tls-pin"
+	// FeatGRPCAuthority: a gRPC transport whose authority (Transport.Host)
+	// is not the TLS server name. Only Xray sets it; sing-box and mihomo
+	// would send the server's name or address instead, which a CDN
+	// fronting the server by that authority does not take.
+	FeatGRPCAuthority Feature = "grpc-authority"
+	// FeatTrojanPlain: Trojan without TLS (security=none). mihomo always
+	// runs Trojan over TLS.
+	FeatTrojanPlain Feature = "trojan-no-tls"
 )
 
 func protocolFeature(p node.Protocol) Feature { return Feature(featProtocolPrefix + string(p)) }
@@ -163,6 +172,14 @@ func Requirements(n *node.Node) []Feature {
 		case t.Insecure:
 			f = append(f, FeatTLSInsecure)
 		}
+	}
+	if t := n.Transport; t.Network == node.NetGRPC && t.Host != "" {
+		if _, sni := target(n, Options{}); n.TLS == nil || !strings.EqualFold(t.Host, sni) {
+			f = append(f, FeatGRPCAuthority)
+		}
+	}
+	if n.Protocol == node.Trojan && n.TLS == nil {
+		f = append(f, FeatTrojanPlain)
 	}
 	if n.Shadowsocks != nil && n.Shadowsocks.Plugin != "" {
 		f = append(f, Feature(featSSPluginPrefix+n.Shadowsocks.Plugin))
@@ -233,6 +250,34 @@ func target(n *node.Node, o Options) (addr, sni string) {
 		}
 	}
 	return addr, sni
+}
+
+// helloOverTCP reports whether n has a TLS ClientHello over TCP to split
+// (Options.Fragment): not WireGuard, nor Hysteria2 or TUIC (QUIC), nor
+// plain connections, nor XHTTP over HTTP/3 (QUIC).
+func helloOverTCP(n *node.Node) bool {
+	switch {
+	case n.TLS == nil, n.Protocol == node.WireGuard, n.Protocol == node.Hysteria2, n.Protocol == node.TUIC:
+		return false
+	}
+	return n.Transport.Network != node.NetXHTTP || !slices.Contains(n.TLS.ALPN, "h3")
+}
+
+// WithFragment narrows chain, a node's cores, to those that split its TLS
+// ClientHello, for Options.Fragment: mihomo cannot and would send it whole,
+// with the server's name the DPI blocks by in it, so a switch to mihomo
+// would look like a dead server. A node without a ClientHello over TCP
+// keeps its chain, and so does one that mihomo alone can run (it is
+// connected without splitting, as before).
+func WithFragment(n *node.Node, chain []Kind) []Kind {
+	if !helloOverTCP(n) || !slices.Contains(chain, Mihomo) {
+		return chain
+	}
+	out := slices.DeleteFunc(slices.Clone(chain), func(k Kind) bool { return k == Mihomo })
+	if len(out) == 0 {
+		return chain
+	}
+	return out
 }
 
 // keepHostName returns n, or a copy of it whose transport names the

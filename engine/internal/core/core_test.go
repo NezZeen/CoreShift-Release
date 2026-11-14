@@ -396,3 +396,60 @@ func decodeYAMLOrJSON(t *testing.T, a Adapter, b []byte) map[string]any {
 	}
 	return m
 }
+
+// What one core cannot do takes it out of the node's chain, rather than a
+// switch to it silently changing what the server sees.
+func TestChainLeavesOutWhatACoreCannotDo(t *testing.T) {
+	parse := func(link string) node.Node {
+		n, err := subscription.ParseLink(link)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	vless := "vless://" + testUUID + "@203.0.113.2:443?encryption=none&"
+	for link, want := range map[string][]Kind{
+		// mihomo runs Trojan over TLS only.
+		"trojan://pw@203.0.113.5:443?security=none":     {Xray, SingBox},
+		"trojan://pw@203.0.113.5:443?sni=t.example.com": allKinds,
+		// A gRPC authority other than the server name: Xray alone sends it.
+		vless + "type=grpc&serviceName=svc&authority=front.example.com&security=tls&sni=g.example.com": {Xray},
+		vless + "type=grpc&serviceName=svc&authority=front.example.com":                                {Xray},
+		// The same as the server name: every core sends that.
+		vless + "type=grpc&serviceName=svc&authority=g.example.com&security=tls&sni=g.example.com": allKinds,
+		vless + "type=grpc&serviceName=svc&security=tls&sni=g.example.com":                         allKinds,
+	} {
+		n := parse(link)
+		if got := Compatible(&n, allKinds); !slices.Equal(got, want) {
+			t.Errorf("%s: chain %v, want %v", link, got, want)
+		}
+	}
+}
+
+func TestWithFragment(t *testing.T) {
+	parse := func(link string) node.Node {
+		n, err := subscription.ParseLink(link)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for link, want := range map[string][]Kind{
+		// A ClientHello over TCP: mihomo would send it whole.
+		"vless://" + testUUID + "@203.0.113.2:443?encryption=none&type=ws&path=%2F&security=tls&sni=s.example.com": {Xray, SingBox},
+		"trojan://pw@203.0.113.5:443?sni=t.example.com":                                                            {Xray, SingBox},
+		// Nothing to split: QUIC, or no TLS.
+		"hy2://pw@203.0.113.10:443?sni=h.example.com":                     allKinds,
+		"vless://" + testUUID + "@203.0.113.2:80?encryption=none&type=ws": allKinds,
+	} {
+		n := parse(link)
+		if got := WithFragment(&n, Compatible(&n, allKinds)); !slices.Equal(got, want) {
+			t.Errorf("%s: chain %v, want %v", link, got, want)
+		}
+	}
+	// mihomo alone runs it: it stays, as the only way to connect.
+	n := parse("anytls://pw@203.0.113.5:443?sni=a.example.com")
+	if got := WithFragment(&n, []Kind{Mihomo}); !slices.Equal(got, []Kind{Mihomo}) {
+		t.Errorf("mihomo alone: %v", got)
+	}
+}

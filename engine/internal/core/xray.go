@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/netip"
-	"slices"
 	"strings"
 
 	"coreshift/engine/internal/node"
@@ -32,6 +31,7 @@ var xrayFeatures = features(
 	[]node.Network{node.NetWS, node.NetGRPC, node.NetHTTPUpgrade, node.NetXHTTP},
 	"flow:xtls-rprx-vision", "flow:xtls-rprx-vision-udp443",
 	FeatVLESSEncryption, FeatTCPHTTPHeader, FeatReality, FeatHysteria2PortHop, FeatTLSPin,
+	FeatGRPCAuthority, FeatTrojanPlain,
 )
 
 func (xray) Kind() Kind                  { return Xray }
@@ -70,7 +70,7 @@ func (x xray) Render(n *node.Node, o Options) ([]byte, error) {
 		}},
 		"outbounds": []any{out, obj{"tag": "direct", "protocol": "freedom"}},
 	}
-	if o.Fragment && xrayFragments(n) {
+	if o.Fragment && helloOverTCP(n) {
 		// The proxy dials the server through a freedom outbound that cuts
 		// the TLS ClientHello into records sent a moment apart.
 		out["streamSettings"].(obj)["sockopt"] = obj{"dialerProxy": "fragment"}
@@ -309,15 +309,6 @@ func xrayHysteriaStream(n *node.Node, sni string) (obj, error) {
 	return s, nil
 }
 
-// xrayFragments reports whether n has a TLS ClientHello over TCP to split:
-// not WireGuard nor Hysteria2 (QUIC), nor plain connections, nor XHTTP over
-// HTTP/3 (QUIC).
-func xrayFragments(n *node.Node) bool {
-	if n.Protocol == node.WireGuard || n.Protocol == node.Hysteria2 || n.TLS == nil {
-		return false
-	}
-	return n.Transport.Network != node.NetXHTTP || !slices.Contains(n.TLS.ALPN, "h3")
-}
 
 func withHost(o obj, host string) obj {
 	if host != "" {
