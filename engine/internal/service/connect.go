@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"time"
 
 	"coreshift/engine/internal/dnsguard"
@@ -177,6 +178,16 @@ func (s *Service) connectNode(ctx context.Context, n node.Node, mayKeep bool) er
 	st.State = Connected
 	st.Since = time.Now()
 	s.setStatus(st)
+	if sst := s.sup.Status(); sst.State == supervisor.Failed {
+		// Every core died while the TUN layer came up (seconds on
+		// Windows): the supervisor said so while this was connecting,
+		// which onSupervisorEvent leaves to Connect. Not connected,
+		// whatever the TUN layer did: it would take all traffic nowhere.
+		err := chainFailed(sst)
+		s.stopLocked()
+		s.fail(err)
+		return err
+	}
 	if res.keptTUN {
 		// The connection's watchers, made with the layer, serve on.
 		return nil
@@ -730,7 +741,7 @@ func (s *Service) onSupervisorEvent(e supervisor.Event) {
 		s.mu.Unlock()
 		// While connecting, Connect itself reports the failure.
 		if connected {
-			s.teardown(gen, errors.New("every compatible core failed"))
+			s.teardown(gen, chainFailed(s.sup.Status()))
 		}
 	}
 	switch {
@@ -756,6 +767,22 @@ func (s *Service) onSupervisorEvent(e supervisor.Event) {
 		s.healthFails.Add(1)
 		s.directChecked(false)
 	}
+}
+
+// chainFailed is the error of a connection whose every core failed, as
+// the supervisor's status st tells it: the cores of the chain and why each
+// was dropped.
+func chainFailed(st supervisor.Status) error {
+	parts := make([]string, 0, len(st.Chain))
+	for _, k := range st.Chain {
+		if why, ok := st.Failed[k]; ok {
+			parts = append(parts, fmt.Sprintf("%s: %s", k, why))
+		}
+	}
+	if len(parts) == 0 {
+		return supervisor.ErrChainExhausted
+	}
+	return fmt.Errorf("%w: %s", supervisor.ErrChainExhausted, strings.Join(parts, "; "))
 }
 
 // fail reports a connection that failed. The state event carries the

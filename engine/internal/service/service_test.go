@@ -168,13 +168,19 @@ type fakeTUN struct {
 	// not give the interface IPv6 does.
 	refuseErr error
 	hang      bool // Start waits until cancelled
-	mu        sync.Mutex
-	opts      tunlayer.Options
-	inst      *fakeInstance
+	// starting, when set, runs as Start begins: an adapter that takes its
+	// time to come up.
+	starting func()
+	mu       sync.Mutex
+	opts     tunlayer.Options
+	inst     *fakeInstance
 }
 
 func (f *fakeTUN) Start(ctx context.Context, o tunlayer.Options) (TUNInstance, error) {
 	f.log.add("tun.start")
+	if f.starting != nil {
+		f.starting()
+	}
 	f.mu.Lock()
 	err := f.startErr
 	if err != nil && f.failStarts > 0 {
@@ -541,6 +547,35 @@ func TestAllCoresFailingRestoresDNS(t *testing.T) {
 	}
 	calls := h.log.get()
 	if !slices.Contains(calls, "dns.revert") || !slices.Contains(calls, "tun.stop") || h.guard.active() != nil {
+		t.Errorf("not torn down: %v", calls)
+	}
+}
+
+// Every core dies while the TUN layer comes up: the connection ends
+// failed, not «connected» with a TUN that sends all traffic nowhere.
+func TestCoresDyingWhileTUNStartsFailTheConnection(t *testing.T) {
+	t.Setenv("FAKECORE_XRAY", "crash-after:200ms")
+	h := newHarness(t, func(c *Config) { c.Options.Mode, c.Options.ManualCore = supervisor.Manual, core.Xray })
+	h.tun.starting = func() {
+		// Up only once the supervisor has given up.
+		for deadline := time.Now().Add(15 * time.Second); h.svc.sup.Status().State != supervisor.Failed; {
+			if time.Now().After(deadline) {
+				t.Error("the core never failed")
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	err := h.connect(t, trojanLink)
+	if err == nil || !strings.Contains(err.Error(), "every compatible core failed") || !strings.Contains(err.Error(), "xray: ") {
+		t.Errorf("Connect: %v", err)
+	}
+	st := h.svc.Status()
+	if st.State != Failed || !strings.Contains(st.Error, "every compatible core failed") {
+		t.Errorf("status = %+v", st)
+	}
+	calls := h.log.get()
+	if !slices.Contains(calls, "tun.stop") || h.guard.active() != nil || proc.PortOpen(h.listen) {
 		t.Errorf("not torn down: %v", calls)
 	}
 }
