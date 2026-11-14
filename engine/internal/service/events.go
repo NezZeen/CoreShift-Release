@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"coreshift/engine/internal/msg"
+	"coreshift/engine/internal/redact"
 	"coreshift/engine/internal/supervisor"
 )
 
@@ -132,6 +133,35 @@ func fromSupervisor(e supervisor.Event) Event {
 	return out
 }
 
+// redacted is e without secrets in what it says: Line, Error and the
+// texts of Args.
+func (e Event) redacted() Event {
+	if e.Kind == kindTraffic {
+		return e
+	}
+	e.Line, e.Error = redact.String(e.Line), redact.String(e.Error)
+	if len(e.Args) > 0 {
+		e.Args = redactArgs(e.Args)
+	}
+	return e
+}
+
+func redactArgs(args map[string]any) map[string]any {
+	out := make(map[string]any, len(args))
+	for k, v := range args {
+		switch v := v.(type) {
+		case string:
+			out[k] = redact.String(v)
+		case msg.Msg:
+			v.Args = redactArgs(v.Args)
+			out[k] = v
+		default:
+			out[k] = v
+		}
+	}
+	return out
+}
+
 // hub fans events out to subscribers and keeps recent ones for late joiners,
 // such as a UI opened after the connection was made.
 type hub struct {
@@ -161,6 +191,11 @@ func (h *hub) publish(e Event) {
 	if e.Time.IsZero() {
 		e.Time = time.Now()
 	}
+	// Every reader of the stream, the app's journal, any client of the
+	// API and the service's log file, gets it without the secrets the
+	// cores print now and then: a subscription's token, a user's UUID, a
+	// password (redact).
+	e = e.redacted()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if e.Kind == kindTraffic {
