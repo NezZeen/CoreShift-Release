@@ -48,7 +48,10 @@ func TestTCPTrafficCounted(t *testing.T) {
 	if err != nil || n != size {
 		t.Fatalf("read %d: %v", n, err)
 	}
-	if tr := g.Traffic(); tr.Down < size || tr.Down > size+4096 {
+	// The gate adds a chunk to the count once the client's socket has taken
+	// it, so the client may hold the last bytes a moment before the count does.
+	waitFor(t, "the whole download counted", func() bool { return g.Traffic().Down >= size })
+	if tr := g.Traffic(); tr.Down > size+4096 {
 		t.Errorf("traffic %+v after %d bytes", tr, size)
 	}
 }
