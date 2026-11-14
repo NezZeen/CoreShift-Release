@@ -149,7 +149,10 @@ class _OfflineState extends State<_Offline> {
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: SelectableText(
-                        tr('shell.offline.address', {'source': state.backend.description}),
+                        // And the service's own log, which says why it stopped:
+                        // the administrator's to read.
+                        '${tr('shell.offline.address', {'source': state.backend.description})}\n'
+                        '${tr('shell.offline.serviceLog', {'path': platform.isLinux ? '/var/lib/coreshift/coreshiftd.log' : r'C:\ProgramData\CoreShift\coreshiftd.log'})}',
                         style: TextStyle(color: p.dim, fontSize: 11, fontFamily: monoFont, fontFamilyFallback: monoFallback),
                       ),
                     ),
