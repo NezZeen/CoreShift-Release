@@ -321,6 +321,12 @@ func newHarness(t *testing.T, mutate func(*Config)) *harness {
 		netName:   func() string { return h.netName() },
 		netPoll:   50 * time.Millisecond,
 		netSettle: 200 * time.Millisecond,
+		// No rule sets from the internet either: the built-in ones go stale,
+		// and refreshing them went out through the fake core and then
+		// directly, writing into DataDir after the test had ended.
+		fetchRuleSet: func(context.Context, string, *url.URL) ([]byte, error) {
+			return nil, errors.New("no rule set downloads in tests")
+		},
 	}
 	if mutate != nil {
 		mutate(&cfg)

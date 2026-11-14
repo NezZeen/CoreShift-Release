@@ -169,6 +169,9 @@ type Service struct {
 	tunAt    time.Time
 	guardCfg dnsguard.Config
 	stopPing context.CancelFunc // ends the connection's watchers: traffic, network
+	// trafficDone is closed once the connection's watchTraffic has ended,
+	// with its last write of the statistics; stopLocked waits for it.
+	trafficDone chan struct{}
 
 	mu sync.Mutex
 	// opCancel cancels the operation holding op (beginOp); opSeq tells
