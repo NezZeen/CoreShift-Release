@@ -142,12 +142,15 @@ extension AppStateActions on AppState {
     return hideSitesBut != null && l.output ? hideSites(text, hideSitesBut) : text;
   }
 
-  /// The hosts of the selected server: they stay where the sites are hidden.
+  /// The hosts of the selected server and of the subscriptions' panels:
+  /// they stay where the sites are hidden, they explain a failure.
   List<String> _serverHosts() => [
-    for (final sub in subscriptions)
+    for (final sub in subscriptions) ...[
+      if (Uri.tryParse(sub.url)?.host case final h? when h.isNotEmpty) h,
       if (sub.id == selection.subscription)
         for (final n in sub.nodes)
           if (n.fingerprint == selection.fingerprint && n.server.isNotEmpty) n.server,
+    ],
   ];
 
   /// The lines [journalForSupport] keeps.
