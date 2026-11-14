@@ -27,9 +27,12 @@ func (s *Supervisor) run(ctx context.Context, n node.Node, serverAddr string, ch
 	defer func() { restartDone(ErrNotConnected) }()
 	failed := map[core.Kind]error{}
 	restarted := map[core.Kind]time.Time{} // the last restart of a hung core
+	crashes := map[core.Kind][]time.Time{} // the recent restarts of a core that exited
+	var delay time.Duration                // before the next start: a core that just crashed
 	var prev core.Kind
 	var prevReason Reason
-	// next is a core already seen working on the spare port.
+	// next is the core to start next whatever failed says: one already
+	// seen working on the spare port, or the same core started again.
 	var next core.Kind
 	for {
 		k, ok := next, next != ""
@@ -47,6 +50,16 @@ func (s *Supervisor) run(ctx context.Context, n node.Node, serverAddr string, ch
 			s.setState(Connecting, k)
 		} else {
 			s.setState(Swapping, k)
+		}
+		if delay > 0 {
+			// A cancel during the pause is seen by launch below.
+			t := time.NewTimer(delay)
+			select {
+			case <-t.C:
+			case <-ctx.Done():
+			}
+			t.Stop()
+			delay = 0
 		}
 
 		p, err := s.launch(ctx, k, n, serverAddr, false)
@@ -101,11 +114,48 @@ func (s *Supervisor) run(ctx context.Context, n node.Node, serverAddr string, ch
 			} else {
 				s.drop(failed, k, reason, err)
 			}
+		case ReasonExited:
+			// A core killed once (out of memory, a panic on a rare packet,
+			// an antivirus) is started again after a pause, a little
+			// longer each time; one that keeps exiting is dropped.
+			if wait, ok := crashRestart(crashes, k, time.Now()); ok {
+				s.emit(Event{Kind: EventRestart, Core: k, Reason: reason, Err: err})
+				next, delay = k, wait
+			} else {
+				s.drop(failed, k, reason, err)
+			}
 		default:
 			s.drop(failed, k, reason, err)
 		}
 		prev, prevReason = k, reason
 	}
+}
+
+// A core that exits while serving is started again up to crashRestarts
+// times within crashRestartWindow, the first time after crashRestartDelay,
+// each next after twice the pause before; the next exit within the window
+// drops it.
+const (
+	crashRestarts      = 2
+	crashRestartWindow = 10 * time.Minute
+	crashRestartDelay  = 500 * time.Millisecond
+)
+
+// crashRestart notes, at now, that k exited, and says how long to wait
+// before starting it again, or false when it exited too often lately.
+func crashRestart(crashes map[core.Kind][]time.Time, k core.Kind, now time.Time) (time.Duration, bool) {
+	recent := crashes[k][:0]
+	for _, at := range crashes[k] {
+		if now.Sub(at) < crashRestartWindow {
+			recent = append(recent, at)
+		}
+	}
+	crashes[k] = recent
+	if len(recent) >= crashRestarts {
+		return 0, false
+	}
+	crashes[k] = append(recent, now)
+	return crashRestartDelay << len(recent), true
 }
 
 func firstNotFailed(chain []core.Kind, failed map[core.Kind]error) (core.Kind, bool) {
