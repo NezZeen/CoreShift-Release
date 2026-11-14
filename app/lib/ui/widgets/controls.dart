@@ -106,9 +106,11 @@ class Seg<T> extends StatelessWidget {
     var w = 3.0 * 2 + 2;
     for (final (_, label) in options) {
       final tp = TextPainter(
+        // In the page's font: the bare default is wider and sent a row
+        // that fits under its words.
         text: TextSpan(
           text: label,
-          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          style: DefaultTextStyle.of(context).style.merge(const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
         ),
         textDirection: TextDirection.ltr,
         textScaler: scaler,
