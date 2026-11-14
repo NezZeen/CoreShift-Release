@@ -256,14 +256,15 @@ func (w *winService) Execute(_ []string, requests <-chan svc.ChangeRequest, stat
 	// become SYSTEM's, and what users planted there goes.
 	notes, secErr := service.SecureDataDir(cfg.DataDir)
 	// The service restarts with the app; the log of a crashed run must outlive
-	// the restarts that follow. It is the service's alone: it names sites.
+	// the restarts that follow. It is the service's alone: with «Подробно»
+	// it names sites.
 	logPath := filepath.Join(cfg.DataDir, "coreshiftd.log")
-	rotateLog(logPath, 3)
-	log, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	lf, err := openLogFile(logPath, logKeep, logMaxSize)
 	if err != nil {
 		return true, 3
 	}
-	defer log.Close()
+	defer lf.Close()
+	log := redactWriter{lf}
 	for _, n := range notes {
 		fmt.Fprintln(log, "data directory:", n)
 	}

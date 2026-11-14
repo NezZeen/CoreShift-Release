@@ -25,6 +25,13 @@ var en = map[string]string{
 	"unit.gb":                "{n} GB",
 	"unit.mb":                "{n} MB",
 	"unit.kb":                "{n} KB",
+	// The journal's own lines, which the service's log file says in English
+	// (cmd/coreshiftd).
+	"log.dns_dead":     "DNS through the VPN does not answer: the server is unreachable",
+	"log.stale_fakeip": "an app used a Fake-IP address from the previous connection: it will look the address up again and connect, usually within a minute after CoreShift restarts",
+	"log.repeats":      "{line} — {n} more {n|time|times} in {period}",
+	"time.min":         "{n} min",
+	"time.sec":         "{n} s",
 	// The direct resolver (dnsfallback.go, dnscheck.go).
 	"dns.local_names":             "names in the network's domains ({count} of them) and names without a dot are asked of the network's DNS {dns}; addresses inside the network go outside the VPN",
 	"dns.direct_down":             "direct DNS ({addr}) is unreachable on this network ({why}) — using the network's DNS",
