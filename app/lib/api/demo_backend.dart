@@ -92,7 +92,7 @@ class DemoBackend implements Backend {
     },
     'updates': {'auto': true, 'interval_hours': 12, 'user_agent': ''},
     'app_update': {'auto': true, 'source': ''},
-    'log': {'verbose': true, 'version': 1},
+    'log': {'verbose': false, 'version': 1},
     // The proxy without TUN: the system proxy on a computer, the
     // credentials of «Прокси без VPN» on a phone (made up for the demo).
     'proxy': {'system': false, 'user': 'csdemo7', 'pass': 'Demo7Passw0rdNotReal', 'open_http': false},

@@ -6,6 +6,7 @@ import '../l10n/strings.dart';
 import '../platform/platform.dart' as platform;
 import '../state/app_state.dart';
 import 'pages/home_page.dart' show showQuickPick;
+import 'pages/logs_page.dart' show askHideSites;
 import 'shell.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -66,8 +67,10 @@ class _CheckupViewState extends State<CheckupView> {
   AppState get state => widget.state;
 
   Future<void> _send() async {
+    final hide = await askHideSites(context, state);
+    if (hide == null || !mounted) return;
     setState(() => _sending = true);
-    final path = await state.sendCheckup();
+    final path = await state.sendCheckup(hideSites: hide);
     if (!mounted) return;
     setState(() {
       _sending = false;

@@ -193,5 +193,5 @@ extension AppStateCheckup on AppState {
 
   /// «Отправить в поддержку»: the report and the journal after it, on the
   /// clipboard and as a file, as «Копировать» in the journal saves it.
-  Future<String?> sendCheckup() => copyJournal(before: checkupReport(), kind: 'check');
+  Future<String?> sendCheckup({bool hideSites = false}) => copyJournal(before: checkupReport(), kind: 'check', hideSites: hideSites);
 }

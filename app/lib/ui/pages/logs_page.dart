@@ -155,7 +155,9 @@ class _LogsPageState extends State<LogsPage> {
           ? null
           : () async {
               final s = widget.state;
-              final path = await s.copyJournal();
+              final hide = await askHideSites(context, s);
+              if (hide == null) return;
+              final path = await s.copyJournal(hideSites: hide);
               if (path == null) {
                 s.toast(tr('logs.copy.done'));
               } else if (platform.isAndroid) {
@@ -573,4 +575,16 @@ class _Line extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Before the journal is copied for support: when it names sites the user
+/// opened, asks whether to hide them. Null: the user closed the question.
+Future<bool?> askHideSites(BuildContext context, AppState state) async {
+  if (!state.journalNamesSites()) return false;
+  return askChoice<bool>(
+    context,
+    title: tr('logs.sites.title'),
+    text: tr('logs.sites.text'),
+    choices: [(false, tr('logs.sites.keep')), (true, tr('logs.sites.hide'))],
+  );
 }
