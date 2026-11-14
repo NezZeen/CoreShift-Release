@@ -785,9 +785,44 @@ func chainFailed(st supervisor.Status) error {
 	return fmt.Errorf("%w: %s", supervisor.ErrChainExhausted, strings.Join(parts, "; "))
 }
 
+// serverAnswersNote is added to the failure of a connection whose cores ran
+// and passed nothing, when the server takes a handshake from here all the
+// same. The app reads it (errors.dart, _rejected) and says that the server
+// answers and does not accept the connection: refresh the subscription.
+// Without it a key that went stale and a server that is down look alike,
+// as a VLESS server closes on a wrong UUID without a word.
+const serverAnswersNote = "the server takes a handshake from here"
+
+// serverVerdictTimeout bounds the handshake that tells them apart: a
+// failure is not reported any later than that for a server that is down.
+const serverVerdictTimeout = 3 * time.Second
+
+// withServerVerdict is err with serverAnswersNote, when err is every core
+// failing its check of the connection and the server answers directly. A
+// core that would not start, or lost its port, says nothing of the server;
+// a server over UDP has no handshake to try.
+func (s *Service) withServerVerdict(err error) error {
+	if !errors.Is(err, supervisor.ErrChainExhausted) || !strings.Contains(err.Error(), "health check failed") {
+		return err
+	}
+	s.mu.Lock()
+	n, has := s.lastNode, s.hasLast
+	s.mu.Unlock()
+	if !has || overUDP(&n) || s.noNetwork() {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), serverVerdictTimeout)
+	defer cancel()
+	if !s.serverAnswers(ctx, n) {
+		return err
+	}
+	return fmt.Errorf("%w; %s", err, serverAnswersNote)
+}
+
 // fail reports a connection that failed. The state event carries the
 // error: a second event with it made the journal say it twice.
 func (s *Service) fail(err error) {
+	err = s.withServerVerdict(err)
 	// The cores' last lines are in it (proc.ExitError): what they printed
 	// of a config they refused, links and passwords too.
 	st := Status{State: Failed, TUN: s.Options().TUN, Error: redact.String(err.Error()), Since: time.Now()}
