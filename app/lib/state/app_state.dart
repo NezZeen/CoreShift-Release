@@ -381,6 +381,12 @@ class AppState extends ChangeNotifier {
   /// VPN permission, the service's first event), [shownStatus] says so.
   String? _connectAsked;
 
+  /// The subscription and the fingerprint of the server [connect] was last
+  /// given, and the fingerprint selected at that moment: until the service
+  /// tells of the new selection, the journal names the server the
+  /// connection is to, not the one selected before it (session_log.dart).
+  (String, String, String)? _connectAskedRef;
+
   /// [status] as the pages show it: «Подключение…» from the moment
   /// «Подключить» is pressed, not only once the service reports it. Only
   /// what is shown: the buttons act on [status].

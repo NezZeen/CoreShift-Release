@@ -27,7 +27,7 @@ extension AppStateSessionLog on AppState {
         s
           ..connectingAt = null
           ..connectedAt = e.time
-          ..node = selection.name
+          ..node = _sessionNode.$1
           ..core = e.core;
         return connectedText(took: took, core: e.core);
     }
@@ -44,12 +44,25 @@ extension AppStateSessionLog on AppState {
     return sessionText(lasted: lasted, down: sessionDown, up: sessionUp, node: s.node, core: s.core);
   }
 
+  /// The server the connection is to: the one [connect] was just asked for,
+  /// while the selection is still the one it was asked over, as the service
+  /// tells of the new selection only a moment after it has connected and
+  /// the line would name the server selected before; the selected one else.
+  (String, NodeView?) get _sessionNode {
+    final ref = _connectAskedRef;
+    if (ref != null && selection.fingerprint == ref.$3 && ref.$2 != ref.$3) {
+      final n = subscriptionById(ref.$1)?.nodes.where((n) => n.fingerprint == ref.$2).firstOrNull;
+      if (n != null) return (n.name, n);
+    }
+    return (selection.name, selection.node);
+  }
+
   /// «подключено за 1.4 с: «Amsterdam» · VLESS · sing-box 1.14.3 · всё через
   /// VPN, Россия напрямую · DNS через VPN, Fake-IP · IPv6»: what the
   /// connection runs with, as the settings are at the moment it connects.
   String connectedText({Duration? took, required String core}) {
     bool on(String path) => setting(path, false) == true;
-    final node = selection.node;
+    final (name, node) = _sessionNode;
     final version = info.versionOf(core);
     final route = [
       if (!on('tun')) _proxyModeName,
@@ -58,7 +71,7 @@ extension AppStateSessionLog on AppState {
     ].join(', ');
     final dns = [tr('app.session.dns'), if (on('dns.fake_ip')) tr('app.session.fakeIp')].join(', ');
     final parts = [
-      if (selection.name.isNotEmpty) tr('app.node.quoted', {'name': selection.name}),
+      if (name.isNotEmpty) tr('app.node.quoted', {'name': name}),
       if (node != null && node.protocol.isNotEmpty) _protocolName(node.protocol),
       if (core.isNotEmpty) [AppState.coreName(core), if (version.isNotEmpty) version].join(' '),
       route,
