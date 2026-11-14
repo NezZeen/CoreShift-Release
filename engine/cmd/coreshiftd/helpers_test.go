@@ -123,3 +123,34 @@ func TestFindCoresPerPlatform(t *testing.T) {
 		t.Errorf("linux-arm64 as the cores dir: %v, %v", bins, err)
 	}
 }
+
+// What lies beside mihomo (its config, a checksum, the archive) is not
+// taken for it; a plain "mihomo" wins over a release name.
+func TestFindCoresTakesOnlyMihomosExecutable(t *testing.T) {
+	for _, c := range []struct {
+		files []string
+		want  string
+	}{
+		{[]string{"mihomo", "mihomo.yaml"}, "mihomo"},
+		{[]string{"mihomo", "mihomo.sha256sum"}, "mihomo"},
+		{[]string{"mihomo-linux-amd64-v1.19.31", "mihomo-linux-amd64-v1.19.30.gz"}, "mihomo-linux-amd64-v1.19.31"},
+		{[]string{"mihomo-linux-amd64-compatible-v1.19.31", "mihomo.yml"}, "mihomo-linux-amd64-compatible-v1.19.31"},
+		{[]string{"mihomo", "mihomo-linux-amd64-v1.19.31"}, "mihomo"},
+		{[]string{"mihomo.yaml", "xray"}, ""},
+	} {
+		dir := t.TempDir()
+		for _, name := range c.files {
+			if err := os.WriteFile(filepath.Join(dir, name), nil, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		bins, _ := findCoresFor(dir, "linux")
+		got := ""
+		if p := bins[core.Mihomo]; p != "" {
+			got = filepath.Base(p)
+		}
+		if got != c.want {
+			t.Errorf("%v: mihomo = %q, want %q", c.files, got, c.want)
+		}
+	}
+}
