@@ -1,4 +1,7 @@
 import 'package:flutter/foundation.dart';
+
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -49,6 +52,17 @@ Future<void> main(List<String> args) async {
         )
         ..applyLanguage()
         ..start();
+  // The app's own errors go into the journal, which support gets; they are
+  // printed as before too.
+  final flutterError = FlutterError.onError;
+  FlutterError.onError = (d) {
+    flutterError?.call(d);
+    state.logAppError(d.exception, d.stack);
+  };
+  PlatformDispatcher.instance.onError = (e, st) {
+    state.logAppError(e, st);
+    return false;
+  };
   // Links from a panel's "add to app" button: the one CoreShift was opened
   // with, and those opened while it runs.
   platform.onLink((link) => state.offerImport(link, ImportFrom.link));

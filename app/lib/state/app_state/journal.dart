@@ -2,6 +2,20 @@ part of '../app_state.dart';
 
 /// Журнал: добавление строки с обрезкой (вывод ядер уходит первым) и очистка.
 extension AppStateJournal on AppState {
+  /// An error of the app itself (Flutter's, or one nobody caught): into the
+  /// journal with the first lines of its stack, for the copy to support.
+  /// The same error again within a few seconds (a widget failing at every
+  /// frame) is said once.
+  void logAppError(Object error, StackTrace? stack) {
+    final frames = (stack?.toString() ?? '').split('\n').where((l) => l.trim().isNotEmpty).take(6);
+    final text = [error.toString().trim(), ...frames].join('\n');
+    final now = DateTime.now();
+    final last = _lastAppError;
+    if (last != null && last.$1 == text && now.difference(last.$2) < const Duration(seconds: 5)) return;
+    _lastAppError = (text, now);
+    _log(now, tr('app.src.app'), text, LogLevel.err);
+  }
+
   /// Adds a line to the journal, in the order of time rather than of
   /// arrival: the app's own first lines (the update notice) come before the
   /// service's replay of what happened earlier. A line already there, the

@@ -11,7 +11,8 @@ enum SupportKind {
   vk('VK', Color(0xFF0077FF)),
   whatsapp('WhatsApp', Color(0xFF25D366)),
   discord('Discord', Color(0xFF5865F2)),
-  email('почта', accent),
+  // Said in words by support.tooltip.email, in the app's language.
+  email('E-mail', accent),
   other('', accent);
 
   final String name;

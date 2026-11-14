@@ -223,6 +223,9 @@ class AppState extends ChangeNotifier {
   /// Changes whenever [logs] does: the journal page filters it again only then.
   int logsRevision = 0;
 
+  /// The last error of the app in the journal and when (logAppError).
+  (String, DateTime)? _lastAppError;
+
   /// Ticks when the journal shows something new, at most a few times a
   /// second: the journal page listens to it. The cores' output (hundreds of
   /// lines a second in a verbose journal) must not rebuild the page the user

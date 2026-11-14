@@ -5,6 +5,7 @@ library;
 const eventsRu = <String, String>{
   // Journal source labels.
   'app.src.service': 'служба',
+  'app.src.app': 'приложение',
   'app.src.cores': 'ядра',
   'app.src.swap': 'автосвап',
   'app.src.failover': 'автопереход',
@@ -190,6 +191,7 @@ const eventsRu = <String, String>{
 const eventsEn = <String, String>{
   // Journal source labels.
   'app.src.service': 'service',
+  'app.src.app': 'app',
   'app.src.cores': 'cores',
   'app.src.swap': 'core swap',
   'app.src.failover': 'auto-switch',
