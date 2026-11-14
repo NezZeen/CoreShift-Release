@@ -109,7 +109,7 @@ extension AppStateEvents on AppState {
         _log(e.time, e.core, tr('app.core.failed', {'reason': AppState._reasonText(e.reason), 'error': e.error}), LogLevel.err);
         _statusSoon();
       case 'core-restart':
-        _log(e.time, e.core, tr('app.core.restarted', {'error': e.error}), LogLevel.swap);
+        _log(e.time, e.core, tr(e.reason == 'exited' ? 'app.core.restartedExited' : 'app.core.restarted', {'error': e.error}), LogLevel.swap);
         _statusSoon();
       case 'health':
         if (e.probe) break;

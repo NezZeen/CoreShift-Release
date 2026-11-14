@@ -3,8 +3,9 @@
 // For a node it builds the chain of installed cores able to run it, in
 // priority order, starts the first one and watches it. The connection is up
 // as soon as the core runs: health checks only decide whether another core
-// would do better. When the core fails to start or exits, the next core in
-// the chain takes over. When it keeps failing health checks, the other
+// would do better. When the core fails to start, the next core in the
+// chain takes over; one that exits while serving is started again a couple
+// of times, after a pause, before the next takes over. When it keeps failing health checks, the other
 // cores are tried on a spare port and the first that works takes over;
 // when none does, the connection stays as it is rather than going down,
 // since the network, not the core, is then likely at fault. After running
@@ -197,7 +198,7 @@ const (
 	// the connection stays on it.
 	EventNoBetter EventKind = "no-better"
 	EventLog      EventKind = "log" // a line of core output
-	// EventRestart: Core hung (Reason) and was started again.
+	// EventRestart: Core hung or exited (Reason) and is started again.
 	EventRestart EventKind = "core-restart"
 )
 

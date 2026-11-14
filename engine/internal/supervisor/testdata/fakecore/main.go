@@ -6,6 +6,8 @@
 //	crash-start             print an error and exit before listening
 //	crash-start-once:<file> crash-start unless <file> exists, then create it
 //	crash-after:<duration>  serve, then exit with a panic message
+//	crash-once-after:<duration>:<file>
+//	                        crash-after unless <file> exists, then create it
 //	unhealthy               accept the key but answer health checks with 503
 //	unhealthy-after:<dur>   healthy at first, 503 afterwards
 //	eof-first:<n>           close the first n health requests unanswered (EOF)
@@ -94,6 +96,17 @@ func main() {
 			fmt.Println("panic: simulated crash")
 			os.Exit(2)
 		}()
+	case "crash-once-after":
+		ds, file, _ := strings.Cut(arg, ":")
+		if _, err := os.Stat(file); err != nil {
+			os.WriteFile(file, nil, 0o600)
+			d, _ := time.ParseDuration(ds)
+			go func() {
+				time.Sleep(d)
+				fmt.Println("panic: simulated crash (once)")
+				os.Exit(2)
+			}()
+		}
 	case "hang-after":
 		hangAfter, _ = time.ParseDuration(arg)
 	case "offline-file":
