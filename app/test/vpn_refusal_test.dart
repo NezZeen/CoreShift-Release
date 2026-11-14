@@ -9,7 +9,11 @@ Future<AppState> _started(VpnConsent consent, {Future<bool> Function()? opener})
   final state = AppState(DemoBackend(), vpnConsent: () async => consent, vpnSettingsOpener: opener);
   addTearDown(state.dispose);
   state.start();
-  for (var i = 0; i < 50 && !state.loaded; i++) {
+  // Loaded, and the event stream open (the demo replays an earlier
+  // session into it, ending with the error): what the service says
+  // before that is lost, and a slow machine fails the test.
+  bool ready() => state.loaded && (state.backend is! DemoBackend || state.logs.any((l) => l.message.contains('502')));
+  for (var i = 0; i < 750 && !ready(); i++) {
     await Future.delayed(const Duration(milliseconds: 20));
   }
   return state;
