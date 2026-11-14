@@ -74,6 +74,53 @@ class _PillTab extends StatelessWidget {
   }
 }
 
+/// The pages on a phone lying on its side: a rail at the left, scrolled
+/// when even it is taller than the screen (large text).
+class _SideRail extends StatelessWidget {
+  final PageId page;
+  final ValueChanged<PageId> onPage;
+  const _SideRail({required this.page, required this.onPage});
+
+  @override
+  Widget build(BuildContext context) {
+    final index = mainPages.indexWhere((m) => m.$1 == stationOf(page));
+    final p = context.pal;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border(right: BorderSide(color: p.border)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, c) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: c.maxHeight),
+            child: IntrinsicHeight(
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.1,
+                child: NavigationRail(
+                  backgroundColor: p.bg2,
+                  labelType: NavigationRailLabelType.all,
+                  groupAlignment: 0,
+                  minWidth: 76,
+                  selectedIndex: index,
+                  onDestinationSelected: (i) => onPage(mainPages[i].$1),
+                  destinations: [
+                    for (final (_, icon, label) in mainPages)
+                      NavigationRailDestination(
+                        icon: Icon(icon),
+                        label: Text(tr(label), overflow: TextOverflow.ellipsis, maxLines: 1),
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Sidebar extends StatelessWidget {
   final AppState state;
   final PageId page;
@@ -83,48 +130,52 @@ class _Sidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
+    // Grows with the text: at twice its size the status, «Подключено»,
+    // and «Настройки» were cut to «Подклю…», «Настро…».
     return Container(
-      width: 228,
+      width: scaledWidth(context, 228, max: 330),
       decoration: BoxDecoration(
         color: p.bg2,
         border: Border(right: BorderSide(color: p.border)),
       ),
-      padding: const EdgeInsets.fromLTRB(12, 18, 12, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(6, 0, 6, 18),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const CoreShiftMark(size: 26),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Text('CoreShift', style: display(19, spacing: -.2), overflow: TextOverflow.ellipsis),
-                ),
-                const SizedBox(width: 6),
-                Tooltip(
-                  message: state.versionMismatch
-                      ? state.versionMismatchAdvice
-                      : state.version.commit.isEmpty
-                      ? tr('shell.nav.version', {'label': state.version.label})
-                      : tr('shell.nav.versionCommit', {'label': state.version.label, 'commit': state.version.commit}),
-                  child: Text(
-                    state.version.known ? state.version.version : state.info.version,
-                    style: TextStyle(color: state.versionMismatch ? p.warnInk : p.dim, fontSize: 11, fontWeight: FontWeight.w500),
+      // Scrolls in a window too short for it, so «Настройки» stays reachable.
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(12, 18, 12, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(6, 0, 6, 18),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  const CoreShiftMark(size: 26),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text('CoreShift', style: display(19, spacing: -.2), overflow: TextOverflow.ellipsis),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 6),
+                  Tooltip(
+                    message: state.versionMismatch
+                        ? state.versionMismatchAdvice
+                        : state.version.commit.isEmpty
+                        ? tr('shell.nav.version', {'label': state.version.label})
+                        : tr('shell.nav.versionCommit', {'label': state.version.label, 'commit': state.version.commit}),
+                    child: Text(
+                      state.version.known ? state.version.version : state.info.version,
+                      style: TextStyle(color: state.versionMismatch ? p.warnInk : p.dim, fontSize: 11, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          _StatusPill(state: state),
-          const SizedBox(height: 18),
-          // The pages as stations on one line.
-          for (final (i, (id, icon, label)) in mainPages.indexed)
-            _NavItem(icon: icon, label: tr(label), active: stationOf(page) == id, first: i == 0, last: i == mainPages.length - 1, onTap: () => onPage(id)),
-          const Spacer(),
-        ],
+            _StatusPill(state: state),
+            const SizedBox(height: 18),
+            // The pages as stations on one line.
+            for (final (i, (id, icon, label)) in mainPages.indexed)
+              _NavItem(icon: icon, label: tr(label), active: stationOf(page) == id, first: i == 0, last: i == mainPages.length - 1, onTap: () => onPage(id)),
+          ],
+        ),
       ),
     );
   }
@@ -184,6 +235,7 @@ class _StatusPill extends StatelessWidget {
                   text,
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: on ? p.okInk : p.text),
                   overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
                 ),
                 if (state.online && server.isNotEmpty)
                   Text(
@@ -200,7 +252,11 @@ class _StatusPill extends StatelessWidget {
             // doing nothing.
             onPressed: canToggle ? state.toggleConnect : (why == null ? null : () => state.toast(why)),
             // Green only once connected, as the button on the home page.
-            icon: Icon(Icons.power_settings_new, size: 18, color: on ? okColor : (active ? p.ink(color) : (canToggle ? p.accentInk : p.dim))),
+            icon: Icon(
+              Icons.power_settings_new,
+              size: scaledWidth(context, 18, max: 28),
+              color: on ? okColor : (active ? p.ink(color) : (canToggle ? p.accentInk : p.dim)),
+            ),
             visualDensity: VisualDensity.compact,
           ),
         ],
@@ -250,7 +306,7 @@ class _NavItemState extends State<_NavItem> {
               ),
               child: Row(
                 children: [
-                  Icon(widget.icon, size: 17, color: widget.active ? p.accentInk : fg),
+                  Icon(widget.icon, size: scaledWidth(context, 17, max: 28), color: widget.active ? p.accentInk : fg),
                   const SizedBox(width: 11),
                   Expanded(
                     child: Text(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -235,6 +236,10 @@ class _ShellState extends State<Shell> {
           ],
         );
         if (isCompact(context)) {
+          // A phone on its side: the bar would take a fifth of the little
+          // height there is; the pages go to a rail at the side.
+          final size = MediaQuery.sizeOf(context);
+          final rail = size.width > size.height && size.width >= 600;
           return Nav(
             go: (p) => setState(() => page = p),
             child: Scaffold(
@@ -242,12 +247,20 @@ class _ShellState extends State<Shell> {
                 bottom: false,
                 child: Stack(
                   children: [
-                    content,
+                    if (rail)
+                      Row(
+                        children: [
+                          _SideRail(page: page, onPage: (p) => setState(() => page = p)),
+                          Expanded(child: content),
+                        ],
+                      )
+                    else
+                      content,
                     Positioned(left: 12, right: 12, bottom: 12, child: _Toasts(state: s)),
                   ],
                 ),
               ),
-              bottomNavigationBar: _BottomNav(state: s, page: page, onPage: (p) => setState(() => page = p)),
+              bottomNavigationBar: rail ? null : _BottomNav(state: s, page: page, onPage: (p) => setState(() => page = p)),
             ),
           );
         }
