@@ -50,7 +50,7 @@ func TestServiceLogRepeatsInEnglish(t *testing.T) {
 	m := msg.New("log.repeats", "line", msg.Raw("ERROR dial tcp <адрес>: i/o timeout"), "n", 3, "period", msg.New("time.sec", "n", 30))
 	var b bytes.Buffer
 	printServiceEvent(&b, service.Event{Kind: "log", Source: "tun", Line: m.String(), Code: m.Code, Args: m.Args, Time: time.Now()}, false)
-	if !strings.Contains(b.String(), "3 more times in 30 s") {
+	if !strings.Contains(b.String(), "ERROR dial tcp <address>: i/o timeout — 3 more times in 30 s") {
 		t.Errorf("got %q", b.String())
 	}
 }

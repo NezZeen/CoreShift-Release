@@ -340,10 +340,14 @@ func said(e service.Event, text string) string {
 		return text
 	}
 	if t := (msg.Msg{Code: e.Code, Args: e.Args}).In("en"); t != e.Code {
-		return t
+		return enPlaceholders.Replace(t)
 	}
 	return text
 }
+
+// enPlaceholders are the grouper's stand-ins in English, as the app says
+// them (app/lib/l10n/engine_strings.dart).
+var enPlaceholders = strings.NewReplacer("<имя>", "<name>", "<адрес>", "<address>", "<правило>", "<rule>")
 
 // problemLine is a warning, an error or a crash of a core or the TUN
 // layer, as tidy leaves their level: what the log keeps of them without
