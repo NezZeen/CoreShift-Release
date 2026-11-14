@@ -181,6 +181,33 @@ func TestStaysWhenSwitchingIsOff(t *testing.T) {
 
 // Without internet no other server would answer: nothing moves, not even
 // in a panel's automatic selection.
+// A server found down while connected loses the figure of its last latency
+// test: the list says it does not answer instead of «1 ms».
+func TestServerFoundDownLosesItsLatency(t *testing.T) {
+	h, st, _ := switchHarness(t, plainLinks, "proxy", network(false, "1.1.1.1:443", "203.0.113.3:443"), switchServers(false))
+	sub := st.Subscriptions()[0]
+	fp := ""
+	for _, n := range sub.Nodes {
+		if n.Name == "proxy" {
+			fp = n.Fingerprint()
+		}
+	}
+	l := &h.svc.latency
+	l.mu.Lock()
+	l.results = map[string]NodeLatency{sub.ID + "/" + fp: {Subscription: sub.ID, Fingerprint: fp, Method: methodTCP, LatencyMS: 1}}
+	l.mu.Unlock()
+	events, unsubscribe := h.svc.Subscribe(false)
+	defer unsubscribe()
+	serverNotAnswering(h)
+	e := waitEvent(t, events, "latency")
+	if e.Fingerprint != fp || e.Subscription != sub.ID || e.Code != codeLatencyTimeout || e.Error == "" || e.LatencyMS != 0 {
+		t.Errorf("latency event = %+v", e)
+	}
+	if r, ok := h.svc.Latency(sub.ID, fp); !ok || r.LatencyMS != 0 || r.ErrorCode != codeLatencyTimeout || r.TestedAt.IsZero() {
+		t.Errorf("latency = %+v, %v: the server is down, its old figure must go", r, ok)
+	}
+}
+
 func TestNoSwitchWhenOffline(t *testing.T) {
 	for _, content := range []string{plainLinks, panelJSON} {
 		h, _, _ := switchHarness(t, content, "proxy", network(false))

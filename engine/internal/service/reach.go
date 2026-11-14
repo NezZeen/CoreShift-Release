@@ -208,6 +208,9 @@ func (s *Service) diagnose(gen int) {
 		s.status.Problem = string(r)
 		s.mu.Unlock()
 		s.hub.publish(Event{Kind: "server", Reason: string(r), From: n.Name}.withLine(detail))
+		if r == ReachServerDown {
+			s.noteServerDown(n)
+		}
 		s.failoverSoon(r)
 	}()
 }

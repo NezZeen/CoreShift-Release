@@ -633,6 +633,42 @@ func (p *dohPool) lookup(ctx context.Context, host string, b ping.Bind) ([]netip
 	return r.Lookup(ctx, host)
 }
 
+// noteServerDown records that the connection's server n stopped answering as
+// the result of its latency test: the list would otherwise keep the figure
+// of the last test, «1 ms» beside a server that is down, until the user
+// tests again. A test that is running has its own word to say of it.
+func (s *Service) noteServerDown(n node.Node) {
+	st := s.cfg.Store
+	if st == nil {
+		return
+	}
+	selected, _, _ := st.Selected()
+	sub, ok := subscriptionOf(st.Subscriptions(), selected.Subscription, n.Fingerprint())
+	if !ok {
+		return // a pasted link: no row of a list shows its latency
+	}
+	res := NodeLatency{
+		Subscription: sub.ID, Fingerprint: n.Fingerprint(), Method: methodTCP,
+		Error: "the server stopped answering while connected", ErrorCode: codeLatencyTimeout, TestedAt: time.Now(),
+	}
+	if overUDP(&n) {
+		res.Method = methodICMP
+	}
+	l := &s.latency
+	l.mu.Lock()
+	if l.running {
+		l.mu.Unlock()
+		return
+	}
+	if l.results == nil {
+		l.results = map[string]NodeLatency{}
+	}
+	l.results[res.Subscription+"/"+res.Fingerprint] = res
+	l.mu.Unlock()
+	s.hub.publish(Event{Kind: "latency", Subscription: res.Subscription, Fingerprint: res.Fingerprint,
+		Method: res.Method, Error: res.Error, Code: res.ErrorCode, Time: res.TestedAt})
+}
+
 // Latency returns the last test result of a node, if it was tested.
 func (s *Service) Latency(subID, fingerprint string) (NodeLatency, bool) {
 	l := &s.latency
