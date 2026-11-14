@@ -29,6 +29,14 @@ func (c Config) chain(n *node.Node) ([]core.Kind, error) {
 		}
 		return []core.Kind{k}, nil
 	}
+	if len(installed) == 0 {
+		// Not the node's fault: the cores left switched on are missing.
+		names := make([]string, len(c.Priority))
+		for i, k := range c.Priority {
+			names[i] = string(k)
+		}
+		return nil, fmt.Errorf("%w: none of the switched-on cores (%s) is installed", ErrNoCore, strings.Join(names, ", "))
+	}
 	chain := core.Compatible(n, installed)
 	if c.Fragment {
 		chain = core.WithFragment(n, chain)

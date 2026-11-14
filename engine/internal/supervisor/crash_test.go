@@ -1,6 +1,7 @@
 package supervisor
 
 import (
+	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -164,5 +165,16 @@ func TestChainWithFragment(t *testing.T) {
 	c.Mode, c.ManualCore = Manual, core.Mihomo
 	if chain, err := c.chain(&n); err != nil || !slices.Equal(chain, []core.Kind{core.Mihomo}) {
 		t.Errorf("manual mihomo: %v %v", chain, err)
+	}
+}
+
+// Only missing cores switched on: the error says so, not that the node is
+// at fault, and names them.
+func TestChainWithOnlyMissingCores(t *testing.T) {
+	n := mustNode(t, trojanLink)
+	c := Config{Binaries: map[core.Kind]string{core.Xray: "x"}, Priority: []core.Kind{core.Mihomo, core.SingBox}}.withDefaults()
+	_, err := c.chain(&n)
+	if !errors.Is(err, ErrNoCore) || err.Error() != "no installed core supports this node: none of the switched-on cores (mihomo, sing-box) is installed" {
+		t.Errorf("err = %v", err)
 	}
 }

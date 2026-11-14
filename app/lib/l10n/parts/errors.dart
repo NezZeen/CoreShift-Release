@@ -84,6 +84,7 @@ const errorsRu = <String, String>{
       'Сервер отвечает, но не принимает подключение: скорее всего, устарели настройки или ключ. Обновите подписку; если не поможет — напишите провайдеру.',
   'err.noCore': 'Этот сервер работает по протоколу, который установленные ядра не поддерживают. Выберите другой сервер или установите нужное ядро в настройках, раздел «Ядра».',
   'err.noCoreManual': 'Включено только ядро {core}, а оно не установлено. Включите другие ядра в настройках, раздел «Ядра».',
+  'err.noCoreEnabled': 'Ни одно из включённых ядер ({cores}) не установлено. Включите другие ядра или установите нужное в настройках, раздел «Ядра».',
   'err.tunStart.linux':
       'Не удалось создать сетевой адаптер VPN. Перезапустите службу coreshift (sudo systemctl restart coreshift); если не поможет — перезагрузите компьютер.',
   'err.subTemplate': 'По этой ссылке лежит шаблон панели, а не подписка. Скопируйте ссылку подписки из личного кабинета или бота провайдера.',
@@ -329,6 +330,7 @@ const errorsEn = <String, String>{
   'err.serverRejects': 'The server answers but does not accept the connection: most likely its settings or key are outdated. Refresh the subscription; if that does not help, write to your provider.',
   'err.noCore': 'This server uses a protocol the installed cores do not support. Choose another server or install the needed core in the settings, “Cores”.',
   'err.noCoreManual': 'Only the {core} core is switched on, and it is not installed. Switch other cores on in the settings, “Cores”.',
+  'err.noCoreEnabled': 'None of the switched-on cores ({cores}) is installed. Switch other cores on or install one in the settings, “Cores”.',
   'err.tunStart.linux': 'Could not create the VPN network adapter. Restart the coreshift service (sudo systemctl restart coreshift); if that does not help, restart the computer.',
   'err.subTemplate': 'This link leads to a panel template, not a subscription. Copy the subscription link from your provider’s account page or bot.',
   'err.subBroken': 'The panel sent the subscription damaged. Try refreshing later; if that does not help, write to your provider.',

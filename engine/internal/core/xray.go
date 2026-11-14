@@ -309,7 +309,6 @@ func xrayHysteriaStream(n *node.Node, sni string) (obj, error) {
 	return s, nil
 }
 
-
 func withHost(o obj, host string) obj {
 	if host != "" {
 		o["host"] = host

@@ -172,6 +172,8 @@ _Known? _human(String e) {
   // of those installed knows its protocol or transport.
   final manual = RegExp(r'no installed core supports this node: "([^"]+)" is not installed').firstMatch(e);
   if (manual != null) return _say(tr('err.noCoreManual', {'core': manual[1]}), details: true);
+  final enabled = RegExp(r'no installed core supports this node: none of the switched-on cores \(([^)]*)\) is installed').firstMatch(e);
+  if (enabled != null) return _say(tr('err.noCoreEnabled', {'cores': enabled[1]}), details: true);
   if (has('no installed core supports this node')) return _say(tr('err.noCore'), details: true);
   // Every core tried: the server did not answer, or answered and turned
   // the connection down (a REALITY key that is not the server's).
