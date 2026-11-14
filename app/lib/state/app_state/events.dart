@@ -152,7 +152,16 @@ extension AppStateEvents on AppState {
       case 'action':
         // Why the connection changes, when not by the window's buttons:
         // Android's tile and notification, "Автозапуск", the service itself.
-        _log(e.time, e.source.isEmpty ? tr('app.src.action') : e.source, e.lineText, LogLevel.info);
+        // The service names its sources in Russian: the journal says them
+        // in the app's language.
+        final source = switch (e.source) {
+          '' => tr('app.src.action'),
+          'служба' => tr('app.src.service'),
+          'обновление' => tr('state.src.update'),
+          'подписка' => tr('app.src.subs'),
+          _ => e.source,
+        };
+        _log(e.time, source, e.lineText, LogLevel.info);
       case 'error':
         // Services before 0.7.2 sent a failure twice: in the state and here.
         if (e.error == _failedWith) break;
