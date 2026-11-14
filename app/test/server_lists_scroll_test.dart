@@ -22,7 +22,13 @@ void main() {
     final state = AppState(DemoBackend());
     await tester.runAsync(() async {
       state.start();
-      for (var i = 0; i < 50 && !state.loaded; i++) {
+      // Loaded, and the event stream open: the demo replays an earlier
+      // session into it, whose last line is the error. A test that goes on
+      // before it is open loses the service's events (a new selection, a
+      // result) and fails on a slow machine. The wait is for real time and
+      // ends at once when the condition holds.
+      bool ready() => state.loaded && state.logs.any((l) => l.message.contains('502'));
+      for (var i = 0; i < 750 && !ready(); i++) {
         await Future.delayed(const Duration(milliseconds: 20));
       }
     });
@@ -93,8 +99,13 @@ void main() {
         for (var i = 0; i < 100 && state.status.state != ConnState.connected; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
-        // The daemon tells the app of the selection a moment after.
-        await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
+        // The daemon tells the app of the selection a moment after: its
+        // event comes on the real clock, the answer the app then asks for on
+        // the test's. As long as it takes, not a pause a slow machine outlasts.
+        for (var i = 0; i < 100 && cleanNodeName(state.selection.name) != 'Tokyo'; i++) {
+          await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 50)));
+          await tester.pump(const Duration(milliseconds: 100));
+        }
         await tester.pump(const Duration(seconds: 1));
         expect(state.status.state, ConnState.connected, reason: 'the pick connects');
         expect(cleanNodeName(state.status.node), 'Tokyo');

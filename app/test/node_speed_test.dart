@@ -25,7 +25,13 @@ void main() {
     final state = AppState(backend ?? DemoBackend());
     await tester.runAsync(() async {
       state.start();
-      for (var i = 0; i < 50 && !state.loaded; i++) {
+      // Loaded, and the event stream open: the demo replays an earlier
+      // session into it, whose last line is the error. A test that goes on
+      // before it is open loses the service's events (a new selection, a
+      // result) and fails on a slow machine. The wait is for real time and
+      // ends at once when the condition holds.
+      bool ready() => state.loaded && state.logs.any((l) => l.message.contains('502'));
+      for (var i = 0; i < 750 && !ready(); i++) {
         await Future.delayed(const Duration(milliseconds: 20));
       }
     });
