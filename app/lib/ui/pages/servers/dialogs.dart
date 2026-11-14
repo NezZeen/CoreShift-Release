@@ -133,46 +133,62 @@ class _AddDialogState extends State<_AddDialog> {
         width: 520,
         child: Padding(
           padding: EdgeInsets.all(compact ? 18 : 22),
+          // The form scrolls and the buttons stay under it: a phone on its
+          // side, or one with the keyboard open, has 350 px of height, and
+          // «Добавить» was under the edge.
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(tr('servers.add'), style: dialogTitle),
-              const SizedBox(height: 4),
-              Text(platform.canScanQr ? tr('servers.add.info_scan') : tr('servers.add.info'), style: TextStyle(fontSize: 12, color: p.muted)),
-              const SizedBox(height: 14),
-              Text(tr('servers.add.link'), style: label),
-              const SizedBox(height: 6),
-              TextField(
-                controller: source,
-                autofocus: true,
-                minLines: 3,
-                maxLines: 6,
-                style: const TextStyle(fontFamily: monoFont, fontFamilyFallback: monoFallback, fontSize: 12.5),
-                decoration: InputDecoration(hintText: tr('servers.add.link_hint')),
-              ),
-              const SizedBox(height: 8),
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 18),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (error != null) ...[const Icon(Icons.error_outline, size: 15, color: errColor), const SizedBox(width: 6)],
-                    if (error == null && warn) ...[Icon(Icons.warning_amber_rounded, size: 15, color: p.ink(warnColor)), const SizedBox(width: 6)],
-                    Expanded(
-                      child: Text(error ?? detected, style: TextStyle(fontSize: 12, color: error != null ? errColor : (warn ? p.ink(warnColor) : p.muted))),
-                    ),
-                  ],
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(tr('servers.add'), style: dialogTitle),
+                      const SizedBox(height: 4),
+                      Text(platform.canScanQr ? tr('servers.add.info_scan') : tr('servers.add.info'), style: TextStyle(fontSize: 12, color: p.muted)),
+                      const SizedBox(height: 14),
+                      Text(tr('servers.add.link'), style: label),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: source,
+                        autofocus: true,
+                        minLines: 3,
+                        maxLines: 6,
+                        style: const TextStyle(fontFamily: monoFont, fontFamilyFallback: monoFallback, fontSize: 12.5),
+                        decoration: InputDecoration(hintText: tr('servers.add.link_hint')),
+                      ),
+                      const SizedBox(height: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 18),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (error != null) ...[const Icon(Icons.error_outline, size: 15, color: errColor), const SizedBox(width: 6)],
+                            if (error == null && warn) ...[Icon(Icons.warning_amber_rounded, size: 15, color: p.ink(warnColor)), const SizedBox(width: 6)],
+                            Expanded(
+                              child: Text(
+                                error ?? detected,
+                                style: TextStyle(fontSize: 12, color: error != null ? errColor : (warn ? p.ink(warnColor) : p.muted)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(tr('servers.add.name'), style: label),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: name,
+                        style: const TextStyle(fontSize: 13),
+                        decoration: InputDecoration(hintText: tr('servers.add.name_hint')),
+                        onSubmitted: (_) => _submit(),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(tr('servers.add.name'), style: label),
-              const SizedBox(height: 6),
-              TextField(
-                controller: name,
-                style: const TextStyle(fontSize: 13),
-                decoration: InputDecoration(hintText: tr('servers.add.name_hint')),
-                onSubmitted: (_) => _submit(),
               ),
               const SizedBox(height: 20),
               Row(
@@ -189,10 +205,19 @@ class _AddDialogState extends State<_AddDialog> {
                   ),
                   if (platform.canScanQr)
                     Btn(tooltip: tr('servers.add.scan_tip'), icon: Icons.qr_code_scanner, kind: BtnKind.ghost, onPressed: busy ? null : _scan),
-                  const Spacer(),
-                  Btn(label: tr('servers.cancel'), onPressed: busy ? null : () => Navigator.pop(context)),
                   const SizedBox(width: 8),
-                  Btn(label: tr('servers.add.short'), kind: BtnKind.primary, loading: busy, onPressed: source.text.trim().isEmpty ? null : _submit),
+                  // With large text the two go one under the other.
+                  Expanded(
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        Btn(label: tr('servers.cancel'), onPressed: busy ? null : () => Navigator.pop(context)),
+                        Btn(label: tr('servers.add.short'), kind: BtnKind.primary, loading: busy, onPressed: source.text.trim().isEmpty ? null : _submit),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -222,7 +247,7 @@ Future<void> showSubscriptionQr(BuildContext context, Subscription sub, String u
         insetPadding: compact ? const EdgeInsets.symmetric(horizontal: 14, vertical: 24) : null,
         child: SizedBox(
           width: 380,
-          child: Padding(
+          child: SingleChildScrollView(
             padding: EdgeInsets.all(compact ? 18 : 22),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -268,7 +293,7 @@ Future<String?> _askText(BuildContext context, String title, String initial) {
     builder: (context) => Dialog(
       child: SizedBox(
         width: 420,
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(22),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -302,7 +327,7 @@ Future<bool> _confirm(BuildContext context, String title, String text) async {
     builder: (context) => Dialog(
       child: SizedBox(
         width: 420,
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(22),
           child: Column(
             mainAxisSize: MainAxisSize.min,

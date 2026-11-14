@@ -405,33 +405,49 @@ class _FirstRunWizardState extends State<FirstRunWizard> with WidgetsBindingObse
           ),
         const SizedBox(width: 6),
         Expanded(
-          child: Text(WizardStrings.stepOf(step.index + 1, _steps.length), style: TextStyle(fontSize: 12, color: p.muted)),
+          child: Text(
+            WizardStrings.stepOf(step.index + 1, _steps.length),
+            style: TextStyle(fontSize: 12, color: p.muted),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
-        if (step != _Step.done) Btn(label: WizardStrings.skip, kind: BtnKind.ghost, small: true, onPressed: _skip),
+        // In large type it shares the width with the step, not runs off it.
+        if (step != _Step.done)
+          Flexible(
+            child: Btn(label: WizardStrings.skip, kind: BtnKind.ghost, small: true, onPressed: _skip),
+          ),
       ],
     );
-    final footer = Row(
+    // «Назад» in words on a phone too: an arrow alone stayed 22 px while
+    // the text beside it grew. In large type the buttons go one under the
+    // other rather than off the edge.
+    final footer = OverflowBar(
+      alignment: MainAxisAlignment.spaceBetween,
+      overflowAlignment: OverflowBarAlignment.end,
+      spacing: 8,
+      overflowSpacing: 8,
       children: [
-        if (step != _Step.welcome)
-          Btn(
-            label: compact ? null : WizardStrings.back,
-            tooltip: compact ? WizardStrings.back : null,
-            icon: Icons.arrow_back,
-            onPressed: _busy ? null : _back,
-          ),
-        const Spacer(),
-        if (step == _Step.done) ...[Btn(label: WizardStrings.doneLater, onPressed: _skip), const SizedBox(width: 8)],
-        Btn(
-          label: switch (step) {
-            _Step.welcome => WizardStrings.welcomeStart,
-            _Step.add => WizardStrings.addSubmit,
-            _Step.done => WizardStrings.doneConnect,
-            _ => WizardStrings.next,
-          },
-          icon: step == _Step.done ? Icons.power_settings_new : null,
-          kind: BtnKind.primary,
-          loading: _busy,
-          onPressed: primary,
+        if (step != _Step.welcome) Btn(label: WizardStrings.back, icon: Icons.arrow_back, onPressed: _busy ? null : _back) else const SizedBox.shrink(),
+        OverflowBar(
+          spacing: 8,
+          overflowSpacing: 8,
+          overflowAlignment: OverflowBarAlignment.end,
+          children: [
+            if (step == _Step.done) Btn(label: WizardStrings.doneLater, onPressed: _skip),
+            Btn(
+              label: switch (step) {
+                _Step.welcome => WizardStrings.welcomeStart,
+                _Step.add => WizardStrings.addSubmit,
+                _Step.done => WizardStrings.doneConnect,
+                _ => WizardStrings.next,
+              },
+              icon: step == _Step.done ? Icons.power_settings_new : null,
+              kind: BtnKind.primary,
+              loading: _busy,
+              onPressed: primary,
+            ),
+          ],
         ),
       ],
     );
