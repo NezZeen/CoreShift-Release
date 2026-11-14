@@ -78,6 +78,10 @@ void main() {
         line: 'WARN [TCP] dial proxy 192.168.1.5:51234 --> secret-forum.example:443 error: trojan password=SuperSecretPass123 rejected',
       ),
     );
+    state.subscriptions = [
+      Subscription.fromJson({'id': 's1', 'name': 'Panel', 'url': 'https://panel.example.com/api/sub/AbCdEfTOKEN123456', 'nodes': []}),
+    ];
+    state.injectEvent(Event(time: t0, kind: 'log', source: 'sing-box', line: 'ERROR fetch https://panel.example.com/api/sub/AbCdEfTOKEN123456 failed'));
     expect(state.journalNamesSites(), isTrue);
     final open = state.journalForSupport().join('\n');
     expect(open, contains('secret-forum.example:443'));
@@ -86,5 +90,7 @@ void main() {
     expect(hidden, isNot(contains('secret-forum')));
     expect(hidden, contains('<site>:443'));
     expect(hidden, contains('192.168.1.5:51234'));
+    // The subscription's panel is no site the user opened.
+    expect(hidden, contains('https://panel.example.com/… failed'));
   });
 }
