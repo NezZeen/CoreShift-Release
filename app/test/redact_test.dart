@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coreshift/api/demo_backend.dart';
@@ -6,30 +8,29 @@ import 'package:coreshift/state/app_state.dart';
 import 'package:coreshift/state/redact.dart';
 
 void main() {
-  test('links and user IDs are hidden', () {
-    final cases = {
-      'invalid user 11111111-2222-3333-4444-555555555555': 'invalid user <uuid>',
-      'GET https://sub.example.com/api/sub/AbCdEf123456789?flag=1 failed': 'GET https://… failed',
-      'import vless://11111111-2222-3333-4444-555555555555@203.0.113.5:443?security=reality': 'import vless://…',
-    };
-    cases.forEach((input, want) => expect(redactForSupport(input), want, reason: input));
+  // The engine's table (engine/internal/redact): the copy and the service
+  // hide the same.
+  final probes = [
+    for (final line in File('../engine/internal/redact/testdata/probes.tsv').readAsLinesSync())
+      if (line.isNotEmpty && !line.startsWith('#')) line.split('\t'),
+  ];
+
+  test('the engine\'s probes: secrets hidden, what explains a failure kept', () {
+    expect(probes.length, greaterThan(20));
+    for (final p in probes) {
+      final want = p[1] == '=' ? p[0] : p[1];
+      expect(redactForSupport(p[0]), want, reason: p[0]);
+      expect(redactForSupport(want), want, reason: 'twice: $want');
+    }
   });
 
-  test('sites, addresses and what explains a failure stay', () {
-    for (final line in [
-      'ERROR [74448989 5.3s] connection: open connection to www.example.org:443 using outbound/socks[proxy]: i/o timeout',
-      'dns: lookup failed for tracker.example.net: context deadline exceeded',
-      'fetch subscription: dial tcp: lookup panel.example.com on 127.0.0.53:53: no such host',
-      'proxy/vless/outbound: failed to dial to tcp:203.0.113.5:443 > i/o timeout',
-      'dial [2001:db8:85a3::8a2e:370:7334]:443: refused',
-      '2026/10/03 12:26:51.000000 [Warning] transport/internet/splithttp: slow response',
-      'inbound/tun[tun-in]: connection from 172.19.0.1:50312 to 198.18.0.7:443',
-      'listen tcp 127.0.0.1:17890: bind: address already in use',
-      'panic: runtime error\n\t/build/sing-box/route/conn.go:123 +0x1f',
-      'Xray 26.3.27 (go1.26.1 windows/amd64), router 192.168.1.1, 10.8.0.1, 100.64.0.1',
-    ]) {
-      expect(redactForSupport(line), line);
-    }
+  test('sites are hidden on request, the server and file names stay', () {
+    expect(
+      hideSites('open connection to my-bank.example.ru:443 via vpn.example.net:443 (conn.go:12)', ['vpn.example.net']),
+      'open connection to <site>:443 via vpn.example.net:443 (conn.go:12)',
+    );
+    expect(namesSite('dial tcp 203.0.113.9:443: i/o timeout'), isFalse);
+    expect(namesSite('inbound connection to private-clinic.example:443'), isTrue);
   });
 
   test('the copied journal is redacted, the page is not', () {
@@ -39,7 +40,7 @@ void main() {
     state.injectEvent(Event(time: t0, kind: 'state', state: 'connected', core: 'xray'));
     state.injectEvent(Event(time: t0, kind: 'log', source: 'tun', line: 'ERROR fetch https://panel.example/sub/SecretToken42: refused'));
     final copy = state.journalForSupport().join('\n');
-    expect(copy, contains('https://…'));
+    expect(copy, contains('https://panel.example/…'));
     expect(copy, isNot(contains('SecretToken42')));
     expect(state.logs.any((l) => l.message.contains('SecretToken42')), isTrue);
   });
