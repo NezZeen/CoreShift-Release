@@ -39,24 +39,23 @@ class _TrafficRow extends StatelessWidget {
     final total = week.fold<int>(0, (n, d) => n + d.total);
     return _ToolRow(
       icon: Icons.bar_chart,
-      title: Row(
-        mainAxisSize: MainAxisSize.min,
+      // The figures go under the title when the two do not fit a line.
+      title: Wrap(
+        spacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(tr('home.traffic.title'), style: const TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(width: 10),
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.south, size: 13, color: okColor),
-                  Text(' ${formatBytes(today.down)}  ', style: figures(15)),
-                  const Icon(Icons.north, size: 13, color: accent),
-                  Text(' ${formatBytes(today.up)}', style: figures(15)),
-                ],
-              ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.south, size: 13, color: okColor),
+                Text(' ${formatBytes(today.down)}  ', style: figures(15)),
+                const Icon(Icons.north, size: 13, color: accent),
+                Text(' ${formatBytes(today.up)}', style: figures(15)),
+              ],
             ),
           ),
         ],
@@ -103,6 +102,7 @@ class _TrafficChartState extends State<_TrafficChart> {
             mini: widget.mini,
             dayLabel: days.length <= 7 ? (d) => tr(_weekdays[d.weekday - 1]) : (d) => '${d.day}',
             base: Theme.of(context).textTheme.bodySmall ?? const TextStyle(),
+            scaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.8),
           ),
           size: Size.infinite,
         );
@@ -144,11 +144,23 @@ class _ChartPainter extends CustomPainter {
 
   /// The page's text style, so the labels use its font.
   final TextStyle base;
-  _ChartPainter(this.days, {required this.picked, required this.grid, required this.label, required this.mini, required this.dayLabel, required this.base});
+
+  /// The user's text size, so the days' names grow with the page's text.
+  final TextScaler scaler;
+  _ChartPainter(
+    this.days, {
+    required this.picked,
+    required this.grid,
+    required this.label,
+    required this.mini,
+    required this.dayLabel,
+    required this.base,
+    this.scaler = TextScaler.noScaling,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final labelH = mini ? 0.0 : 16.0;
+    final labelH = mini ? 0.0 : scaler.scale(10) + 6;
     final h = size.height - labelH;
     final peak = days.fold<int>(0, (m, d) => max(m, d.total));
     final maxV = max(peak, 1 << 20).toDouble(); // at least 1 MB tall
@@ -190,6 +202,7 @@ class _ChartPainter extends CustomPainter {
             style: base.copyWith(color: label, fontSize: 10, fontWeight: today || picked == i ? FontWeight.w700 : FontWeight.w400),
           ),
           textDirection: TextDirection.ltr,
+          textScaler: scaler,
         )..layout();
         tp.paint(canvas, Offset(x + bw / 2 - tp.width / 2, h + 3));
       }

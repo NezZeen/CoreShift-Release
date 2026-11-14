@@ -94,7 +94,9 @@ class HomePage extends StatelessWidget {
         );
         return PageFrame(
           children: [
-            SizedBox(height: max(0, (c.maxHeight - (wide ? 640 : 940) - (warning ? 70 : 0) - announced * 150) / 2)),
+            // A little air above on a tall window, no more: centred, the page
+            // stood 170 px lower than the others on a 1080 px monitor.
+            SizedBox(height: min(48, max(0, (c.maxHeight - (wide ? 640 : 940) - (warning ? 70 : 0) - announced * 150) / 2))),
             Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: wide ? 1040 : 600),

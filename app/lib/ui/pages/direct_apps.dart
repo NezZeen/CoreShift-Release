@@ -151,7 +151,9 @@ class _AppsPanelState extends State<AppsPanel> {
                       children: [
                         Icon(Icons.web_asset, size: 14, color: p.muted),
                         const SizedBox(width: 6),
-                        Text(a, style: const TextStyle(fontSize: 13)),
+                        Flexible(
+                          child: Text(a, style: const TextStyle(fontSize: 13), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        ),
                         const SizedBox(width: 2),
                         Tooltip(
                           message: widget.removeTip,

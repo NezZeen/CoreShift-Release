@@ -40,7 +40,8 @@ class Btn extends StatelessWidget {
       BtnKind.danger => (Colors.transparent, errColor, errColor.withValues(alpha: .55)),
       BtnKind.normal => (p.surface2, p.text, p.border2),
     };
-    final iconSize = small ? 14.0 : 16.0;
+    // The icon grows with the words beside it.
+    final iconSize = scaledWidth(context, small ? 14.0 : 16.0, max: small ? 22 : 26);
     Widget content = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -96,55 +97,73 @@ class Seg<T> extends StatelessWidget {
 
   const Seg({super.key, required this.options, required this.value, this.onChanged, this.disabled = const {}, this.tooltips = const {}});
 
+  TextStyle _style(Palette p, T v) =>
+      TextStyle(fontSize: 13, fontWeight: v == value ? FontWeight.w600 : FontWeight.w500, color: v == value ? p.bg : (disabled.contains(v) ? p.dim : p.muted));
+
+  /// The width the options take in a row at the user's text size.
+  double _rowWidth(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    var w = 3.0 * 2 + 2;
+    for (final (_, label) in options) {
+      final tp = TextPainter(
+        text: TextSpan(
+          text: label,
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      w += tp.width + 13 * 2 + 2;
+      tp.dispose();
+    }
+    return w;
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final seg = Container(
+    Widget option(T v, String label, {required bool column}) {
+      final on = v == value;
+      final off = disabled.contains(v) || onChanged == null;
+      Widget b = MouseRegion(
+        cursor: off ? SystemMouseCursors.basic : SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: off || on ? null : () => onChanged!(v),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            margin: column ? const EdgeInsets.symmetric(vertical: 1) : const EdgeInsets.symmetric(horizontal: 1),
+            padding: EdgeInsets.symmetric(horizontal: 13, vertical: column ? 8 : 6),
+            // The chosen option is lit: the panel's ink as its fill.
+            decoration: BoxDecoration(color: on ? p.text : Colors.transparent, borderRadius: BorderRadius.circular(column ? 11 : 99)),
+            child: Text(label, style: _style(p, v)),
+          ),
+        ),
+      );
+      final tip = tooltips[v];
+      return tip == null ? b : Tooltip(message: tip, child: b);
+    }
+
+    Widget box({required bool column}) => Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: p.bg2,
-        borderRadius: BorderRadius.circular(99),
+        borderRadius: BorderRadius.circular(column ? 14 : 99),
         border: Border.all(color: p.border),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final (v, label) in options)
-            Builder(
-              builder: (context) {
-                final on = v == value;
-                final off = disabled.contains(v) || onChanged == null;
-                Widget b = MouseRegion(
-                  cursor: off ? SystemMouseCursors.basic : SystemMouseCursors.click,
-                  child: GestureDetector(
-                    onTap: off || on ? null : () => onChanged!(v),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      margin: const EdgeInsets.symmetric(horizontal: 1),
-                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
-                      // The chosen option is lit: the panel's ink as its fill.
-                      decoration: BoxDecoration(color: on ? p.text : Colors.transparent, borderRadius: BorderRadius.circular(99)),
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: on ? FontWeight.w600 : FontWeight.w500,
-                          color: on ? p.bg : (disabled.contains(v) ? p.dim : p.muted),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-                final tip = tooltips[v];
-                return tip == null ? b : Tooltip(message: tip, child: b);
-              },
-            ),
-        ],
-      ),
+      child: column
+          ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final (v, label) in options) option(v, label, column: true)])
+          : Row(mainAxisSize: MainAxisSize.min, children: [for (final (v, label) in options) option(v, label, column: false)]),
     );
-    // Too wide for a phone: it scrolls sideways rather than overflowing.
+    // Too wide for a phone, or in large type: the options go one under the
+    // other. Cut by the screen's edge, «Как в системе» and the second mode
+    // of the rules were not seen, nor that the row scrolled.
     return LayoutBuilder(
-      builder: (context, c) => c.hasBoundedWidth ? SingleChildScrollView(scrollDirection: Axis.horizontal, child: seg) : seg,
+      builder: (context, c) {
+        if (!c.hasBoundedWidth) return box(column: false);
+        if (_rowWidth(context) > c.maxWidth) return box(column: true);
+        return SingleChildScrollView(scrollDirection: Axis.horizontal, child: box(column: false));
+      },
     );
   }
 }

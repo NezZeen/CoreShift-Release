@@ -92,8 +92,9 @@ class SettingRow extends StatelessWidget {
               children: [
                 text,
                 const SizedBox(height: 10),
-                // A field takes the whole width, so an address is seen whole.
-                if (t is SavingField)
+                // A field takes the whole width, so an address is seen whole;
+                // a segmented control has it to tell whether it fits a row.
+                if (t is SavingField || t is Seg)
                   t
                 else
                   Align(
@@ -155,7 +156,7 @@ class InfoIcon extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Icon(Icons.info_outline, size: 15, color: p.dim),
+        child: Icon(Icons.info_outline, size: scaledWidth(context, 15, max: 26), color: p.dim),
       ),
     );
   }
