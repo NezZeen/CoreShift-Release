@@ -29,6 +29,10 @@ func (s *Supervisor) run(ctx context.Context, n node.Node, serverAddr string, ch
 	restarted := map[core.Kind]time.Time{} // the last restart of a hung core
 	crashes := map[core.Kind][]time.Time{} // the recent restarts of a core that exited
 	var delay time.Duration                // before the next start: a core that just crashed
+	// A primary core taken back (ReturnToPrimaryAfter) that soon fails
+	// again makes the next return wait twice as long (returnBackoff).
+	var returnedAt time.Time
+	backoff := 0
 	var prev core.Kind
 	var prevReason Reason
 	// next is the core to start next whatever failed says: one already
@@ -85,11 +89,20 @@ func (s *Supervisor) run(ctx context.Context, n node.Node, serverAddr string, ch
 		signal(nil)
 		restartDone(nil)
 
-		reason, alt, err := s.monitor(ctx, p, n, serverAddr, chain, failed)
+		reason, alt, err := s.monitor(ctx, p, n, serverAddr, chain, failed, s.returnAfter(backoff))
 		// Connections to it are closed before it stops: their clients learn
 		// at once, and new ones wait for the next core.
 		s.serve(nil)
 		p.stop()
+		if !returnedAt.IsZero() && reason != "" && reason != ReasonRestart {
+			// The primary, taken back, failed: whether soon after decides
+			// how long the next return waits.
+			backoff = returnBackoff(backoff, time.Since(returnedAt), s.returnStable())
+			returnedAt = time.Time{}
+		}
+		if reason == ReasonReturn {
+			returnedAt = time.Now()
+		}
 		switch reason {
 		case "":
 			s.setState(Idle, "")
@@ -157,6 +170,33 @@ func crashRestart(crashes map[core.Kind][]time.Time, k core.Kind, now time.Time)
 	crashes[k] = append(recent, now)
 	return crashRestartDelay << len(recent), true
 }
+
+// maxReturnBackoff caps the doubling of the wait before a return to the
+// primary core: 16 times ReturnToPrimaryAfter, nearly three hours with the
+// default ten minutes.
+const maxReturnBackoff = 4
+
+// returnBackoff is the new doubling of the wait before a return to the
+// primary core, after the primary taken back last time failed when it had
+// run for ran: a primary that crashed or stopped passing its checks soon
+// after (within stable) waits twice as long, as its returns tore every
+// connection down twice each time; one that had run for long starts over.
+func returnBackoff(backoff int, ran, stable time.Duration) int {
+	if ran >= stable {
+		return 0
+	}
+	return min(backoff+1, maxReturnBackoff)
+}
+
+// returnAfter is how long a backup core serves before the primary is tried
+// again, doubled backoff times.
+func (s *Supervisor) returnAfter(backoff int) time.Duration {
+	return s.cfg.ReturnToPrimaryAfter << backoff
+}
+
+// returnStable is how long a primary core taken back must run for its next
+// failure not to count against returning.
+func (s *Supervisor) returnStable() time.Duration { return 3 * s.cfg.ReturnToPrimaryAfter }
 
 func firstNotFailed(chain []core.Kind, failed map[core.Kind]error) (core.Kind, bool) {
 	for _, k := range chain {

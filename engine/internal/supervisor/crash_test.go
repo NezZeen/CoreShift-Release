@@ -110,3 +110,43 @@ func TestCrashRestartBudget(t *testing.T) {
 		t.Errorf("after the window: %v %v", d, ok)
 	}
 }
+
+// A primary core that passes its probe and crashes soon after is taken
+// back less and less often, not every ReturnToPrimaryAfter for ever.
+func TestFlappingPrimaryReturnsLessOften(t *testing.T) {
+	t.Setenv("FAKECORE_XRAY", "crash-after:600ms")
+	const after = 300 * time.Millisecond
+	h := newHarness(t, func(c *Config) { c.ReturnToPrimaryAfter = after })
+	connect(t, h, trojanLink)
+	var left time.Time
+	var gaps []time.Duration
+	for len(gaps) < 3 {
+		e := h.waitFor(t, "a swap", 20*time.Second, func(e Event) bool { return e.Kind == EventSwap })
+		switch {
+		case e.Core == core.SingBox && e.From == core.Xray:
+			left = e.Time
+		case e.Core == core.Xray && e.Reason == ReasonReturn && !left.IsZero():
+			gaps = append(gaps, e.Time.Sub(left))
+		}
+	}
+	// The first return is the first: after ReturnToPrimaryAfter.
+	for i, g := range gaps {
+		if want := after << i; g < want {
+			t.Errorf("return %d came %v after the primary failed, want at least %v (all: %v)", i+1, g, want, gaps)
+		}
+	}
+}
+
+func TestReturnBackoff(t *testing.T) {
+	const stable = 30 * time.Minute
+	b := 0
+	for i := 1; i <= maxReturnBackoff+2; i++ {
+		b = returnBackoff(b, time.Minute, stable)
+		if want := min(i, maxReturnBackoff); b != want {
+			t.Fatalf("after %d quick failures: %d, want %d", i, b, want)
+		}
+	}
+	if b = returnBackoff(b, stable, stable); b != 0 {
+		t.Errorf("after a long run: %d", b)
+	}
+}
