@@ -194,21 +194,34 @@ func (h *hub) clearTraffic() {
 	h.mu.Unlock()
 }
 
+// mergeByTime sends the events of lists, each in time order, in the order
+// of their times; at the same time the earlier list goes first.
+func mergeByTime(ch chan<- Event, lists ...[]Event) {
+	at := make([]int, len(lists))
+	for {
+		best := -1
+		for i, l := range lists {
+			if at[i] < len(l) && (best < 0 || l[at[i]].Time.Before(lists[best][at[best]].Time)) {
+				best = i
+			}
+		}
+		if best < 0 {
+			return
+		}
+		ch <- lists[best][at[best]]
+		at[best]++
+	}
+}
+
 // subscribe returns a channel of new events, optionally preceded by the
 // recent ones, and a function that unsubscribes.
 func (h *hub) subscribe(replay bool) (<-chan Event, func()) {
 	ch := make(chan Event, 256+hubReplay+trafficKeep+logsKeep)
 	h.mu.Lock()
 	if replay {
-		for _, e := range h.recent {
-			ch <- e
-		}
-		for _, e := range h.logs {
-			ch <- e
-		}
-		for _, e := range h.traffic {
-			ch <- e
-		}
+		// The three are kept apart, each in its order; a late joiner gets
+		// them as they happened.
+		mergeByTime(ch, h.recent, h.logs, h.traffic)
 	}
 	h.subs[ch] = struct{}{}
 	h.mu.Unlock()
