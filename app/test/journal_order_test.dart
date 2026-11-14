@@ -170,6 +170,27 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
+  testWidgets('the service\'s own words after an error stay folded until asked for', (tester) async {
+    final state = await pumpJournal(tester, AppState(DemoBackend()));
+    const raw = 'every compatible core failed: xray: health check failed: Get "http://cp.example/": EOF';
+    state.injectEvent(Event(time: DateTime.now(), kind: 'error', error: raw));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    // The journal and its copy for support keep the whole line.
+    expect(state.logs.any((l) => l.message.contains(raw)), isTrue);
+    expect(state.journalForSupport().any((l) => l.contains('xray: health check failed')), isTrue);
+    expect(find.textContaining('health check failed'), findsNothing);
+    expect(find.text('Подробности'), findsOneWidget);
+    await tester.tap(find.text('Подробности'));
+    await tester.pump();
+    expect(find.textContaining('health check failed'), findsOneWidget);
+    await tester.tap(find.text('Скрыть подробности'));
+    await tester.pump();
+    expect(find.textContaining('health check failed'), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+  });
+
   test('an error of the app goes into the journal, once while it repeats', () {
     final state = AppState(DemoBackend());
     addTearDown(state.dispose);
