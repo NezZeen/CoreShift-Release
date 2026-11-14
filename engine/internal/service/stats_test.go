@@ -82,3 +82,31 @@ func TestTrafficIsCountedPerDay(t *testing.T) {
 		t.Errorf("totals not saved: %v", err)
 	}
 }
+
+// The day's traffic is on disk when Disconnect returns: the traffic watcher
+// is waited for, not left to write after the connection (and the test) ended.
+func TestTrafficSavedByDisconnect(t *testing.T) {
+	h := newHarness(t, nil)
+	if err := h.connect(t, trojanLink); err != nil {
+		t.Fatal(err)
+	}
+	stop := h.browse(t)
+	deadline := time.After(10 * time.Second)
+	for counted := false; !counted; {
+		select {
+		case e := <-h.events:
+			counted = e.Kind == kindTraffic && e.DownRate > 0
+		case <-deadline:
+			t.Fatal("no traffic counted")
+		}
+	}
+	stop()
+	h.svc.Disconnect()
+	if h.svc.trafficDone != nil {
+		t.Error("the traffic watcher outlived the connection")
+	}
+	path := filepath.Join(h.svc.cfg.DataDir, "traffic.json")
+	if d := openStats(path).report(time.Now(), 1).Days; len(d) != 1 || d[0].Down <= 0 {
+		t.Errorf("saved by Disconnect: %+v", d)
+	}
+}

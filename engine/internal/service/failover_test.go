@@ -137,7 +137,25 @@ func switchHarness(t *testing.T, content, first string, mutate ...func(*Config, 
 		t.Fatal(err)
 	}
 	h.waitState(t, Connected, 10*time.Second)
+	firstHealthCheck(t, h)
 	return h, st, sub
+}
+
+// firstHealthCheck waits for the supervisor's own first check of the fresh
+// core, which comes right away whatever the interval. It passes (the fake
+// core answers), and a pass clears the server's problem: a test that
+// reports the server down itself must do so after it, not race it.
+func firstHealthCheck(t *testing.T, h *harness) {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); h.svc.healthOK.Load() == 0; {
+		if time.Now().After(deadline) {
+			t.Fatalf("no health check passed; status %+v", h.svc.Status())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	// healthOK is stored as the handler starts; the rest of it (clearing
+	// the problem) takes microseconds.
+	time.Sleep(50 * time.Millisecond)
 }
 
 // serverNotAnswering is what the supervisor reports when the connection

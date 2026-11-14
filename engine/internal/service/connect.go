@@ -183,7 +183,12 @@ func (s *Service) connectNode(ctx context.Context, n node.Node, mayKeep bool) er
 	}
 	pingCtx, stop := context.WithCancel(context.Background())
 	s.stopPing = stop
-	go s.watchTraffic(pingCtx)
+	traffic := make(chan struct{})
+	s.trafficDone = traffic
+	go func() {
+		defer close(traffic)
+		s.watchTraffic(pingCtx)
+	}()
 	go s.watchNet(pingCtx, res.gen)
 	s.mu.Lock()
 	autoDNS := s.autoDNS
@@ -640,6 +645,13 @@ func (s *Service) stopLocked() {
 	if s.stopPing != nil {
 		s.stopPing()
 		s.stopPing = nil
+	}
+	if s.trafficDone != nil {
+		// Its last count reaches the disk before the connection is over:
+		// a service stopped right after would lose up to statsFlushEvery
+		// of it, and nothing writes in the data directory afterwards.
+		<-s.trafficDone
+		s.trafficDone = nil
 	}
 	s.hub.clearTraffic()
 	if err := s.cfg.guard.Revert(context.Background()); err != nil {
