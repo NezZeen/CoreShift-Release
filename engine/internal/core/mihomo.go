@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 
@@ -100,7 +101,7 @@ func mihomoProxy(n *node.Node, o Options) (obj, error) {
 		p["password"] = n.Password
 		if h := n.Hysteria2; h != nil {
 			if h.Obfs != "" {
-				p["obfs"] = h.Obfs
+				p["obfs"] = strings.ToLower(h.Obfs)
 				p["obfs-password"] = h.ObfsPassword
 			}
 			if h.UpMbps > 0 {
@@ -110,7 +111,11 @@ func mihomoProxy(n *node.Node, o Options) (obj, error) {
 				p["down"] = h.DownMbps
 			}
 			if h.Ports != "" {
-				p["ports"] = h.Ports
+				ports, err := node.NormalizePorts(h.Ports)
+				if err != nil {
+					return nil, fmt.Errorf("mihomo: hysteria2 %w", err)
+				}
+				p["ports"] = ports
 			}
 		}
 	case node.TUIC:
