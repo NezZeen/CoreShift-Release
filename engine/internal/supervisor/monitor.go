@@ -75,13 +75,13 @@ const startRetry = time.Second
 
 // monitor watches the running core and returns why it must be replaced, or
 // "" when ctx is cancelled. For ReasonHealth it also returns the core that
-// passed its check on the spare port.
-func (s *Supervisor) monitor(ctx context.Context, p *process, n node.Node, serverAddr string, chain []core.Kind, failed map[core.Kind]error) (Reason, core.Kind, error) {
+// passed its check on the spare port. A backup core tries the primary
+// every returnAfter.
+func (s *Supervisor) monitor(ctx context.Context, p *process, n node.Node, serverAddr string, chain []core.Kind, failed map[core.Kind]error, returnAfter time.Duration) (Reason, core.Kind, error) {
 	primary := chain[0]
 	check := time.NewTimer(0) // the first check right away
 	defer check.Stop()
 	var back <-chan time.Time
-	returnAfter := s.cfg.ReturnToPrimaryAfter
 	if s.cfg.Mode == Auto && p.kind != primary && returnAfter > 0 {
 		back = time.After(returnAfter)
 	}

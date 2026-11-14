@@ -129,7 +129,9 @@ type Config struct {
 	Health       Health
 	StartTimeout time.Duration
 	// ReturnToPrimaryAfter is how long to run on a backup core before probing
-	// the primary again. Zero disables returning.
+	// the primary again. Zero disables returning. A primary taken back that
+	// fails again within three times this doubles the wait before the next
+	// return, up to 16 times (returnBackoff).
 	ReturnToPrimaryAfter time.Duration
 	// IdleHealthInterval is how often a healthy connection is checked while
 	// the device is idle (SetIdle), when Health.Interval is shorter; zero
