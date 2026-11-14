@@ -131,10 +131,11 @@ type Hysteria2Options struct {
 }
 
 // NormalizePorts checks a port-hopping spec, ports and ranges separated by
-// commas ("443, 20000-30000"), and returns it without spaces.
+// commas ("443, 20000-30000") or slashes, as mihomo also takes them
+// ("20000-30000/40000"), and returns it comma-separated without spaces.
 func NormalizePorts(spec string) (string, error) {
 	var out []string
-	for _, part := range strings.Split(spec, ",") {
+	for _, part := range strings.FieldsFunc(spec, func(r rune) bool { return r == ',' || r == '/' }) {
 		if part = strings.TrimSpace(part); part == "" {
 			continue
 		}

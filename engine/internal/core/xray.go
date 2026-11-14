@@ -277,7 +277,7 @@ func xrayHysteriaStream(n *node.Node, sni string) (obj, error) {
 		return s, nil
 	}
 	mask := obj{}
-	switch h.Obfs {
+	switch strings.ToLower(h.Obfs) {
 	case "":
 	case "salamander":
 		mask["udp"] = []any{obj{"type": "salamander", "settings": obj{"password": h.ObfsPassword}}}

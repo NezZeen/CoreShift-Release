@@ -83,6 +83,19 @@ func finish(n *node.Node) error {
 	if n.Transport.Network == node.NetTCP {
 		n.Transport.Network = ""
 	}
+	if h := n.Hysteria2; h != nil {
+		// Every source the same way: "Salamander" is the salamander every
+		// core knows only in lower case, and "443, 20000 - 30000" from a
+		// Clash file is a spec sing-box would take for a broken range.
+		h.Obfs = strings.ToLower(strings.TrimSpace(h.Obfs))
+		if h.Ports != "" {
+			ports, err := node.NormalizePorts(h.Ports)
+			if err != nil {
+				return fmt.Errorf("port hopping: %w", err)
+			}
+			h.Ports = ports
+		}
+	}
 	// Validate cleans the name, which may leave nothing of it: the default
 	// is chosen after.
 	if err := n.Validate(); err != nil {

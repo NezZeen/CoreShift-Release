@@ -106,7 +106,7 @@ func singBoxOutbound(n *node.Node, o Options) (obj, error) {
 		out["password"] = n.Password
 		if h := n.Hysteria2; h != nil {
 			if h.Obfs != "" {
-				out["obfs"] = obj{"type": h.Obfs, "password": h.ObfsPassword}
+				out["obfs"] = obj{"type": strings.ToLower(h.Obfs), "password": h.ObfsPassword}
 			}
 			if h.UpMbps > 0 {
 				out["up_mbps"] = h.UpMbps
@@ -115,7 +115,12 @@ func singBoxOutbound(n *node.Node, o Options) (obj, error) {
 				out["down_mbps"] = h.DownMbps
 			}
 			if h.Ports != "" {
-				out["server_ports"] = singBoxPortRanges(h.Ports)
+				// Nodes saved before the parsers normalized the spec too.
+				ports, err := node.NormalizePorts(h.Ports)
+				if err != nil {
+					return nil, fmt.Errorf("sing-box: hysteria2 %w", err)
+				}
+				out["server_ports"] = singBoxPortRanges(ports)
 			}
 		}
 	case node.TUIC:
