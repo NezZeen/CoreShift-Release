@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:coreshift/api/demo_backend.dart';
 import 'package:coreshift/api/models.dart';
 import 'package:coreshift/main.dart';
 import 'package:coreshift/state/app_state.dart';
@@ -33,7 +34,11 @@ void main() {
     final state = AppState(backend, prefs: {'theme': light ? 'light' : 'dark', ...prefs});
     await tester.runAsync(() async {
       state.start();
-      for (var i = 0; i < 50 && !state.loaded; i++) {
+      // Loaded, and the event stream open (the demo replays an earlier
+      // session into it, ending with the error): what the service says
+      // before that is lost, and a slow machine fails the test.
+      bool ready() => state.loaded && (state.backend is! DemoBackend || state.logs.any((l) => l.message.contains('502')));
+      for (var i = 0; i < 750 && !ready(); i++) {
         await Future.delayed(const Duration(milliseconds: 20));
       }
     });

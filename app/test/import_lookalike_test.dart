@@ -27,7 +27,11 @@ void main() {
   test('a link that only looks like an added one is offered', () async {
     final state = AppState(_MaskingBackend());
     state.start();
-    for (var i = 0; i < 50 && !state.loaded; i++) {
+    // Loaded, and the event stream open (the demo replays an earlier
+    // session into it, ending with the error): what the service says
+    // before that is lost, and a slow machine fails the test.
+    bool ready() => state.loaded && (state.backend is! DemoBackend || state.logs.any((l) => l.message.contains('502')));
+    for (var i = 0; i < 750 && !ready(); i++) {
       await Future.delayed(const Duration(milliseconds: 20));
     }
     expect(await state.addSubscription(source: 'http://panel.example.org/sub'), isNull);
