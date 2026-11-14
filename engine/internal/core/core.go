@@ -235,6 +235,36 @@ func target(n *node.Node, o Options) (addr, sni string) {
 	return addr, sni
 }
 
+// keepHostName returns n, or a copy of it whose transport names the
+// server: with o.ServerAddr the core dials the address the engine resolved
+// (so it never needs DNS for its own server), and an HTTP-based transport
+// with no host of its own would then send that address as its Host header
+// (gRPC: authority), where a CDN or a reverse proxy routing by name answers
+// 403 or 404. The name is filled in only when it is what the core would
+// have sent dialling the name itself: without TLS, or with TLS whose server
+// name is the server's own. A host the node names stays.
+func keepHostName(n *node.Node, o Options) *node.Node {
+	if o.ServerAddr == "" || o.ServerAddr == n.Server || n.Transport.Host != "" {
+		return n
+	}
+	if _, err := netip.ParseAddr(n.Server); err == nil || n.Server == "" {
+		return n // an address already: nothing was resolved
+	}
+	switch n.Transport.Network {
+	case node.NetWS, node.NetHTTPUpgrade, node.NetXHTTP, node.NetHTTP, node.NetGRPC:
+	default:
+		return n
+	}
+	if t := n.TLS; t != nil {
+		if _, sni := target(n, o); t.Reality != nil || sni != n.Server {
+			return n
+		}
+	}
+	c := *n
+	c.Transport.Host = n.Server
+	return &c
+}
+
 func hostPort(host string, port uint16) string {
 	return net.JoinHostPort(host, strconv.Itoa(int(port)))
 }
