@@ -515,7 +515,7 @@ class _ServersPageState extends State<ServersPage> {
           ];
           // A subscription's filter takes room of its own: beside the
           // search only in a wide window.
-          if (c.maxWidth >= (subFilter == null ? 860 : 1080)) {
+          if (c.maxWidth >= scaledWidth(context, subFilter == null ? 860 : 1080)) {
             return Row(
               children: [
                 Expanded(child: search),
@@ -530,14 +530,21 @@ class _ServersPageState extends State<ServersPage> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(child: search),
-                  const SizedBox(width: 10),
-                  ping,
-                  if (speed != null) ...[const SizedBox(width: 8), speed],
-                ],
-              ),
+              // In large type the buttons go under the search, not past the
+              // window's edge.
+              if (c.maxWidth < scaledWidth(context, 440)) ...[
+                search,
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 8, children: [ping, ?speed]),
+              ] else
+                Row(
+                  children: [
+                    Expanded(child: search),
+                    const SizedBox(width: 10),
+                    ping,
+                    if (speed != null) ...[const SizedBox(width: 8), speed],
+                  ],
+                ),
               const SizedBox(height: 10),
               // On a second line when they do not fit: scrolled sideways,
               // the filter at their end was cut by the window's edge.

@@ -7,6 +7,7 @@ import 'package:coreshift/api/models.dart';
 import 'package:coreshift/main.dart';
 import 'package:coreshift/state/app_state.dart';
 import 'package:coreshift/ui/countries.dart';
+import 'package:coreshift/ui/pages/servers_page.dart' show ServersPage;
 
 /// The home page's quick pick and the servers list with many servers: they
 /// scroll by a finger on a row, by the wheel and (desktop) by a dragged
@@ -133,7 +134,8 @@ void main() {
         await tester.tap(isPhone ? find.byTooltip('Серверы') : find.text('Серверы').first);
         await tester.pump();
         await tester.pump(const Duration(seconds: 30));
-        final scroll = tester.state<ScrollableState>(find.byType(Scrollable).first);
+        // The page's own, not the sidebar's (which scrolls in a short window).
+        final scroll = tester.state<ScrollableState>(find.descendant(of: find.byType(ServersPage), matching: find.byType(Scrollable)).first);
         expect(scroll.position.maxScrollExtent, greaterThan(100));
         final first = scroll.position.pixels;
         await wheel(tester, tester.getCenter(find.text('Frankfurt')), 120);

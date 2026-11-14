@@ -136,7 +136,7 @@ void main() {
 
   testWidgets('a desktop window at 1.3 and 2: the journal and the cores have no overflow', (tester) async {
     await pump(tester, const Size(1024, 700), scale: 2);
-    for (final p in [PageId.logs, PageId.cores, PageId.routing, PageId.home]) {
+    for (final p in [PageId.logs, PageId.cores, PageId.routing, PageId.settings, PageId.servers, PageId.home]) {
       await go(tester, p);
     }
     await finish(tester);

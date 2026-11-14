@@ -77,6 +77,8 @@ class _DisclaimerDialogState extends State<_DisclaimerDialog> {
     final ask = widget.ask;
     final state = widget.state;
     return Dialog(
+      // A phone: the window takes the width, the text needs it.
+      insetPadding: isCompact(context) ? const EdgeInsets.symmetric(horizontal: 14, vertical: 24) : null,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: Column(
@@ -89,15 +91,18 @@ class _DisclaimerDialogState extends State<_DisclaimerDialog> {
               // broke by syllables: it goes on a line above the title then.
               child: LayoutBuilder(
                 builder: (context, c) {
+                  final wide = c.maxWidth >= scaledWidth(context, 380);
+                  // Narrow and in large type the title has the whole width
+                  // and grows less: «ответственности» broke into syllables.
+                  final roomy = c.maxWidth >= scaledWidth(context, 240);
+                  final text = Text(tr('disclaimer.title'), style: dialogTitle);
                   final title = Row(
                     children: [
-                      Icon(Icons.info_outline, color: p.accentInk, size: scaledWidth(context, 24, max: 36)),
-                      const SizedBox(width: 10),
-                      Expanded(child: Text(tr('disclaimer.title'), style: dialogTitle)),
+                      if (roomy) ...[Icon(Icons.info_outline, color: p.accentInk, size: scaledWidth(context, 24, max: 36)), const SizedBox(width: 10)],
+                      Expanded(child: roomy ? text : MediaQuery.withClampedTextScaling(maxScaleFactor: 1.4, child: text)),
                     ],
                   );
                   if (!ask || state == null) return title;
-                  final wide = c.maxWidth >= scaledWidth(context, 380);
                   if (wide) {
                     return Row(
                       children: [
@@ -138,7 +143,7 @@ class _DisclaimerDialogState extends State<_DisclaimerDialog> {
                             children: [
                               Padding(
                                 padding: const EdgeInsets.only(top: 1),
-                                child: Icon(icon, size: 18, color: p.muted),
+                                child: Icon(icon, size: scaledWidth(context, 18, max: 30), color: p.muted),
                               ),
                               const SizedBox(width: 12),
                               Expanded(child: Text(tr(key), style: const TextStyle(height: 1.45))),

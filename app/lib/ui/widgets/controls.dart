@@ -101,7 +101,7 @@ class Seg<T> extends StatelessWidget {
       TextStyle(fontSize: 13, fontWeight: v == value ? FontWeight.w600 : FontWeight.w500, color: v == value ? p.bg : (disabled.contains(v) ? p.dim : p.muted));
 
   /// The width the options take in a row at the user's text size.
-  double _rowWidth(BuildContext context) {
+  double rowWidth(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
     var w = 3.0 * 2 + 2;
     for (final (_, label) in options) {
@@ -161,7 +161,7 @@ class Seg<T> extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, c) {
         if (!c.hasBoundedWidth) return box(column: false);
-        if (_rowWidth(context) > c.maxWidth) return box(column: true);
+        if (rowWidth(context) > c.maxWidth) return box(column: true);
         return SingleChildScrollView(scrollDirection: Axis.horizontal, child: box(column: false));
       },
     );

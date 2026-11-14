@@ -80,7 +80,18 @@ class SettingRow extends StatelessWidget {
     // On a phone a wide control goes under the text; a switch, a word or a short field stays beside it.
     final t = trailing;
     final narrow = t is Switch || t is Text || (t is SavingField && t.width <= 100);
-    final below = t != null && !narrow && compact;
+    // A segmented control that leaves the words too little room goes under
+    // them on a desktop too: in large type it ran past the window's edge.
+    return LayoutBuilder(
+      builder: (context, c) {
+        final below = t != null && !narrow && (compact || (t is Seg && c.maxWidth - t.rowWidth(context) - 14 < scaledWidth(context, 180)));
+        return _body(p, text, below);
+      },
+    );
+  }
+
+  Widget _body(Palette p, Widget text, bool below) {
+    final t = trailing;
     final body = Container(
       padding: EdgeInsets.only(top: first ? 0 : 13, bottom: 13),
       decoration: BoxDecoration(
@@ -95,7 +106,7 @@ class SettingRow extends StatelessWidget {
                 // A field takes the whole width, so an address is seen whole;
                 // a segmented control has it to tell whether it fits a row.
                 if (t is SavingField || t is Seg)
-                  t
+                  t!
                 else
                   Align(
                     alignment: Alignment.centerLeft,

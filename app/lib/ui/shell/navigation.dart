@@ -134,6 +134,7 @@ class _Sidebar extends StatelessWidget {
     // and «Настройки» were cut to «Подклю…», «Настро…».
     return Container(
       width: scaledWidth(context, 228, max: 330),
+      height: double.infinity,
       decoration: BoxDecoration(
         color: p.bg2,
         border: Border(right: BorderSide(color: p.border)),
