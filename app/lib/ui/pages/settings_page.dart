@@ -507,7 +507,10 @@ class SettingsPage extends StatelessWidget {
     // read from the top, not scanned across.
     return PageFrame(
       children: [
-        Center(
+        // At the other pages' left edge, not centred: on a wide monitor
+        // the title jumped 200 px between the tabs.
+        Align(
+          alignment: Alignment.topLeft,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 780),
             child: Column(
