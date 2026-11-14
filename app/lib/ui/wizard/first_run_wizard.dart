@@ -415,6 +415,7 @@ class _FirstRunWizardState extends State<FirstRunWizard> with WidgetsBindingObse
         // In large type it shares the width with the step, not runs off it.
         if (step != _Step.done)
           Flexible(
+            flex: 2,
             child: Btn(label: WizardStrings.skip, kind: BtnKind.ghost, small: true, onPressed: _skip),
           ),
       ],
