@@ -7,6 +7,7 @@ import 'package:coreshift/api/backend.dart';
 import 'package:coreshift/api/demo_backend.dart';
 import 'package:coreshift/api/models.dart';
 import 'package:coreshift/main.dart';
+import 'package:coreshift/platform/platform.dart' as platform;
 import 'package:coreshift/state/app_state.dart';
 import 'package:coreshift/state/errors.dart';
 import 'package:coreshift/state/leak.dart';
@@ -370,8 +371,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    // Typed by hand: a path is cut to the program's name.
-    await tester.enterText(find.widgetWithText(TextField, 'steam.exe'), r'C:\Games\Game.exe');
+    // Typed by hand: a path is cut to the program's name. The field's hint
+    // is a Linux name without «.exe» on Linux.
+    await tester.enterText(find.widgetWithText(TextField, platform.isLinux ? 'steam' : 'steam.exe'), r'C:\Games\Game.exe');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
@@ -776,7 +778,8 @@ void main() {
     await tester.tap(find.text('Настройки').first);
     await tester.pump();
     await tester.ensureVisible(find.text('Обновления'));
-    expect(find.text('Устанавливать обновления автоматически'), findsOneWidget);
+    // Linux and Android install an update only when asked: no switch there.
+    expect(find.text('Устанавливать обновления автоматически'), platform.isLinux || platform.isAndroid ? findsNothing : findsOneWidget);
 
     await tester.tap(find.text('Проверить сейчас'));
     // The check runs on the test's clock, the events on the real one.
@@ -1672,7 +1675,8 @@ void main() {
     await tester.pump();
     expect(state.setting('dns.block_dot', true), isFalse);
     expect(state.setting('dns.block_browser_doh', false), isTrue);
-    expect(find.textContaining('Включено не всё: 2 из 3'), findsOneWidget);
+    // The third guard, dns.strict, is a Windows setting and is not counted elsewhere.
+    expect(find.textContaining(platform.isWindows ? 'Включено не всё: 2 из 3' : 'Включено не всё: 1 из 2'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 6));
   });
