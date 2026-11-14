@@ -1,0 +1,47 @@
+# Shared by engine/internal/redact (Go) and app/lib/state/redact.dart (Dart).
+# A line: input, a tab, what is left of it; «=» alone: the input stays as it is.
+# Probes of round 8 (redact_probes.txt): every one of them used to pass unchanged.
+password=SuperSecretPass123	password=<hidden>
+trojan://p4ss@1.2.3.4:443	trojan://…@1.2.3.4:443
+panel.example.com/api/sub/AbCdEfTOKEN123456	panel.example.com/…
+hysteria2 auth=Secret42Pass obfs-password=ObfsPw	hysteria2 auth=<hidden> obfs-password=<hidden>
+"private_key": "yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk="	"private_key": "<hidden>"
+sub link https://panel.example.com/api/sub/TOKEN (copied)	sub link https://panel.example.com/… (copied)
+reality public key PUBKEYabcdefghijklmnopqrstuvwxyz0123456789ABC, short id 0a1b2c	reality public key <hidden>, short id <hidden>
+VLESS user 11111111222233334444555555555555 rejected	VLESS user <uuid> rejected
+ss://YWVzLTI1Ni1nY206c2VjcmV0UGFzcw@198.51.100.7:8388	ss://…@198.51.100.7:8388
+ошибка: https://panel.example.com/sub/Токен123	ошибка: https://panel.example.com/…
+email ivan.petrov@mail.ru	email <email>
+# What reached the event stream and the service log (TestR8SecretsReachEventStream).
+STATE error: xray exited (exit status 1): Failed to start: vless://11111111-2222-3333-4444-555555555555@1.2.3.4:443?pbk=PUBKEYabc&sid=0a1b#name	STATE error: xray exited (exit status 1): Failed to start: vless://…@1.2.3.4:443/…
+WARN [TCP] dial proxy (match DomainSuffix/telegram.org) 192.168.1.5:51234 --> secret-forum.example:443 error: trojan password=SuperSecretPass123 rejected	WARN [TCP] dial proxy (match DomainSuffix/telegram.org) 192.168.1.5:51234 --> secret-forum.example:443 error: trojan password=<hidden> rejected
+fetch https://panel.example.com/api/v1/client/subscribe?token=AbCdEfTOKEN123456 failed	fetch https://panel.example.com/… failed
+invalid user 11111111-2222-3333-4444-555555555555	invalid user <uuid>
+vmess://eyJ2IjoiMiIsImFkZCI6IjEuMi4zLjQiLCJpZCI6IjExMTEifQ==	vmess://…
+wireguard://yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=@203.0.113.5:51820?publickey=X	wireguard://…@203.0.113.5:51820/…
+hy2://Secret42Pass@[2001:db8::1]:443/?sni=example.com	hy2://…@[2001:db8::1]:443/…
+tuic://11111111-2222-3333-4444-555555555555:pw@tuic.example.net:443	tuic://…@tuic.example.net:443
+Get "http://cp.cloudflare.com/generate_204": EOF	Get "http://cp.cloudflare.com/…": EOF
+see https://example.com.	see https://example.com.
+password: hunter2secret	password: <hidden>
+uuid=11111111-2222-3333-4444-555555555555&encryption=none	uuid=<hidden>&encryption=none
+PrivateKey = yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=	PrivateKey = <hidden>
+peer key yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk= rejected	peer key <key> rejected
+# Already hidden stays as it is.
+vless://…@1.2.3.4:443	=
+https://…	=
+# What explains a failure stays.
+ERROR [74448989 5.3s] connection: open connection to www.example.org:443 using outbound/socks[proxy]: i/o timeout	=
+dns: lookup failed for tracker.example.net: context deadline exceeded	=
+fetch subscription: dial tcp: lookup panel.example.com on 127.0.0.53:53: no such host	=
+proxy/vless/outbound: failed to dial to tcp:203.0.113.5:443 > i/o timeout	=
+dial [2001:db8:85a3::8a2e:370:7334]:443: refused	=
+2026/10/03 12:26:51.000000 [Warning] transport/internet/splithttp: slow response	=
+inbound/tun[tun-in]: connection from 172.19.0.1:50312 to 198.18.0.7:443	=
+listen tcp 127.0.0.1:17890: bind: address already in use	=
+/build/sing-box/route/conn.go:123 +0x1f	=
+github.com/sagernet/sing-box/route/conn.go:123 +0x1f	=
+Xray 26.3.27 (go1.26.1 windows/amd64), router 192.168.1.1, 10.8.0.1, 100.64.0.1	=
+private key is invalid	=
+TLS handshake: x509: certificate signed by unknown authority	=
+sha256 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef mismatch	=

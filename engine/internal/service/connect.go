@@ -15,6 +15,7 @@ import (
 	"coreshift/engine/internal/dnsguard"
 	"coreshift/engine/internal/msg"
 	"coreshift/engine/internal/node"
+	"coreshift/engine/internal/redact"
 	"coreshift/engine/internal/supervisor"
 	"coreshift/engine/internal/tunlayer"
 )
@@ -748,9 +749,11 @@ func (s *Service) onSupervisorEvent(e supervisor.Event) {
 // fail reports a connection that failed. The state event carries the
 // error: a second event with it made the journal say it twice.
 func (s *Service) fail(err error) {
-	st := Status{State: Failed, TUN: s.Options().TUN, Error: err.Error(), Since: time.Now()}
+	// The cores' last lines are in it (proc.ExitError): what they printed
+	// of a config they refused, links and passwords too.
+	st := Status{State: Failed, TUN: s.Options().TUN, Error: redact.String(err.Error()), Since: time.Now()}
 	if m, ok := msg.Of(err); ok {
-		st.ErrorCode, st.ErrorArgs = m.Code, m.Args
+		st.ErrorCode, st.ErrorArgs = m.Code, redactArgs(m.Args)
 	}
 	s.setStatus(st)
 }

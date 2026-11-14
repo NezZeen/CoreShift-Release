@@ -1,8 +1,10 @@
 package service
 
 import (
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"coreshift/engine/internal/msg"
 	"coreshift/engine/internal/supervisor"
@@ -20,7 +22,7 @@ func (s *Service) Log(source, line string) {
 	if netHint(line) {
 		s.kickNetwork()
 	}
-	line = tidy(line)
+	line = clip(tidy(line))
 	// The user's resolver for direct sites failing a lookup: the layer asks
 	// the network's for it (dnsfallback.go), and the journal says so once.
 	var directDNS bool
@@ -45,6 +47,24 @@ func (s *Service) Log(source, line string) {
 	default:
 		s.logs.addTidy(source, line)
 	}
+}
+
+// maxLine is how much of a line of output the journal keeps: a core that
+// prints a whole config or a response's body in one line fills screens
+// and the app's memory.
+const maxLine = 4 << 10
+
+// clip cuts a line longer than maxLine on a character's boundary and says
+// how much was left out.
+func clip(line string) string {
+	if len(line) <= maxLine {
+		return line
+	}
+	cut := maxLine
+	for cut > 0 && !utf8.RuneStart(line[cut]) {
+		cut--
+	}
+	return line[:cut] + " …(+" + strconv.Itoa(len(line)-cut) + " B)"
 }
 
 // onCoreEvent is the supervisor's event handler: the cores' output goes
