@@ -67,9 +67,28 @@ class PageFrame extends StatelessWidget {
   }
 }
 
-/// A phone's screen, or a window as narrow: pages switch with a bottom bar
-/// instead of the sidebar, and wide tables become lists.
-bool isCompact(BuildContext context) => MediaQuery.sizeOf(context).width < 720;
+/// A phone's screen, or a window as narrow or as short: pages switch with a
+/// bottom bar (a rail at the side when the screen lies on its side) instead
+/// of the sidebar, and wide tables become lists. A phone on its side is
+/// wide but 360 px tall: the sidebar did not fit it and «Настройки» could
+/// not be reached. A touch screen keeps the phone's layout up to a portrait
+/// tablet: the sidebar took a third of its width.
+bool isCompact(BuildContext context) {
+  final size = MediaQuery.sizeOf(context);
+  return size.width < (touchScreen ? 840 : 720) || size.height < 480;
+}
+
+/// A screen worked with a finger rather than a mouse: no clicks or hovering
+/// in what the app says, and targets a finger finds.
+bool get touchScreen => debugTouchScreen ?? platform.isAndroid;
+
+/// Lets a test lay the app out as on a touch screen.
+@visibleForTesting
+bool? debugTouchScreen;
+
+/// How much the user's text size makes [base] grow, for widths that hold
+/// text (a column of times, the sidebar).
+double scaledWidth(BuildContext context, double base, {double max = double.infinity}) => MediaQuery.textScalerOf(context).scale(base).clamp(base, max);
 
 /// A panel's heading. On a phone the [sub] note is left out and [info], the
 /// explanation a desktop page shows under the heading, hides behind an icon.
@@ -91,7 +110,8 @@ class PanelTitle extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             PanelTitle(title, info: info),
-            SingleChildScrollView(scrollDirection: Axis.horizontal, child: trailing),
+            // A segmented control sees the width, to go into a column.
+            if (trailing is Seg) trailing! else SingleChildScrollView(scrollDirection: Axis.horizontal, child: trailing),
           ],
         ),
       );

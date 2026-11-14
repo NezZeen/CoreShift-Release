@@ -6,6 +6,7 @@ const serversRu = <String, String>{
   // The page (ui/pages/servers_page.dart).
   'servers.title': 'Серверы',
   'servers.subtitle': 'Двойной щелчок подключает. Зажмите и ведите, чтобы выбрать несколько.',
+  'servers.subtitle.touch': 'Двойное нажатие подключает. Удерживайте и ведите, чтобы выбрать несколько.',
   'servers.count': '{n} {n|сервер|сервера|серверов}',
   'servers.section.favorites': 'Избранное',
   'servers.section.other': 'Другие',
@@ -208,6 +209,7 @@ const serversEn = <String, String>{
   // The page (ui/pages/servers_page.dart).
   'servers.title': 'Servers',
   'servers.subtitle': 'Double-click to connect. Press and drag to pick several.',
+  'servers.subtitle.touch': 'Double-tap to connect. Hold and drag to pick several.',
   'servers.count': '{n} {n|server|servers}',
   'servers.section.favorites': 'Favorites',
   'servers.section.other': 'Other',

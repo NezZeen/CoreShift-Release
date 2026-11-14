@@ -328,7 +328,7 @@ class _ServersPageState extends State<ServersPage> {
         children: [
           PageHeader(
             tr('servers.title'),
-            subtitle: tr('servers.subtitle'),
+            subtitle: tr(touchScreen ? 'servers.subtitle.touch' : 'servers.subtitle'),
             actions: [
               if (subs.any((x) => !x.isLocal))
                 Btn(
@@ -474,23 +474,31 @@ class _ServersPageState extends State<ServersPage> {
       // offers the ping and the speed (two icons side by side were taken
       // one for the other, and named they left no room to type); then the
       // filters.
+      final check = s.testingLatency
+          ? Btn(label: ping.label, icon: ping.icon, tooltip: ping.tooltip, loading: true, stoppable: true, onPressed: ping.onPressed)
+          : speed == null
+          ? Btn(label: tr('servers.ping.short'), icon: ping.icon, tooltip: ping.tooltip, loading: ping.loading, onPressed: ping.onPressed)
+          : testing
+          ? Btn(icon: Icons.stop_rounded, label: tr('servers.check.stop'), tooltip: speed.tooltip, onPressed: speed.onPressed)
+          : _CheckMenu(ping: ping, speed: speed);
+      // In large type the button left the search a letter, «П…», and ran
+      // past the edge: it goes under the search then.
+      final stacked = MediaQuery.sizeOf(context).width < scaledWidth(context, 260);
       toolbar = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(child: search),
-              const SizedBox(width: 8),
-              if (s.testingLatency)
-                Btn(label: ping.label, icon: ping.icon, tooltip: ping.tooltip, loading: true, stoppable: true, onPressed: ping.onPressed)
-              else if (speed == null)
-                Btn(label: tr('servers.ping.short'), icon: ping.icon, tooltip: ping.tooltip, loading: ping.loading, onPressed: ping.onPressed)
-              else if (testing)
-                Btn(icon: Icons.stop_rounded, label: tr('servers.check.stop'), tooltip: speed.tooltip, onPressed: speed.onPressed)
-              else
-                _CheckMenu(ping: ping, speed: speed),
-            ],
-          ),
+          if (stacked) ...[
+            search,
+            const SizedBox(height: 8),
+            Align(alignment: Alignment.centerLeft, child: check),
+          ] else
+            Row(
+              children: [
+                Expanded(child: search),
+                const SizedBox(width: 8),
+                check,
+              ],
+            ),
           const SizedBox(height: 10),
           // A second line rather than past the edge: the filter came last.
           Wrap(spacing: 6, runSpacing: 8, children: chips),
