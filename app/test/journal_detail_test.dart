@@ -30,6 +30,35 @@ void main() {
   late DateTime since;
   Iterable<String> lines(AppState s) => s.logs.where((l) => !l.time.isBefore(since)).map((l) => l.message);
 
+  testWidgets('a connection to a server just picked names that server, not the one selected before', (tester) async {
+    final state = await pumpApp(tester);
+    since = DateTime.now();
+    final sub = state.subscriptions.first;
+    final other = sub.nodes.firstWhere((n) => n.fingerprint != state.selection.fingerprint && n.cores.isNotEmpty);
+    final before = state.selection.name;
+    expect(other.name, isNot(before));
+    // On the test's clock the service connects before the app has heard of
+    // the new selection, as a quick switch does.
+    final asked = state.connect(subscription: sub.id, fingerprint: other.fingerprint, name: other.name);
+    // Only what the journal says after the request: the demo's replayed
+    // session has a «подключено» of its own.
+    Iterable<String> mine() => lines(state).skipWhile((l) => !l.startsWith('подключить:')).where((l) => l.startsWith('подключено'));
+    for (var i = 0; i < 100 && mine().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final connected = mine().last;
+    expect(connected, contains('«${other.name}»'));
+    expect(connected, isNot(contains('«$before»')));
+    await tester.pump(const Duration(seconds: 1));
+    await asked;
+    // The session's summary names it too; disconnecting ends the demo's timers.
+    state.disconnect();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 1));
+    expect(lines(state).lastWhere((l) => l.startsWith('сессия:')), contains('«${other.name}»'));
+    await tester.pump(const Duration(seconds: 6));
+  });
+
   testWidgets('a connection says with what it connected, and sums itself up when it ends', (tester) async {
     final state = await pumpApp(tester);
     final t0 = since = DateTime.now();

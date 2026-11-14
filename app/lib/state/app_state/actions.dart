@@ -233,11 +233,13 @@ extension AppStateActions on AppState {
     final where = from.isEmpty ? '' : ' ($from)';
     final target = name != null && name.isNotEmpty ? name : selection.name;
     _connectAsked = target;
+    _connectAskedRef = subscription != null && fingerprint != null ? (subscription, fingerprint, selection.fingerprint) : null;
     _logAction((target.isEmpty ? tr('app.action.connect') : tr('app.action.connectTo', {'name': target})) + where);
     _notify();
     if (!await _vpnAllowed()) {
       busy = false;
       _connectAsked = null;
+      _connectAskedRef = null;
       _notify();
       return;
     }
@@ -248,6 +250,9 @@ extension AppStateActions on AppState {
     });
     busy = false;
     _connectAsked = null;
+    // Connected, the server asked for is kept for the journal until the
+    // selection follows it: the service's events may come after its answer.
+    if (!status.active) _connectAskedRef = null;
     _notify();
   }
 
