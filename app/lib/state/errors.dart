@@ -1,6 +1,8 @@
 import '../api/backend.dart';
 import '../l10n/engine_strings.dart';
 import '../l10n/strings.dart';
+import '../l10n/ui_en.dart';
+import '../l10n/ui_ru.dart';
 import '../platform/platform.dart' as platform;
 
 /// An engine's error for a toast, a dialog or the status: its [code], worded
@@ -263,12 +265,7 @@ bool _portTaken(String low) =>
 /// the service adds when the cores passed nothing though the server takes a
 /// handshake (connect.go, serverAnswersNote): a VLESS server closes on a
 /// wrong UUID without a word.
-const _rejected = [
-  'reality: processed invalid connection',
-  'invalid user',
-  'authentication failed',
-  'the server takes a handshake from here',
-];
+const _rejected = ['reality: processed invalid connection', 'invalid user', 'authentication failed', 'the server takes a handshake from here'];
 
 /// What sort of trouble a failed connection is: the home page's banner
 /// says what helps against it and offers its buttons.
@@ -359,6 +356,20 @@ String journalError(String raw) {
   final more = ' ${tr('err.moreInJournal')}';
   final text = known.text.endsWith(more) ? known.text.substring(0, known.text.length - more.length) : known.text;
   return '$text ${tr('err.details', {'raw': e})}';
+}
+
+/// Where the original text begins in a journal line that [journalError]
+/// ended with it, or -1: the page keeps that tail folded, it is the
+/// service's English among the app's words. A line keeps the language it
+/// was written in, so both are looked for.
+int journalDetailsAt(String message) {
+  for (final words in [uiRu, uiEn]) {
+    final mark = ' ${(words['err.details'] ?? '').replaceAll('{raw}', '')}';
+    if (mark.length < 3) continue;
+    final at = message.indexOf(mark);
+    if (at > 0) return at;
+  }
+  return -1;
 }
 
 /// Whether a core's update check failed for a reason that passes: no
