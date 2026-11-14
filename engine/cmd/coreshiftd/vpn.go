@@ -15,8 +15,11 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
+	"coreshift/engine/internal/msg"
+	"coreshift/engine/internal/redact"
 	"coreshift/engine/internal/service"
 	"coreshift/engine/internal/store"
 	"coreshift/engine/internal/subscription"
@@ -177,7 +180,7 @@ func serveWith(ctx context.Context, cfg service.Config, apiAddr string, log io.W
 	defer unsubscribe()
 	go func() {
 		for e := range events {
-			printServiceEvent(log, e, verbose)
+			printServiceEvent(log, e, verbose || svc.LogVerbose(), svc.ServerHost())
 		}
 	}()
 
@@ -269,13 +272,23 @@ func openAPI(addr netip.AddrPort, infoPath string) (net.Listener, netip.AddrPort
 
 func parseAddrPort(s string) (netip.AddrPort, error) { return netip.ParseAddrPort(s) }
 
-func printServiceEvent(w io.Writer, e service.Event, verbose bool) {
-	ts := e.Time.Format("15:04:05")
+// logStamp is when a line of the service's log happened: the date and the
+// zone too, since the service runs for weeks and support is elsewhere.
+const logStamp = "2006-01-02T15:04:05-07:00"
+
+// printServiceEvent writes e as a line of the service's log. The cores'
+// and the TUN layer's output goes there whole only with verbose (the
+// user's «Подробно», or -v): it names every site opened. Without it only
+// their warnings and errors go, with the sites' names hidden but those in
+// keep (the server's). What CoreShift says itself is in English there
+// when the engine knows the words (msg.catalog_en), else in Russian.
+func printServiceEvent(w io.Writer, e service.Event, verbose bool, keep ...string) {
+	ts := e.Time.Format(logStamp)
 	switch e.Kind {
 	case "state":
 		line := fmt.Sprintf("%s  STATE      %s", ts, e.State)
 		if e.Error != "" {
-			line += ": " + e.Error
+			line += ": " + said(e, e.Error)
 		}
 		fmt.Fprintln(w, line)
 	case "core-state":
@@ -289,7 +302,7 @@ func printServiceEvent(w io.Writer, e service.Event, verbose bool) {
 		fmt.Fprintf(w, "%s  update     %s %s %s\n", ts, e.Reason, e.Line, e.Error)
 	case "tun", "dns":
 		if e.Error != "" {
-			fmt.Fprintf(w, "%s  %-10s %s\n", ts, e.Kind, e.Error)
+			fmt.Fprintf(w, "%s  %-10s %s\n", ts, e.Kind, said(e, e.Error))
 		} else {
 			fmt.Fprintf(w, "%s  %-10s %s\n", ts, e.Kind, e.Reason)
 		}
@@ -306,8 +319,40 @@ func printServiceEvent(w io.Writer, e service.Event, verbose bool) {
 		}
 		fmt.Fprintln(w, line)
 	case "log":
-		if verbose || e.Source == "tun" {
-			fmt.Fprintf(w, "%s  %-9s| %s\n", ts, e.Source, e.Line)
+		line := said(e, e.Line)
+		switch {
+		case verbose:
+		case e.Code != "" || problemLine(line):
+			// CoreShift's own words about the output (a repeat, a dead
+			// DNS) and the problems.
+			line = redact.Sites(line, keep...)
+		default:
+			return
+		}
+		fmt.Fprintf(w, "%s  %-9s| %s\n", ts, e.Source, line)
+	}
+}
+
+// said is text, the Russian of e, in English when e has a code the engine
+// knows in English.
+func said(e service.Event, text string) string {
+	if e.Code == "" {
+		return text
+	}
+	if t := (msg.Msg{Code: e.Code, Args: e.Args}).In("en"); t != e.Code {
+		return t
+	}
+	return text
+}
+
+// problemLine is a warning, an error or a crash of a core or the TUN
+// layer, as tidy leaves their level: what the log keeps of them without
+// «Подробно».
+func problemLine(l string) bool {
+	for _, p := range []string{"WARN", "ERROR", "FATAL", "PANIC", "panic:", "fatal error:"} {
+		if strings.HasPrefix(l, p) {
+			return true
 		}
 	}
+	return false
 }

@@ -91,13 +91,12 @@ func runLinuxService(ctx context.Context, args []string) error {
 	// output_log, runit's svlogd), but the file outlives a reboot on
 	// systems with a volatile log.
 	logPath := filepath.Join(cfg.DataDir, "coreshiftd.log")
-	rotateLog(logPath, 3)
-	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	f, err := openLogFile(logPath, logKeep, logMaxSize)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	log := io.MultiWriter(f, os.Stdout)
+	log := redactWriter{io.MultiWriter(f, os.Stdout)}
 	fmt.Fprintf(log, "coreshiftd %s as uid %d, %s\n", service.VersionString(), os.Geteuid(), strings.Join(os.Args[1:], " "))
 	for _, n := range notes {
 		fmt.Fprintln(log, "data directory:", n)

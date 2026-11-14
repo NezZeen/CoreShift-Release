@@ -625,6 +625,22 @@ func (s *Service) Compatible(n *node.Node) []core.Kind {
 	return core.Compatible(n, installed)
 }
 
+// LogVerbose reports whether the user asked for the verbose journal
+// («Подробно»): only then does the service's log file keep the lines that
+// name each site opened (cmd/coreshiftd).
+func (s *Service) LogVerbose() bool { return s.verbose.Load() }
+
+// ServerHost is the host of the server last connected to, "" before any:
+// the service's log file keeps it where it hides the sites.
+func (s *Service) ServerHost() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.hasLast {
+		return ""
+	}
+	return s.lastNode.Server
+}
+
 // Subscribe streams events; with replay, recent ones come first.
 func (s *Service) Subscribe(replay bool) (<-chan Event, func()) { return s.hub.subscribe(replay) }
 
