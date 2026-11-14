@@ -21,7 +21,10 @@ class CoresPage extends StatelessWidget {
     final header = PageHeader(tr('cores.title'), subtitle: tr('cores.subtitle'), back: (tr('settings.title'), () => Nav.to(context, PageId.settings)));
     return PageFrame(
       children: [
-        Center(
+        // At the other pages' left edge, not centred: on a wide monitor
+        // the title jumped 200 px between the tabs.
+        Align(
+          alignment: Alignment.topLeft,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 780),
             child: Column(
@@ -128,10 +131,10 @@ class _CoreList extends StatelessWidget {
           : st.active && st.failed.containsKey(k)
           ? (tr('cores.pill.failed'), errColor)
           : ('', p.dim);
-      final row = Row(
+      final heading = Row(
         children: [
           SizedBox(
-            width: 22,
+            width: scaledWidth(context, 22, max: 40),
             child: Text(on ? '${index + 1}' : '–', style: figures(15, color: p.dim)),
           ),
           const SizedBox(width: 6),
@@ -141,15 +144,19 @@ class _CoreList extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                // The state goes under the name when both do not fit.
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Flexible(
-                      child: Text(
-                        s.name,
-                        style: TextStyle(fontWeight: FontWeight.w600, color: on ? p.text : p.muted),
-                      ),
+                    Text(
+                      s.name,
+                      style: TextStyle(fontWeight: FontWeight.w600, color: on ? p.text : p.muted),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    if (pill.isNotEmpty) ...[const SizedBox(width: 8), Pill(pill, color: pillColor)],
+                    if (pill.isNotEmpty) Pill(pill, color: pillColor),
                   ],
                 ),
                 Text(
@@ -161,41 +168,62 @@ class _CoreList extends StatelessWidget {
               ],
             ),
           ),
-          if (on) ...[
-            _Arrow(
-              icon: Icons.keyboard_arrow_up,
-              onTap: index > 0
-                  ? () => save(
-                      [...prio]
-                        ..removeAt(index)
-                        ..insert(index - 1, k),
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 4),
-            _Arrow(
-              icon: Icons.keyboard_arrow_down,
-              onTap: index < prio.length - 1
-                  ? () => save(
-                      [...prio]
-                        ..removeAt(index)
-                        ..insert(index + 1, k),
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 8),
-          ],
-          Tooltip(
-            message: on ? tr(prio.length == 1 ? 'cores.switch.last' : 'cores.switch.off') : tr('cores.switch.on'),
-            child: Transform.scale(
-              scale: .8,
-              child: Switch(
-                value: on,
-                onChanged: (on && prio.length == 1) || (!on && !installed) ? null : (v) => save(v ? [...prio, k] : prio.where((x) => x != k).toList()),
-              ),
+        ],
+      );
+      final controls = <Widget>[
+        if (on) ...[
+          _Arrow(
+            icon: Icons.keyboard_arrow_up,
+            onTap: index > 0
+                ? () => save(
+                    [...prio]
+                      ..removeAt(index)
+                      ..insert(index - 1, k),
+                  )
+                : null,
+          ),
+          const SizedBox(width: 4),
+          _Arrow(
+            icon: Icons.keyboard_arrow_down,
+            onTap: index < prio.length - 1
+                ? () => save(
+                    [...prio]
+                      ..removeAt(index)
+                      ..insert(index + 1, k),
+                  )
+                : null,
+          ),
+          const SizedBox(width: 8),
+        ],
+        Tooltip(
+          message: on ? tr(prio.length == 1 ? 'cores.switch.last' : 'cores.switch.off') : tr('cores.switch.on'),
+          child: Transform.scale(
+            scale: .8,
+            child: Switch(
+              value: on,
+              onChanged: (on && prio.length == 1) || (!on && !installed) ? null : (v) => save(v ? [...prio, k] : prio.where((x) => x != k).toList()),
             ),
           ),
-        ],
+        ),
+      ];
+      // A small phone in large type: the arrows and the switch left the
+      // name a letter's width, «X r a y» stood in a column. They go on a
+      // line of their own under it.
+      final row = LayoutBuilder(
+        builder: (context, c) => c.maxWidth - (on ? 2 * _Arrow.side(context) + 12 : 0) - 48 - scaledWidth(context, 22, max: 40) - 48 < scaledWidth(context, 120)
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  heading,
+                  Row(mainAxisAlignment: MainAxisAlignment.end, children: controls),
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(child: heading),
+                  ...controls,
+                ],
+              ),
       );
       return Container(
         margin: const EdgeInsets.only(bottom: 8),
@@ -305,6 +333,10 @@ class _Arrow extends StatelessWidget {
   final VoidCallback? onTap;
   const _Arrow({required this.icon, this.onTap});
 
+  /// The button's side: it grows with the text, and to a finger's size on
+  /// a touch screen.
+  static double side(BuildContext context) => touchScreen ? 40 : scaledWidth(context, 28, max: 44);
+
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
@@ -319,7 +351,10 @@ class _Arrow extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: SizedBox(width: 28, height: 28, child: Icon(icon, size: 18, color: p.muted)),
+          child: SizedBox.square(
+            dimension: side(context),
+            child: Icon(icon, size: scaledWidth(context, 18, max: 28), color: p.muted),
+          ),
         ),
       ),
     );
