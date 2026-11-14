@@ -72,6 +72,7 @@ func (s singBox) Render(n *node.Node, o Options) ([]byte, error) {
 }
 
 func singBoxOutbound(n *node.Node, o Options) (obj, error) {
+	n = keepHostName(n, o)
 	addr, sni := target(n, o)
 	out := obj{"tag": "proxy", "server": addr, "server_port": n.Port}
 	switch n.Protocol {

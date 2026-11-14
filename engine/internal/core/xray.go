@@ -85,6 +85,7 @@ func (x xray) Render(n *node.Node, o Options) ([]byte, error) {
 }
 
 func xrayOutbound(n *node.Node, o Options) (obj, error) {
+	n = keepHostName(n, o)
 	addr, sni := target(n, o)
 	server := func(extra obj) []any {
 		s := obj{"address": addr, "port": n.Port}

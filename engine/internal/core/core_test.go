@@ -5,11 +5,13 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"go.yaml.in/yaml/v3"
 
 	"coreshift/engine/internal/node"
+	"coreshift/engine/internal/subscription"
 )
 
 var allKinds = []Kind{Xray, SingBox, Mihomo}
@@ -318,4 +320,79 @@ func TestServerAddrKeepsHostnameAsSNI(t *testing.T) {
 	if dig(s, "outbounds", 0, "server") != "198.51.100.7" || dig(s, "outbounds", 0, "tls", "server_name") != "edge.example.com" {
 		t.Errorf("sing-box = %v", dig(s, "outbounds", 0))
 	}
+}
+
+// A node whose server is a name the engine resolved keeps that name as the
+// Host of its HTTP-based transport on every core, so a CDN or a proxy that
+// routes by name still finds the site; the core dials the address.
+func TestServerAddrKeepsHostnameAsHost(t *testing.T) {
+	o := Options{ServerAddr: "198.51.100.7"}
+	const name = "cdn-front.example.com"
+	parse := func(link string) node.Node {
+		n, err := subscription.ParseLink(link)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	base := "vless://" + testUUID + "@" + name + ":80?encryption=none&"
+	for _, c := range []struct {
+		link  string
+		cores []Adapter
+		host  map[Kind][]any // where each core keeps the host
+	}{
+		{base + "type=ws&path=%2Fws", []Adapter{xray{}, singBox{}, mihomo{}}, map[Kind][]any{
+			Xray: {"outbounds", 0, "streamSettings", "wsSettings", "host"}, SingBox: {"outbounds", 0, "transport", "headers", "Host"},
+			Mihomo: {"proxies", 0, "ws-opts", "headers", "Host"}}},
+		{base + "type=httpupgrade&path=%2Fup", []Adapter{xray{}, singBox{}, mihomo{}}, map[Kind][]any{
+			Xray: {"outbounds", 0, "streamSettings", "httpupgradeSettings", "host"}, SingBox: {"outbounds", 0, "transport", "host"},
+			Mihomo: {"proxies", 0, "ws-opts", "headers", "Host"}}},
+		{base + "type=xhttp&path=%2Fxh", []Adapter{xray{}}, map[Kind][]any{
+			Xray: {"outbounds", 0, "streamSettings", "xhttpSettings", "host"}}},
+		{base + "type=grpc&serviceName=svc", []Adapter{xray{}}, map[Kind][]any{
+			Xray: {"outbounds", 0, "streamSettings", "grpcSettings", "authority"}}},
+		{"vless://" + testUUID + "@" + name + ":443?encryption=none&type=ws&path=%2Fws&security=tls", []Adapter{xray{}, singBox{}, mihomo{}}, map[Kind][]any{
+			Xray: {"outbounds", 0, "streamSettings", "wsSettings", "host"}, SingBox: {"outbounds", 0, "transport", "headers", "Host"},
+			Mihomo: {"proxies", 0, "ws-opts", "headers", "Host"}}},
+	} {
+		n := parse(c.link)
+		for _, a := range c.cores {
+			b := render(t, a, n, o)
+			cfg := decodeYAMLOrJSON(t, a, b)
+			if got := dig(cfg, c.host[a.Kind()]...); got != name {
+				t.Errorf("%s %s: host = %v\n%s", a.Kind(), c.link, got, b)
+			}
+			if !strings.Contains(string(b), "198.51.100.7") {
+				t.Errorf("%s %s: does not dial the address\n%s", a.Kind(), c.link, b)
+			}
+		}
+	}
+
+	// The node's own host stays; a name that is not the server's (domain
+	// fronting through SNI) is not overridden either; nor without ServerAddr.
+	n := parse(base + "type=ws&path=%2Fws&host=origin.example.com")
+	if got := dig(decodeJSON(t, render(t, xray{}, n, o)), "outbounds", 0, "streamSettings", "wsSettings", "host"); got != "origin.example.com" {
+		t.Errorf("own host = %v", got)
+	}
+	n = parse("vless://" + testUUID + "@" + name + ":443?encryption=none&type=ws&path=%2Fws&security=tls&sni=front.example.net")
+	if got := dig(decodeJSON(t, render(t, singBox{}, n, o)), "outbounds", 0, "transport", "headers"); got != nil {
+		t.Errorf("with another SNI: headers = %v", got)
+	}
+	n = parse(base + "type=ws&path=%2Fws")
+	if got := dig(decodeJSON(t, render(t, xray{}, n, Options{})), "outbounds", 0, "streamSettings", "wsSettings", "host"); got != nil {
+		t.Errorf("without ServerAddr: host = %v", got)
+	}
+}
+
+// decodeYAMLOrJSON decodes the config a renders: mihomo's is YAML.
+func decodeYAMLOrJSON(t *testing.T, a Adapter, b []byte) map[string]any {
+	t.Helper()
+	if a.Kind() != Mihomo {
+		return decodeJSON(t, b)
+	}
+	var m map[string]any
+	if err := yaml.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	return m
 }

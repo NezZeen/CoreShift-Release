@@ -63,6 +63,7 @@ func (m mihomo) Render(n *node.Node, o Options) ([]byte, error) {
 }
 
 func mihomoProxy(n *node.Node, o Options) (obj, error) {
+	n = keepHostName(n, o)
 	addr, sni := target(n, o)
 	p := obj{"name": "proxy", "server": addr, "port": n.Port, "udp": true}
 	sniKey := "sni"
