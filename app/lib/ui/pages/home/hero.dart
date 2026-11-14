@@ -51,7 +51,7 @@ class _Hero extends StatelessWidget {
     final canConnect = state.online && (state.status.active || (sel.available && !state.busy));
     final muted = TextStyle(color: p.muted, fontSize: 13.5);
     // A mouse clicks; a finger taps.
-    final touch = platform.isAndroid;
+    final touch = touchScreen;
     final target = cleanNodeName(st.node.isEmpty ? sel.name : st.node);
     final Widget line = switch (st.state) {
       // Without the service the button does nothing: no "press to connect".
@@ -446,7 +446,7 @@ class _ServerStation extends StatelessWidget {
                       const SizedBox(height: 3),
                       Row(
                         children: [
-                          ProtoBadge(n.protocol),
+                          Flexible(child: ProtoBadge(n.protocol)),
                           if (sub != null) ...[
                             const SizedBox(width: 6),
                             Flexible(

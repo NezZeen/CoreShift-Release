@@ -19,9 +19,12 @@ class Pill extends StatelessWidget {
         borderRadius: BorderRadius.circular(4),
         border: Border.all(color: p.isLight ? ink.withValues(alpha: .35) : color.withValues(alpha: .28)),
       ),
+      // One line: squeezed, «Shadowsocks» broke in the middle of the word.
       child: Text(
         text,
         style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w600, fontFamily: mono ? monoFont : null),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
     );
   }

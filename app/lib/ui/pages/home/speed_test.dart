@@ -58,40 +58,48 @@ class _ToolRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 11, 12, 11),
-      child: Row(
-        children: [
-          Icon(icon, size: 20, color: iconColor ?? p.muted),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                title,
-                const SizedBox(height: 2),
-                Text(
-                  note,
-                  style: TextStyle(fontSize: 12, color: noteColor ?? p.dim),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+    // A phone in large type: beside the button the words broke in the
+    // middle, «Провер / ить всё». The button goes under them then.
+    return LayoutBuilder(
+      builder: (context, c) {
+        final stacked = c.maxWidth < scaledWidth(context, 330);
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 11, 12, 11),
+          child: Row(
+            crossAxisAlignment: stacked ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+            children: [
+              Icon(icon, size: scaledWidth(context, 20, max: 30), color: iconColor ?? p.muted),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    title,
+                    const SizedBox(height: 2),
+                    Text(
+                      note,
+                      style: TextStyle(fontSize: 12, color: noteColor ?? p.dim),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (detail.isNotEmpty) ...[
+                      const SizedBox(height: 1),
+                      Text(
+                        detail,
+                        style: TextStyle(fontSize: 11.5, color: p.dim),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                    if (stacked) ...[const SizedBox(height: 8), action],
+                  ],
                 ),
-                if (detail.isNotEmpty) ...[
-                  const SizedBox(height: 1),
-                  Text(
-                    detail,
-                    style: TextStyle(fontSize: 11.5, color: p.dim),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ],
-            ),
+              ),
+              if (!stacked) ...[const SizedBox(width: 10), action],
+            ],
           ),
-          const SizedBox(width: 10),
-          action,
-        ],
-      ),
+        );
+      },
     );
   }
 }

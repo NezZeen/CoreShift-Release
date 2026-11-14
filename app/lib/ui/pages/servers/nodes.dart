@@ -256,7 +256,13 @@ class _SectionHeading extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(count, style: countStyle),
-              if (ping != null) ...[const SizedBox(width: 8), Text(ping, style: pingStyle)],
+              // In large type on a phone the best ping gives way first.
+              if (ping != null) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(ping, style: pingStyle, maxLines: 1, softWrap: false, overflow: TextOverflow.fade),
+                ),
+              ],
               const SizedBox(width: 10),
               Expanded(child: Divider(height: 1, color: p.border)),
               if (onTap != null) Icon(folded ? Icons.expand_more : Icons.expand_less, size: 18, color: p.dim),
@@ -455,11 +461,13 @@ class _NodeRowState extends State<_NodeRow> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // A narrow row gives a long name a second line: providers' names
-            // differ at their ends («Германия | Premium #3»).
+            // differ at their ends («Германия | Premium #3»). A name of one
+            // word keeps one line and ends in «…»: on two it broke in the
+            // middle, «Singapor / e».
             Text(
               cleanNodeName(n.name),
               style: TextStyle(fontWeight: narrow ? FontWeight.w600 : (sel && !picking ? FontWeight.w700 : FontWeight.w500), fontSize: narrow ? 14 : null),
-              maxLines: narrow ? 2 : 1,
+              maxLines: narrow && cleanNodeName(n.name).trim().contains(' ') ? 2 : 1,
               overflow: TextOverflow.ellipsis,
             ),
             if (widget.showSub)
