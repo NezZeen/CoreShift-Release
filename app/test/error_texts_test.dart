@@ -31,6 +31,11 @@ const table = <(String, String, String)>[
   ('open the SOCKS port: listen tcp 127.0.0.1:17891: bind: address already in use', 'Порт 17891', 'Port 17891'),
   ('no installed core supports this node (xray: unexpected transport "kcp")', 'установленные ядра не поддерживают', 'the installed cores do not support'),
   ('no installed core supports this node: "mihomo" is not installed', 'Включено только ядро mihomo', 'Only the mihomo core'),
+  (
+    'no installed core supports this node: none of the switched-on cores (mihomo) is installed',
+    'Ни одно из включённых ядер (mihomo) не установлено',
+    'None of the switched-on cores (mihomo)',
+  ),
   ('context deadline exceeded', 'не успело установиться за 2 минуты', 'within 2 minutes'),
   ('context canceled', 'Действие прервано', 'interrupted'),
   ('disconnected while connecting', 'Подключение отменено', 'Connecting was canceled'),
