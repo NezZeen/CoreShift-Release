@@ -38,6 +38,7 @@ Future<void> main(List<String> args) async {
   await desktop.initWindow(hidden: args.contains('--tray'));
   if (!demo) await platform.initPlatform();
   final prefs = await platform.loadPrefs();
+  final keptJournal = demo ? null : await platform.loadKeptJournal();
   final Backend backend = demo ? DemoBackend(empty: demoEmpty, android: platform.isAndroid) : platform.createBackend();
   final state =
       AppState(
@@ -49,6 +50,8 @@ Future<void> main(List<String> args) async {
           askDisclaimer: true,
           askWizard: true,
           journalSaver: demo ? null : platform.saveJournal,
+          keptJournal: keptJournal,
+          journalKeeper: demo ? null : platform.keepJournal,
         )
         ..applyLanguage()
         ..start();
