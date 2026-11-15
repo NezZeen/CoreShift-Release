@@ -48,6 +48,10 @@ Future<void> quitApp() async {}
 
 Future<String?> saveJournal(String name, String text) async => null;
 
+Future<String?> loadKeptJournal() async => null;
+
+Future<void> keepJournal(String text) async {}
+
 Future<void> revealFile(String path) async {}
 
 Future<String?> initialLink(List<String> args) async => null;

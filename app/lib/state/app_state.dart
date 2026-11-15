@@ -141,7 +141,18 @@ class AppState extends ChangeNotifier {
     this.askDisclaimer = false,
     this.askWizard = false,
     this.journalSaver,
-  }) : prefs = prefs ?? {};
+    String? keptJournal,
+    this.journalKeeper,
+  }) : prefs = prefs ?? {} {
+    if (keptJournal != null) _restoreJournal(keptJournal);
+  }
+
+  /// Writes the app's own lines of the journal to a file kept between runs
+  /// (platform.keepJournal); null in tests and the demo, which keep nothing.
+  /// The service replays only its last events, and what the app itself said
+  /// (its errors, the checks, the changes of settings) was gone with it.
+  final Future<void> Function(String text)? journalKeeper;
+  Timer? _keepTimer;
 
   /// Saves the journal as a file to send (platform.saveJournal) and says
   /// where; null in tests, which save nothing.
@@ -470,6 +481,11 @@ class AppState extends ChangeNotifier {
   /// How many lines the journal keeps.
   static const logsKeep = 2000;
 
+  /// What of it is kept between runs: so many of the latest lines that are
+  /// not the cores' output, no older than this.
+  static const journalKeepLines = 800;
+  static const journalKeepFor = Duration(days: 7);
+
   /// How many of them may be the cores' plain output ([_chatter]).
   static const chatterKeep = 600;
   int _chatterLines = 0;
@@ -633,6 +649,7 @@ class AppState extends ChangeNotifier {
     _subTimer?.cancel();
     _coreTimer?.cancel();
     _logTimer?.cancel();
+    if (_keepTimer != null) _keepJournalNow();
     _latencyTimer?.cancel();
     logTick.dispose();
     _geoTimer?.cancel();

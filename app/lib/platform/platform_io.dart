@@ -484,6 +484,37 @@ Future<void> savePrefs(Map<String, dynamic> prefs) async {
   }
 }
 
+File _journalFile() => File('${_prefsFile().parent.path}${Platform.pathSeparator}journal.jsonl');
+
+/// The journal's lines kept from the earlier runs (AppState.keptJournalText),
+/// or null when there are none.
+Future<String?> loadKeptJournal() async {
+  try {
+    return await _journalFile().readAsString();
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<void> _journalWrite = Future.value();
+
+/// Keeps the journal's lines for the next run, beside the preferences. One
+/// write at a time, through a temporary file: a run that ends in the middle
+/// leaves the earlier file whole.
+Future<void> keepJournal(String text) {
+  return _journalWrite = _journalWrite.then((_) async {
+    try {
+      final f = _journalFile();
+      await f.parent.create(recursive: true);
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(text, flush: true);
+      await tmp.rename(f.path);
+    } catch (_) {
+      // The journal in memory is whole; the next write tries again.
+    }
+  });
+}
+
 /// The system, for the journal's header: "Windows 10 Pro 10.0 (Build 19045)".
 /// Windows 11 still calls itself "Windows 10" there; its build number tells.
 String get osDescription {

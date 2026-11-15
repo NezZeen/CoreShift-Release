@@ -14,6 +14,52 @@ extension AppStateJournal on AppState {
     if (last != null && last.$1 == text && now.difference(last.$2) < const Duration(seconds: 5)) return;
     _lastAppError = (text, now);
     _log(now, tr('app.src.app'), text, LogLevel.err);
+    // The app may not live to the pause's end.
+    _keepJournalNow();
+  }
+
+  /// The lines kept between runs: the app's and the service's events, not
+  /// the cores' output, which names the sites opened and which the service
+  /// replays itself.
+  String keptJournalText() {
+    final from = DateTime.now().subtract(AppState.journalKeepFor);
+    final lines = [
+      for (final l in logs)
+        if (!l.output && l.time.isAfter(from)) l,
+    ];
+    return [
+      for (final l in lines.skip(lines.length > AppState.journalKeepLines ? lines.length - AppState.journalKeepLines : 0))
+        jsonEncode({'t': l.time.microsecondsSinceEpoch, 's': l.source, 'm': l.message, 'l': l.level.name}),
+    ].join('\n');
+  }
+
+  /// Puts back the lines of the earlier runs ([keptJournalText]); a line
+  /// that does not read is left out.
+  void _restoreJournal(String text) {
+    final from = DateTime.now().subtract(AppState.journalKeepFor);
+    for (final row in text.split('\n')) {
+      if (row.trim().isEmpty) continue;
+      try {
+        final j = jsonDecode(row) as Map<String, dynamic>;
+        final t = DateTime.fromMicrosecondsSinceEpoch(j['t'] as int);
+        if (t.isBefore(from)) continue;
+        final level = LogLevel.values.firstWhere((v) => v.name == j['l'], orElse: () => LogLevel.info);
+        logs.add(LogLine(t, j['s'] as String, j['m'] as String, level));
+      } catch (_) {}
+    }
+    logs.sort((a, b) => a.time.compareTo(b.time));
+    logsRevision++;
+  }
+
+  void _keepJournalSoon() {
+    if (journalKeeper == null || _disposed) return;
+    _keepTimer ??= Timer(const Duration(seconds: 3), _keepJournalNow);
+  }
+
+  void _keepJournalNow() {
+    _keepTimer?.cancel();
+    _keepTimer = null;
+    journalKeeper?.call(keptJournalText());
   }
 
   /// Adds a line to the journal, in the order of time rather than of
@@ -53,7 +99,10 @@ extension AppStateJournal on AppState {
     // The app's own lines can matter beyond the journal (a banner, the
     // checkup): they notify at once. The cores' output only ticks the
     // journal page, and not often.
-    if (!output) _notify();
+    if (!output) {
+      _notify();
+      _keepJournalSoon();
+    }
     _tickLogs();
   }
 
@@ -79,6 +128,7 @@ extension AppStateJournal on AppState {
     logs.clear();
     _chatterLines = 0;
     logsRevision++;
+    if (journalKeeper != null) _keepJournalNow();
     _notify();
     _tickLogs();
   }
