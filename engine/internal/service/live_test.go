@@ -134,12 +134,79 @@ func killListener(t *testing.T, port uint16) {
 	if runtime.GOOS == "windows" {
 		cmd = exec.Command("powershell", "-NoProfile", "-Command",
 			fmt.Sprintf("Stop-Process -Force -Id (Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort %d -State Listen).OwningProcess", port))
+	} else if _, err := exec.LookPath("fuser"); err != nil && runtime.GOOS == "linux" {
+		// A Linux without psmisc: the listener's process by its socket.
+		pid := listenerPID(t, port)
+		if err := syscallKill(pid); err != nil {
+			t.Fatalf("kill the core on port %d (pid %d): %v", port, pid, err)
+		}
+		return
 	} else {
 		cmd = exec.Command("fuser", "-k", fmt.Sprintf("%d/tcp", port))
 	}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("kill the core on port %d: %v %s", port, err, out)
 	}
+}
+
+// crashUntilSwap kills the serving core until the supervisor gives up on
+// it: a core that exits is started again a couple of times first
+// (supervisor.crashRestart), as after a rare crash.
+func (l *liveHarness) crashUntilSwap(t *testing.T, from core.Kind) {
+	t.Helper()
+	for range 4 {
+		p, ok := l.svc.sup.CoreListen()
+		if !ok {
+			t.Fatal("no core")
+		}
+		killListener(t, p.Port())
+		l.waitFor(t, string(from)+" back or the next core", 20*time.Second, func() bool {
+			q, ok := l.svc.sup.CoreListen()
+			return ok && q != p && l.svc.Status().State == Connected
+		})
+		if l.svc.Status().Core != from {
+			return
+		}
+	}
+	t.Fatalf("%s was started again after every crash", from)
+}
+
+// listenerPID finds, through /proc, the process with a socket listening on
+// port: the listening socket's inode in /proc/net/tcp*, then the process
+// holding it among those the test may look into.
+func listenerPID(t *testing.T, port uint16) int {
+	t.Helper()
+	inodes := map[string]bool{}
+	for _, f := range []string{"/proc/net/tcp", "/proc/net/tcp6"} {
+		b, _ := os.ReadFile(f)
+		for _, line := range strings.Split(string(b), "\n")[1:] {
+			fs := strings.Fields(line)
+			if len(fs) < 10 || fs[3] != "0A" { // 0A: listening
+				continue
+			}
+			if _, p, ok := strings.Cut(fs[1], ":"); ok && p == fmt.Sprintf("%04X", port) {
+				inodes["socket:["+fs[9]+"]"] = true
+			}
+		}
+	}
+	procs, _ := filepath.Glob("/proc/[0-9]*/fd/*")
+	for _, fd := range procs {
+		if l, err := os.Readlink(fd); err == nil && inodes[l] {
+			var pid int
+			fmt.Sscanf(strings.Split(fd, "/")[2], "%d", &pid)
+			return pid
+		}
+	}
+	t.Fatalf("no process listens on port %d", port)
+	return 0
+}
+
+func syscallKill(pid int) error {
+	p, err := os.FindProcess(pid)
+	if err != nil {
+		return err
+	}
+	return p.Kill()
 }
 
 // liveHarness is the service with the real cores and a store, behind the
@@ -297,13 +364,14 @@ func TestLiveConnectSwapReturn(t *testing.T) {
 		t.Fatalf("select: %d", code)
 	}
 
-	// Latency, the light way: a TCP handshake with each server.
+	// Latency: the servers are on this computer, where a handshake proves
+	// nothing (a tunnel would answer it), so each is timed through a core.
 	var lat []NodeLatency
 	if code := l.call(t, "POST", "/v1/latency", map[string]string{"subscription": sub.ID}, &lat); code != http.StatusOK {
 		t.Fatalf("latency: %d", code)
 	}
 	for _, r := range lat {
-		if r.Error != "" || r.LatencyMS <= 0 || r.Method != methodTCP {
+		if r.Error != "" || r.LatencyMS <= 0 || r.Method != methodProxy {
 			t.Errorf("latency %+v", r)
 		}
 	}
@@ -324,8 +392,7 @@ func TestLiveConnectSwapReturn(t *testing.T) {
 
 	// The core crashes: the next one takes over behind the SOCKS port,
 	// which stays the service's all along.
-	xrayPort, _ := l.svc.sup.CoreListen()
-	killListener(t, xrayPort.Port())
+	l.crashUntilSwap(t, core.Xray)
 	l.waitFor(t, "swap to sing-box", 20*time.Second, func() bool {
 		return l.seen("swap", func(e Event) bool { return e.From == string(core.Xray) && e.Core == string(core.SingBox) })
 	})
