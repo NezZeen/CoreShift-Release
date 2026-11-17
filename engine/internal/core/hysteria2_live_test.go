@@ -89,7 +89,11 @@ func TestHysteria2Loopback(t *testing.T) {
 				inbound(plain, nil),
 				inbound(obfs, obj{"udp": []any{obj{"type": "salamander", "settings": obj{"password": obfsPass}}}}),
 			},
-			"outbounds": []any{obj{"protocol": "freedom"}},
+			// Xray 26.11 blocks private addresses after a server's inbound
+			// unless told; the test's target is on 127.0.0.1.
+			"outbounds": []any{obj{"protocol": "freedom", "settings": obj{
+				"finalRules": []any{obj{"action": "allow", "ip": []string{"127.0.0.1/32"}}},
+			}}},
 		}, func(path string) []string { return []string{"run", "-c", path} })
 		servers = append(servers, server{"xray", plain, false}, server{"xray+salamander", obfs, true})
 	}

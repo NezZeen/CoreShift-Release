@@ -166,11 +166,7 @@ func TestLiveTakeoverDuringSwap(t *testing.T) {
 		}
 	}()
 	for _, next := range []core.Kind{core.SingBox, core.Mihomo} {
-		p, ok := l.svc.sup.CoreListen()
-		if !ok {
-			t.Fatal("no core")
-		}
-		killListener(t, p.Port())
+		l.crashUntilSwap(t, l.svc.Status().Core)
 		l.waitFor(t, "swap to "+string(next), 20*time.Second, func() bool { return l.svc.Status().Core == next })
 		if err := l.fetch(t); err != nil {
 			t.Fatalf("through %s: %v", next, err)
