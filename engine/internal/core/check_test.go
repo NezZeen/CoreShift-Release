@@ -1,9 +1,11 @@
 package core
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -53,7 +55,12 @@ func TestCoresAcceptConfigs(t *testing.T) {
 }
 
 // checkConfig has the core itself validate its configuration for n.
+// xrayFeatureNotice is Xray's notice about a protocol or a transport.
+var xrayFeatureNotice = regexp.MustCompile(`The feature (VMess|Trojan|Shadowsocks|WebSocket transport|gRPC transport|HTTPUpgrade transport|mKCP transport) \(`)
+
 func checkConfig(t *testing.T, a Adapter, bin string, n node.Node, o Options) {
+	// The config in the form this core takes, as the supervisor writes it.
+	o.Version, _ = Version(context.Background(), a.Kind(), bin)
 	dir := t.TempDir()
 	cfg, err := a.Render(&n, o)
 	if err != nil {
@@ -67,15 +74,12 @@ func checkConfig(t *testing.T, a Adapter, bin string, n node.Node, o Options) {
 	if err != nil {
 		t.Fatalf("check failed: %v\n%s\nconfig:\n%s", err, out, cfg)
 	}
-	// Xray warns of every Shadowsocks it runs, the 2022 inbound included,
-	// which has forward secrecy; it still runs it.
-	var rest []string
-	for _, l := range strings.Split(string(out), "\n") {
-		if !strings.Contains(l, "feature Shadowsocks") {
-			rest = append(rest, l)
+	for _, line := range strings.Split(string(out), "\n") {
+		// Xray names the protocols and transports it means to drop
+		// ("The feature VMess … is deprecated"): the server's choice, not
+		// the config's. Anything else deprecated is for CoreShift to move.
+		if strings.Contains(strings.ToLower(line), "deprecat") && !xrayFeatureNotice.MatchString(line) {
+			t.Errorf("deprecation warning:\n%s", line)
 		}
-	}
-	if strings.Contains(strings.ToLower(strings.Join(rest, "\n")), "deprecat") {
-		t.Errorf("deprecation warning:\n%s", out)
 	}
 }

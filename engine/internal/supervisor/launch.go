@@ -55,7 +55,8 @@ func (s *Supervisor) launchOn(ctx context.Context, k core.Kind, n node.Node, ser
 	// A key of its own, new for every start: no client of Listen, nor any
 	// other program, is given it.
 	key := core.NewKey()
-	o := core.Options{Listen: listen, Key: key, LogLevel: s.cfg.LogLevel, ServerAddr: serverAddr, Fragment: s.cfg.Fragment}
+	o := core.Options{Listen: listen, Key: key, LogLevel: s.cfg.LogLevel, ServerAddr: serverAddr, Fragment: s.cfg.Fragment,
+		Version: s.coreVersion(ctx, s.cfg, k)}
 	cfg, err := a.Render(&n, o)
 	if err != nil {
 		return nil, err

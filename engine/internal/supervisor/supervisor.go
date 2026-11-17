@@ -258,6 +258,8 @@ type Supervisor struct {
 	// healthFloor is the least time between checks of a healthy
 	// connection (SetHealthFloor, power.go), in nanoseconds.
 	healthFloor atomic.Int64
+
+	versions coreVersions
 }
 
 func New(cfg Config) (*Supervisor, error) {
