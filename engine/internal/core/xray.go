@@ -70,9 +70,18 @@ func (x xray) Render(n *node.Node, o Options) ([]byte, error) {
 		}},
 		"outbounds": []any{out, obj{"tag": "direct", "protocol": "freedom"}},
 	}
-	if o.Fragment && helloOverTCP(n) {
-		// The proxy dials the server through a freedom outbound that cuts
-		// the TLS ClientHello into records sent a moment apart.
+	if o.Fragment && helloOverTCP(n) && AtLeast(o.Version, xrayFinalMaskSince) {
+		// The proxy's own TCP mask cuts the TLS ClientHello into records
+		// sent a moment apart.
+		out["streamSettings"].(obj)["finalmask"] = obj{"tcp": []any{obj{
+			"type":     "fragment",
+			"settings": obj{"packets": "tlshello", "lengths": []any{"100-200"}, "delays": []any{"10-20"}},
+		}}}
+	} else if o.Fragment && helloOverTCP(n) {
+		// An Xray before finalmask, or one whose version is not known: the
+		// proxy dials the server through a freedom outbound that cuts the
+		// ClientHello. Newer Xray takes it too, with a warning that it
+		// goes.
 		out["streamSettings"].(obj)["sockopt"] = obj{"dialerProxy": "fragment"}
 		cfg["outbounds"] = append(cfg["outbounds"].([]any), obj{
 			"tag":            "fragment",
@@ -83,6 +92,10 @@ func (x xray) Render(n *node.Node, o Options) ([]byte, error) {
 	}
 	return json.MarshalIndent(cfg, "", "  ")
 }
+
+// xrayFinalMaskSince is the Xray that cuts the ClientHello with the
+// outbound's finalmask; its freedom "fragment" is deprecated since.
+const xrayFinalMaskSince = "26.3.27"
 
 func xrayOutbound(n *node.Node, o Options) (obj, error) {
 	n = keepHostName(n, o)

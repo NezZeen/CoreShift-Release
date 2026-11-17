@@ -151,7 +151,8 @@ func (s *Supervisor) startTestCore(ctx context.Context, cfg Config, k core.Kind,
 		return nil, err
 	}
 	key := core.NewKey()
-	conf, err := a.Render(n, core.Options{Listen: listen, Key: key, LogLevel: cfg.LogLevel, ServerAddr: serverAddr, Fragment: cfg.Fragment})
+	conf, err := a.Render(n, core.Options{Listen: listen, Key: key, LogLevel: cfg.LogLevel, ServerAddr: serverAddr, Fragment: cfg.Fragment,
+		Version: s.coreVersion(ctx, cfg, k)})
 	if err != nil {
 		os.RemoveAll(dir)
 		return nil, err

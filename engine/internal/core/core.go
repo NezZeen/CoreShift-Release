@@ -64,6 +64,11 @@ type Options struct {
 	// Xray and sing-box support it; mihomo connects without it, and is left
 	// out of a chain that has another core (WithFragment).
 	Fragment bool
+
+	// Version is the version of the core the config is for, as
+	// ParseVersion gives it; empty when not known. A newer core may take
+	// an option in a form an older one does not know.
+	Version string
 }
 
 // DefaultListen is the gate's port: where the TUN layer, or the user's

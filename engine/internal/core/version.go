@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os/exec"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -19,6 +20,41 @@ func ParseVersion(out string) string {
 		return m[1]
 	}
 	return ""
+}
+
+// AtLeast reports whether version v, as ParseVersion gives it, is min or
+// later. An empty or unreadable v is not.
+func AtLeast(v, min string) bool {
+	a, b := versionNumbers(v), versionNumbers(min)
+	if len(a) == 0 {
+		return false
+	}
+	for i := range max(len(a), len(b)) {
+		var x, y int
+		if i < len(a) {
+			x = a[i]
+		}
+		if i < len(b) {
+			y = b[i]
+		}
+		if x != y {
+			return x > y
+		}
+	}
+	return true
+}
+
+func versionNumbers(v string) []int {
+	v, _, _ = strings.Cut(strings.TrimPrefix(v, "v"), "-")
+	var out []int
+	for _, p := range strings.Split(v, ".") {
+		n, err := strconv.Atoi(p)
+		if err != nil {
+			return nil
+		}
+		out = append(out, n)
+	}
+	return out
 }
 
 // Version runs the core at bin and returns its version.
