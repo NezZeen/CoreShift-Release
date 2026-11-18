@@ -38,10 +38,13 @@ void main() {
     expect(added, isNull);
     final created = state.subscriptions.firstWhere((s) => s.name == 'live test');
     expect(created.nodes.map((n) => n.name), ['Live-Test', 'Live-Hy2']);
-    expect(created.nodes[1].cores, ['sing-box', 'mihomo']);
+    // Xray runs Hysteria2 too (engine/internal/core/xray.go), first by the
+    // default priority.
+    expect(created.nodes[1].cores, ['xray', 'sing-box', 'mihomo']);
 
     final err = await state.updateSettings((s) => s['dns']['remote'] = 'gopher://x');
-    expect(err, contains('dns.remote'));
+    // Said in words, with the address the user typed.
+    expect(err, contains('gopher://'));
 
     await state.removeSubscription(created.id);
     await Future.delayed(const Duration(milliseconds: 300));
