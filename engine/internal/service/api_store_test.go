@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -683,5 +684,45 @@ func TestAPISettingsPendingOnlyForTheConnection(t *testing.T) {
 	}
 	if pending("fragment undone", other) {
 		t.Error("a change undone still asks for a reconnect")
+	}
+}
+
+// POST /v1/subscriptions/{id}/move puts a subscription at an index of the
+// list, clamped to its ends.
+func TestAPIMoveSubscription(t *testing.T) {
+	_, srv := newStoreAPI(t, nil)
+	var ids []string
+	for i, link := range []string{trojanLink, hy2Link, "trojan://pw@203.0.113.6:443?sni=t.example.com#Other"} {
+		var sub subscriptionView
+		if code := callJSON(t, srv, "POST", "/v1/subscriptions", map[string]string{"content": link, "name": fmt.Sprint("s", i)}, &sub); code != http.StatusCreated {
+			t.Fatalf("add %d: %d", i, code)
+		}
+		ids = append(ids, sub.ID)
+	}
+	order := func() []string {
+		var subs []subscriptionView
+		callJSON(t, srv, "GET", "/v1/subscriptions", nil, &subs)
+		var out []string
+		for _, s := range subs {
+			out = append(out, s.ID)
+		}
+		return out
+	}
+	if code := callJSON(t, srv, "POST", "/v1/subscriptions/"+ids[2]+"/move", map[string]int{"index": 0}, nil); code != http.StatusNoContent {
+		t.Fatalf("move: %d", code)
+	}
+	if got := order(); !slices.Equal(got, []string{ids[2], ids[0], ids[1]}) {
+		t.Errorf("after moving to 0: %v", got)
+	}
+	// Past the end: the last place.
+	callJSON(t, srv, "POST", "/v1/subscriptions/"+ids[2]+"/move", map[string]int{"index": 99}, nil)
+	if got := order(); !slices.Equal(got, []string{ids[0], ids[1], ids[2]}) {
+		t.Errorf("after moving past the end: %v", got)
+	}
+	if code := callJSON(t, srv, "POST", "/v1/subscriptions/"+ids[0]+"/move", map[string]int{}, nil); code != http.StatusBadRequest {
+		t.Errorf("without an index: %d", code)
+	}
+	if code := callJSON(t, srv, "POST", "/v1/subscriptions/nope/move", map[string]int{"index": 0}, nil); code != http.StatusNotFound {
+		t.Errorf("an unknown subscription: %d", code)
 	}
 }

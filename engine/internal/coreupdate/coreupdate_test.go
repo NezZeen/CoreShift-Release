@@ -67,8 +67,14 @@ func newFakeGitHub(t *testing.T, asset string, files map[string][]byte) *fakeGit
 		_, _ = w.Write(b)
 	}
 	zw.Close()
-	sum := sha256.Sum256(buf.Bytes())
-	g := &fakeGitHub{archive: buf.Bytes(), digest: "sha256:" + hex.EncodeToString(sum[:])}
+	return newFakeGitHubWith(t, asset, buf.Bytes())
+}
+
+// newFakeGitHubWith serves archive as the release's asset.
+func newFakeGitHubWith(t *testing.T, asset string, archive []byte) *fakeGitHub {
+	t.Helper()
+	sum := sha256.Sum256(archive)
+	g := &fakeGitHub{archive: archive, digest: "sha256:" + hex.EncodeToString(sum[:])}
 	g.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/releases/latest"):
