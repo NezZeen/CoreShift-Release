@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../../api/punycode.dart';
@@ -319,6 +322,62 @@ class _RuleListPanelState extends State<RuleListPanel> {
     );
   }
 
+  /// How many entries are shown: a list pasted from elsewhere can hold
+  /// thousands, and two thousand chips took seconds to lay out, at every
+  /// notification of the app (the traffic's speed, each second).
+  static const shownAtFirst = 150;
+  int _shown = shownAtFirst;
+
+  /// The chips as built last, and what they were built from: rebuilt only
+  /// when the lists change.
+  Widget? _built;
+  (List<String>, List<String>, int, String)? _builtFrom;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The theme's colours or the text's size.
+    _built = null;
+  }
+
+  Widget _entries(BuildContext context, List<String> domains, List<String> ips) {
+    final from = _builtFrom;
+    if (_built != null && from != null && from.$3 == _shown && from.$4 == widget.removeTip && listEquals(from.$1, domains) && listEquals(from.$2, ips)) {
+      return _built!;
+    }
+    final total = domains.length + ips.length;
+    final shownDomains = domains.take(_shown).toList();
+    final shownIps = ips.take(max(0, _shown - domains.length)).toList();
+    final more = total - shownDomains.length - shownIps.length;
+    _builtFrom = (domains, ips, _shown, widget.removeTip);
+    return _built = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            // Names in other scripts are kept in punycode, shown as typed.
+            for (final d in shownDomains) _chip(context, domainToUnicode(d), () => _save(domains.where((x) => x != d).toList(), ips)),
+            for (final a in shownIps) _chip(context, a, () => _save(domains, ips.where((x) => x != a).toList()), ip: true),
+          ],
+        ),
+        if (more > 0)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: TextButton(
+                key: const ValueKey('list-more'),
+                onPressed: () => setState(() => _shown += 500),
+                child: Text(tr('rules.list.more', {'n': min(more, 500), 'all': more})),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
@@ -379,15 +438,7 @@ class _RuleListPanelState extends State<RuleListPanel> {
             ),
           )
         else
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              // Names in other scripts are kept in punycode, shown as typed.
-              for (final d in domains) _chip(context, domainToUnicode(d), () => _save(domains.where((x) => x != d).toList(), ips)),
-              for (final a in ips) _chip(context, a, () => _save(domains, ips.where((x) => x != a).toList()), ip: true),
-            ],
-          ),
+          _entries(context, domains, ips),
       ],
     );
     return widget.bare ? body : Panel(child: body);
