@@ -47,7 +47,13 @@ void main() {
     final state = AppState(DemoBackend(), journalKeeper: (text) async => file = text);
     final t = DateTime.now().subtract(const Duration(hours: 1));
     for (var i = 0; i < AppState.journalKeepLines + 50; i++) {
-      state.injectEvent(Event(time: t.add(Duration(seconds: i)), kind: 'error', error: 'failure number $i.'));
+      state.injectEvent(
+        Event(
+          time: t.add(Duration(seconds: i)),
+          kind: 'error',
+          error: 'failure number $i.',
+        ),
+      );
     }
     state.dispose();
     final rows = file!.split('\n');

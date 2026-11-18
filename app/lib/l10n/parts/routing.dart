@@ -82,6 +82,7 @@ const routingRu = <String, String>{
   // Popular services (ui/pages/rule_lists.dart).
   'rules.list.toast.added': 'Добавлено: {n}',
   'rules.list.taken': 'Из ссылки взят адрес сайта: {list}',
+  'rules.list.more': 'Показать ещё {n} (скрыто {all})',
   'rules.list.err.word': '«{v}» — это не адрес сайта. Введите адрес, например vk.com или gosuslugi.ru.',
   'rules.svc.title': 'Популярные сервисы',
   'rules.svc.sub': 'в один клик',
@@ -279,6 +280,7 @@ const routingEn = <String, String>{
   // Popular services (ui/pages/rule_lists.dart).
   'rules.list.toast.added': 'Added: {n}',
   'rules.list.taken': 'The site was taken from the link: {list}',
+  'rules.list.more': 'Show {n} more ({all} hidden)',
   'rules.list.err.word': '“{v}” is not a website address. Enter an address, for example vk.com or gosuslugi.ru.',
   'rules.svc.title': 'Popular services',
   'rules.svc.sub': 'in one click',
