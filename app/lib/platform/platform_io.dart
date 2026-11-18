@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 
 import '../api/backend.dart';
@@ -455,7 +456,13 @@ Future<String?> startService() async {
   }
 }
 
+/// Where a test keeps the preferences and the journal instead of the
+/// user's folder.
+@visibleForTesting
+String? debugConfigDir;
+
 File _prefsFile() {
+  if (debugConfigDir != null) return File('$debugConfigDir${Platform.pathSeparator}ui.json');
   if (Platform.isAndroid) return File('${File(apiFile()).parent.parent.path}/ui.json');
   if (Platform.isWindows) {
     final appData = Platform.environment['APPDATA'] ?? '.';
@@ -474,14 +481,31 @@ Future<Map<String, dynamic>> loadPrefs() async {
   }
 }
 
-Future<void> savePrefs(Map<String, dynamic> prefs) async {
-  try {
-    final f = _prefsFile();
-    await f.parent.create(recursive: true);
-    await f.writeAsString(jsonEncode(prefs));
-  } catch (_) {
-    // Preferences are a convenience; losing them is not worth an error.
-  }
+Future<void> _prefsWrite = Future.value();
+
+/// Saves the preferences, one save at a time and through a temporary file.
+/// setPref saves without waiting: two saves wrote into the file together,
+/// a short one over the start of a long one, and the next start read no
+/// JSON and lost every preference (the disclaimer, the wizard asked
+/// again); a run that ended in the middle of a save did the same.
+Future<void> savePrefs(Map<String, dynamic> prefs) {
+  final text = jsonEncode(prefs);
+  return _prefsWrite = _prefsWrite.then((_) async {
+    try {
+      await _replace(_prefsFile(), text);
+    } catch (_) {
+      // Preferences are a convenience; losing them is not worth an error.
+    }
+  });
+}
+
+/// Writes [text] beside [f] and puts it in f's place: f is the earlier
+/// text or the new one, never part of each.
+Future<void> _replace(File f, String text) async {
+  await f.parent.create(recursive: true);
+  final tmp = File('${f.path}.tmp');
+  await tmp.writeAsString(text, flush: true);
+  await tmp.rename(f.path);
 }
 
 File _journalFile() => File('${_prefsFile().parent.path}${Platform.pathSeparator}journal.jsonl');
@@ -504,11 +528,7 @@ Future<void> _journalWrite = Future.value();
 Future<void> keepJournal(String text) {
   return _journalWrite = _journalWrite.then((_) async {
     try {
-      final f = _journalFile();
-      await f.parent.create(recursive: true);
-      final tmp = File('${f.path}.tmp');
-      await tmp.writeAsString(text, flush: true);
-      await tmp.rename(f.path);
+      await _replace(_journalFile(), text);
     } catch (_) {
       // The journal in memory is whole; the next write tries again.
     }
