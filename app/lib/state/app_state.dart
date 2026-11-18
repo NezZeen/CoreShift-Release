@@ -495,6 +495,16 @@ class AppState extends ChangeNotifier {
     _notify();
   }
 
+  /// The size of the whole window's content chosen in the settings: "auto"
+  /// (larger in a wide window, see ui/zoom.dart), or "100", "115", "130"
+  /// per cent.
+  String get uiScale => switch (prefs['ui_scale']) {
+    '100' => '100',
+    '115' => '115',
+    '130' => '130',
+    _ => 'auto',
+  };
+
   /// The language chosen in the settings: "system", "ru" or "en".
   String get languagePref => switch (prefs[langPref]) {
     'ru' => 'ru',
