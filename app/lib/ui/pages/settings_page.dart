@@ -115,6 +115,17 @@ class SettingsPage extends StatelessWidget {
               onChanged: onMode,
             ),
           ),
+          // A phone has the system's text size.
+          if (platform.isLinux || platform.isWindows)
+            SettingRow(
+              title: tr('settings.scale.title'),
+              description: tr('settings.scale.desc'),
+              trailing: Seg<String>(
+                value: state.uiScale,
+                options: [('auto', tr('settings.scale.auto')), ('100', '100 %'), ('115', '115 %'), ('130', '130 %')],
+                onChanged: (v) => state.setPref('ui_scale', v),
+              ),
+            ),
           if (englishReady)
             SettingRow(
               title: tr('settings.language'),

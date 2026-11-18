@@ -50,6 +50,8 @@ void main() {
     expect(find.textContaining('CoreShift сам пропишет прокси в системе'), findsOneWidget);
     final sw = find.descendant(of: row, matching: find.byType(Switch));
     expect(tester.widget<Switch>(sw).value, isFalse);
+    await tester.ensureVisible(sw);
+    await tester.pump();
     await tester.tap(sw);
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump();

@@ -10,6 +10,7 @@ import 'platform/platform.dart' as platform;
 import 'state/app_state.dart';
 import 'ui/shell.dart';
 import 'ui/theme.dart';
+import 'ui/zoom.dart';
 
 /// `flutter run --dart-define=DEMO=true` runs on simulated data, without the
 /// daemon.
@@ -94,7 +95,10 @@ class _CoreShiftAppState extends State<CoreShiftApp> {
       // The colours blend from one theme into the other.
       themeAnimationDuration: const Duration(milliseconds: 450),
       themeAnimationCurve: Curves.easeInOut,
-      builder: (context, child) => desktop.DesktopFrame(state: widget.state, child: child!),
+      builder: (context, child) => desktop.DesktopFrame(
+        state: widget.state,
+        child: UiZoom(state: widget.state, child: child!),
+      ),
       home: Shell(state: widget.state, themeMode: themeMode, onThemeMode: _setTheme),
     );
   }

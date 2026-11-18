@@ -41,6 +41,9 @@ const settingsRu = <String, String>{
   'settings.theme.dark': 'Тёмная',
   'settings.theme.light': 'Светлая',
   'settings.theme.system': 'Как в системе',
+  'settings.scale.title': 'Размер интерфейса',
+  'settings.scale.desc': 'Всё в окне крупнее или мельче. «Авто» увеличивает интерфейс в широком окне на большом мониторе.',
+  'settings.scale.auto': 'Авто',
 
   // Settings page: «Подключение».
   'settings.network.title': 'Подключение',
@@ -312,6 +315,9 @@ const settingsEn = <String, String>{
   'settings.theme.dark': 'Dark',
   'settings.theme.light': 'Light',
   'settings.theme.system': 'As in system',
+  'settings.scale.title': 'Interface size',
+  'settings.scale.desc': 'Everything in the window larger or smaller. "Auto" enlarges it in a wide window on a big monitor.',
+  'settings.scale.auto': 'Auto',
 
   // Settings page: «Подключение».
   'settings.network.title': 'Connection',
