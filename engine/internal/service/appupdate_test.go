@@ -235,6 +235,36 @@ func TestTamperedDownloadIsNotRun(t *testing.T) {
 	}
 }
 
+// A folder for the installer that cannot be made, or closed to other
+// users, stops the update before anything is downloaded into it.
+func TestUpdateFolderThatCannotBeMadeStopsTheDownload(t *testing.T) {
+	f := newUpdateFake("9.0.0", 5)
+	var downloads int
+	h := newHarness(t, func(c *Config) {
+		f.install(c)
+		c.downloadRelease = func(_ context.Context, _ *http.Client, rel selfupdate.Release, dir string) (string, error) {
+			f.mu.Lock()
+			downloads++
+			f.mu.Unlock()
+			return "", fmt.Errorf("downloaded into %s", dir)
+		}
+	})
+	// A file where the folder should be.
+	if err := os.MkdirAll(h.svc.updatesDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(h.svc.updatesDir(), "installers"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runUpdates(t, h)
+	st := waitUpdate(t, h, "refusal", func(u AppUpdate) bool { return u.State == UpdateError })
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if downloads != 0 || len(f.launched) != 0 || strings.Contains(st.Error, "downloaded into") {
+		t.Errorf("%d downloads, state %+v", downloads, st)
+	}
+}
+
 func TestSelfUpdateOffByDefault(t *testing.T) {
 	h := newHarness(t, nil)
 	if st := h.svc.AppUpdateState(); st.State != UpdateOff {
