@@ -337,9 +337,6 @@ func repeatsMsg(grp *logGroup, n int, period time.Duration) msg.Msg {
 	return msg.New("log.repeats", "line", line, "n", n, "period", durationMsg(period))
 }
 
-// durationText is a period for the log: "30 с", "2 мин".
-func durationText(d time.Duration) string { return durationMsg(d).String() }
-
 func durationMsg(d time.Duration) msg.Msg {
 	if d >= time.Minute && d%time.Minute == 0 {
 		return msg.New("time.min", "n", int(d/time.Minute))

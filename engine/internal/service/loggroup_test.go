@@ -506,3 +506,6 @@ func BenchmarkLogFlood(b *testing.B) {
 		g.add("core", lines[i%len(lines)])
 	}
 }
+
+// durationText is a period for the log: "30 с", "2 мин".
+func durationText(d time.Duration) string { return durationMsg(d).String() }

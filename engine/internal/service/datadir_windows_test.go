@@ -13,27 +13,27 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// fakeSecurity treats the paths in foreign as another user's and records
+// winFakeSecurity treats the paths in foreign as another user's and records
 // what is locked and taken back.
-type fakeSecurity struct {
+type winFakeSecurity struct {
 	mu        sync.Mutex
 	foreign   map[string]bool
 	locked    []string
 	reclaimed []string
 }
 
-func (f *fakeSecurity) trusted(path string) (bool, error) {
+func (f *winFakeSecurity) trusted(path string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return !f.foreign[filepath.Clean(path)], nil
 }
 
-func (f *fakeSecurity) lock(dir string) error {
+func (f *winFakeSecurity) lock(dir string) error {
 	f.locked = append(f.locked, dir)
 	return nil
 }
 
-func (f *fakeSecurity) reclaim(path string) error {
+func (f *winFakeSecurity) reclaim(path string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reclaimed = append(f.reclaimed, path)
@@ -41,17 +41,7 @@ func (f *fakeSecurity) reclaim(path string) error {
 	return nil
 }
 
-func (f *fakeSecurity) isLink(fi fs.FileInfo) bool { return winDirSecurity{}.isLink(fi) }
-
-func write(t *testing.T, path, content string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
+func (f *winFakeSecurity) isLink(fi fs.FileInfo) bool { return winDirSecurity{}.isLink(fi) }
 
 // junction makes link a directory junction to target; users can make those
 // without any privilege, in a folder they may write to.
@@ -79,7 +69,7 @@ func TestSecureDataDirTakesBackWhatUsersMade(t *testing.T) {
 	junction(t, filepath.Join(root, "tun"), outside)
 	junction(t, filepath.Join(root, "linked"), outside)
 
-	sec := &fakeSecurity{foreign: map[string]bool{
+	sec := &winFakeSecurity{foreign: map[string]bool{
 		filepath.Join(root, "updates"):                    true,
 		filepath.Join(root, "rules", "geoip-ru.srs"):      true,
 		filepath.Join(root, "state"):                      true,
@@ -134,7 +124,7 @@ func TestSecureDataDirTakesBackWhatUsersMade(t *testing.T) {
 func TestSecureDataDirTakesBackWhatItCannotRead(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "CoreShift")
 	write(t, filepath.Join(root, "state", "store.json"), "{}")
-	sec := &closedSecurity{fakeSecurity: fakeSecurity{foreign: map[string]bool{}}, closed: filepath.Join(root, "state")}
+	sec := &closedSecurity{winFakeSecurity: winFakeSecurity{foreign: map[string]bool{}}, closed: filepath.Join(root, "state")}
 	if _, err := secureDataDir(root, sec); err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +134,7 @@ func TestSecureDataDirTakesBackWhatItCannotRead(t *testing.T) {
 }
 
 type closedSecurity struct {
-	fakeSecurity
+	winFakeSecurity
 	closed string
 }
 
@@ -152,7 +142,7 @@ func (c *closedSecurity) trusted(path string) (bool, error) {
 	if path == c.closed && !slices.Contains(c.reclaimed, path) {
 		return false, os.ErrPermission
 	}
-	return c.fakeSecurity.trusted(path)
+	return c.winFakeSecurity.trusted(path)
 }
 
 func TestSecureDataDirReplacesALinkedRoot(t *testing.T) {
@@ -161,7 +151,7 @@ func TestSecureDataDirReplacesALinkedRoot(t *testing.T) {
 	write(t, filepath.Join(outside, "victim.txt"), "keep me")
 	root := filepath.Join(base, "CoreShift")
 	junction(t, root, outside)
-	if _, err := secureDataDir(root, &fakeSecurity{foreign: map[string]bool{}}); err != nil {
+	if _, err := secureDataDir(root, &winFakeSecurity{foreign: map[string]bool{}}); err != nil {
 		t.Fatal(err)
 	}
 	fi, err := os.Lstat(root)

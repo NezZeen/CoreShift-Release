@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"coreshift/engine/internal/ruleset"
-	"coreshift/engine/internal/store"
 )
 
 // The base of a source is the file its categories are listed in: the
@@ -347,9 +346,4 @@ func (r *ruleSets) noteOnce(key string) bool {
 	}
 	r.noted[key] = true
 	return true
-}
-
-// forGeo is the part of the settings the bases depend on.
-func geoOf(set store.Settings) (geoSource, []store.Rule) {
-	return sourceOf(set.Routing.Geo), set.Routing.Rules
 }
