@@ -157,7 +157,8 @@ extension AppStateEvents on AppState {
         final source = switch (e.source) {
           '' => tr('app.src.action'),
           'служба' => tr('app.src.service'),
-          'обновление' => tr('state.src.update'),
+          // "обновления": the mirror's line of services up to this one.
+          'обновление' || 'обновления' => tr('state.src.update'),
           'подписка' => tr('app.src.subs'),
           _ => e.source,
         };
