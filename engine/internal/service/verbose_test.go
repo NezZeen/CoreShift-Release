@@ -66,8 +66,13 @@ func TestVerboseJournalLeftOnGoesOff(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if h.svc.LogVerbose() {
-		t.Error("the service still keeps the verbose journal")
+	// The service hears of the saved settings a moment after the store has
+	// them.
+	for h.svc.LogVerbose() {
+		if time.Now().After(deadline) {
+			t.Fatal("the service still keeps the verbose journal")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 
