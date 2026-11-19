@@ -265,7 +265,7 @@ func (s *Service) downloadUpdate(ctx context.Context, srcs []selfupdate.Source, 
 
 // logUpdate notes in the journal how the update was had.
 func (s *Service) logUpdate(line msg.Msg) {
-	s.hub.publish(Event{Kind: "action", Source: "обновления"}.withLine(line))
+	s.hub.publish(Event{Kind: "action", Source: "обновление"}.withLine(line))
 }
 
 // siteName is src.Site() for the journal: "GitHub", "GitLab", or a folder.

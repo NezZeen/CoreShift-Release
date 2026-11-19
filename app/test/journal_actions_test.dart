@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coreshift/api/demo_backend.dart';
 import 'package:coreshift/api/models.dart';
+import 'package:coreshift/l10n/strings.dart';
 import 'package:coreshift/state/app_state.dart';
 
 /// Every change of the connection says why in the journal: the actions taken
@@ -25,6 +26,19 @@ void main() {
     const changed = 'сеть сменилась: DNS 192.168.1.1 больше нет, теперь система спрашивает 10.0.0.1; переподключаюсь';
     state.injectEvent(Event(time: now.add(const Duration(seconds: 3)), kind: 'dns', reason: 'network-changed', line: changed));
     expect((state.logs.last.source, state.logs.last.message), ('сеть', changed));
+    state.dispose();
+  });
+
+  test('the service\'s sources are said in the app\'s language', () {
+    appLang.value = Lang.en;
+    addTearDown(() => appLang.value = Lang.ru);
+    final state = AppState(DemoBackend());
+    final now = DateTime.now();
+    // Services before this one said "обновления" for an update had through the mirror.
+    for (final (i, source) in ['служба', 'обновление', 'обновления', 'подписка'].indexed) {
+      state.injectEvent(Event(time: now.add(Duration(seconds: i)), kind: 'action', source: source, line: 'x'));
+      expect(state.logs.last.source, isNot(matches(RegExp('[а-яё]'))), reason: source);
+    }
     state.dispose();
   });
 

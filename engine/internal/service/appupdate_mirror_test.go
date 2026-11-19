@@ -56,7 +56,7 @@ func (f *mirrorFake) install(c *Config) {
 func updateLines(h *harness) []string {
 	var lines []string
 	for len(h.events) > 0 {
-		if e := <-h.events; e.Kind == "action" && e.Source == "обновления" {
+		if e := <-h.events; e.Kind == "action" && e.Source == "обновление" {
 			lines = append(lines, e.Line)
 		}
 	}
