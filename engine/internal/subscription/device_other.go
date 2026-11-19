@@ -8,7 +8,7 @@ import (
 )
 
 // platformDevice reads systemd's machine ID and the DMI product name. Android
-// has neither; its app passes an ID through SetDeviceID.
+// has neither; its app passes them through SetDeviceInfo.
 func platformDevice() (id, version, model string) {
 	for _, p := range []string{"/etc/machine-id", "/var/lib/dbus/machine-id"} {
 		if id = readTrimmed(p); id != "" {

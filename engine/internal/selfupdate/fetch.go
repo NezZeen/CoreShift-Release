@@ -25,9 +25,6 @@ var APIBase = "https://api.github.com"
 // only "github-public:" and folder sources work without it.
 var token string
 
-// HasToken reports whether this build can read the private releases.
-func HasToken() bool { return token != "" }
-
 // Source is where releases come from: a GitHub repository, a GitLab
 // project (the mirror, see MirrorSource) or a folder.
 type Source struct {

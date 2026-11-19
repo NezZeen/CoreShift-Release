@@ -33,14 +33,6 @@ var (
 	deviceMu    sync.Mutex
 )
 
-// SetDeviceID sets the machine identity where the engine cannot read one
-// itself (Android passes its ANDROID_ID). Call it before the first fetch.
-func SetDeviceID(id string) {
-	deviceMu.Lock()
-	deviceID = strings.TrimSpace(id)
-	deviceMu.Unlock()
-}
-
 // SetDeviceInfo sets the identity, OS version and model where the engine
 // cannot read them itself: Android passes its ANDROID_ID, the Android
 // version and the phone's maker and model. Call it before the first fetch.

@@ -273,7 +273,7 @@ func TestExactTwinsAreDropped(t *testing.T) {
 
 func TestInfoHeadersAreSane(t *testing.T) {
 	h := http.Header{}
-	h.Set("Profile-Title", "BASE64:"+std64("line1\nline2\x00‮evil"))
+	h.Set("Profile-Title", "BASE64:"+std64("line1\nline2\x00\u202eevil"))
 	h.Set("Subscription-Userinfo", "upload=1; download=2; total=3; expire=1798675200000")
 	h.Set("Profile-Update-Interval", "99999999999")
 	info := parseInfo(h)
