@@ -6,9 +6,6 @@ part of '../app_state.dart';
 /// кто-то, кому оно нужно ([watchGeo]): раз в секунду, пока что-то грузится
 /// или ждёт загрузки, иначе редко.
 extension AppStateGeo on AppState {
-  /// Служба умеет говорить о базах (старая — нет).
-  bool get geoKnown => _geoKnown;
-
   /// Начинает следить за базами, пока не вызовут возвращённую функцию.
   VoidCallback watchGeo() {
     _geoWatchers++;

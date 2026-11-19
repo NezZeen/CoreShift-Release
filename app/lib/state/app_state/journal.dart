@@ -123,13 +123,4 @@ extension AppStateJournal on AppState {
       }
     });
   }
-
-  void clearLogs() {
-    logs.clear();
-    _chatterLines = 0;
-    logsRevision++;
-    if (journalKeeper != null) _keepJournalNow();
-    _notify();
-    _tickLogs();
-  }
 }
