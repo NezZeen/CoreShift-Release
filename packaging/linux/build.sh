@@ -153,6 +153,18 @@ find "$root_fs/usr/share" "$root_fs/usr/lib/systemd" -type d -exec chmod 755 {} 
 chmod -R go-w "$root_fs"
 size_kb=$(du -sk "$root_fs" | cut -f1)
 
+# The oldest glibc the app runs on is the newest symbol version its
+# libraries ask for (2.34 built on Debian 12, maybe newer on the build
+# machine). Without it in the packages, a system with an older one installs
+# the app and then cannot start it: "GLIBC_2.34 not found". The service and
+# the cores are static and ask for none.
+glibc_min=""
+if have objdump; then
+	glibc_min=$(find "$root_fs/usr/lib/coreshift" -type f -exec objdump -T {} + 2>/dev/null |
+		grep -o 'GLIBC_[0-9][0-9.]*' | sort -uV | tail -1 | cut -d_ -f2) || true
+fi
+[[ -n $glibc_min ]] || skip 'glibc requirement' 'no objdump (apt install binutils): the packages do not say which glibc they need'
+
 describe="CoreShift connects through VLESS and other protocols with the xray,
 sing-box and mihomo cores, switching to the next one when the current one
 stops working. A system service (coreshift.service) runs the cores, the
@@ -174,7 +186,7 @@ Priority: optional
 Architecture: $arch
 Maintainer: CoreShift <coreshift@localhost>
 Installed-Size: $size_kb
-Depends: libgtk-3-0 | libgtk-3-0t64, libegl1, libgles2, libx11-6, libxi6, passwd
+Depends: ${glibc_min:+libc6 (>= $glibc_min), }libgtk-3-0 | libgtk-3-0t64, libegl1, libgles2, libx11-6, libxi6, passwd
 Recommends: pkexec | policykit-1, libnotify-bin, xdg-utils, desktop-file-utils
 Suggests: gnome-shell-extension-appindicator
 Homepage: https://github.com/NezZeen/CoreShift-Release
@@ -195,7 +207,7 @@ if want rpm; then
 		step "rpm $version-$rpmrel"
 		rpmbuild -bb --quiet \
 			--define "_topdir $work/rpmbuild" --define "_rpmdir $out" --define "_build_name_fmt %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm" \
-			--define "stage $root_fs" --define "pkgversion $version" --define "pkgrelease $rpmrel" \
+			--define "stage $root_fs" --define "pkgversion $version" --define "pkgrelease $rpmrel" ${glibc_min:+--define "glibc_min $glibc_min"} \
 			--target "$rpm_arch" "$here/rpm/coreshift.spec" >/dev/null
 		echo "  $out/coreshift-$version-$rpmrel.$rpm_arch.rpm"
 	else

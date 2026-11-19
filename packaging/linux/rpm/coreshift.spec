@@ -22,6 +22,8 @@ URL:            https://github.com/NezZeen/CoreShift-Release
 # The Flutter bundle carries its own libraries; the rest are listed here,
 # by names both Fedora and openSUSE know.
 AutoReqProv:    no
+# The newest glibc symbol the app asks for, found by build.sh.
+%{?glibc_min:Requires:       glibc >= %{glibc_min}}
 Requires:       (gtk3 or libgtk-3-0)
 Requires:       (libX11 or libX11-6)
 Requires:       (libXi or libXi6)
