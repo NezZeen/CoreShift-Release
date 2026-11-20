@@ -329,3 +329,20 @@ func sip003Clean(plugin, opts string) string {
 }
 
 var errNoWireGuard = errors.New("wireguard options missing")
+
+// vmessSecurity is the VMess security a core asks for. The client chooses
+// it and any server takes aes-128-gcm, while Xray's servers (26.x) refuse
+// what sing-box sends for "auto", "none" and "zero", and what mihomo sends
+// for "none" and "zero" ("unknown security type"): the server would not
+// connect through those cores. The values in replace become aes-128-gcm;
+// with none given, "auto" is left to the core.
+func vmessSecurity(cipher string, replace ...string) string {
+	c := strings.ToLower(strings.TrimSpace(cipher))
+	if c == "" {
+		c = "auto"
+	}
+	if slices.Contains(replace, c) {
+		return "aes-128-gcm"
+	}
+	return c
+}

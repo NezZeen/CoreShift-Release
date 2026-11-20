@@ -86,7 +86,7 @@ func singBoxOutbound(n *node.Node, o Options) (obj, error) {
 	case node.VMess:
 		out["type"] = "vmess"
 		out["uuid"] = n.UUID
-		out["security"] = orDefault(n.Cipher, "auto")
+		out["security"] = vmessSecurity(n.Cipher, "auto", "none", "zero")
 		if n.AlterID > 0 {
 			out["alter_id"] = n.AlterID
 		}
