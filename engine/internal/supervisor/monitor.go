@@ -136,14 +136,14 @@ func (s *Supervisor) monitor(ctx context.Context, p *process, n node.Node, serve
 				if portAnswers(ctx, p.listen) {
 					deaf = 0
 				} else if deaf++; deaf >= hungChecks {
-					return ReasonHung, "", fmt.Errorf("the core stopped taking connections on %s; last check: %w", p.listen, err)
+					return ReasonHung, "", &DeafError{Listen: p.listen.String(), Last: err}
 				}
 				if fails >= s.cfg.Health.Failures && time.Since(searched) >= searchEvery {
 					searched = time.Now()
 					// With a core chosen by hand there is no other to try.
 					if s.cfg.Mode == Auto {
 						if alt, ok := s.findWorking(ctx, chain, failed, p.kind, n, serverAddr); ok {
-							return ReasonHealth, alt, fmt.Errorf("%d health checks in a row failed, last: %w", fails, err)
+							return ReasonHealth, alt, &HealthError{Fails: fails, Last: err}
 						}
 						if ctx.Err() != nil {
 							return "", "", nil
@@ -232,3 +232,29 @@ func (s *Supervisor) probe(ctx context.Context, k core.Kind, n node.Node, server
 
 // offline reports what Config.Offline says, false without it.
 func (s *Supervisor) offline() bool { return s.cfg.Offline != nil && s.cfg.Offline() }
+
+// HealthError is why a core was dropped for its health checks: Fails of
+// them failed in a row, Last with this error.
+type HealthError struct {
+	Fails int
+	Last  error
+}
+
+func (e *HealthError) Error() string {
+	return fmt.Sprintf("%d health checks in a row failed, last: %v", e.Fails, e.Last)
+}
+
+func (e *HealthError) Unwrap() error { return e.Last }
+
+// DeafError is why a core counts as hung: it no longer takes connections
+// on its own port, Listen; Last is the last health check's error.
+type DeafError struct {
+	Listen string
+	Last   error
+}
+
+func (e *DeafError) Error() string {
+	return fmt.Sprintf("the core stopped taking connections on %s; last check: %v", e.Listen, e.Last)
+}
+
+func (e *DeafError) Unwrap() error { return e.Last }

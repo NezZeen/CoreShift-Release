@@ -18,6 +18,11 @@ var ru = map[string]string{
 	"net.nothing_downloaded": "ничего не скачалось",
 	"dns.not_found":          "имя не найдено",
 
+	// Why a core was dropped or restarted (supervisor's HealthError and
+	// DeafError): a core-failed or core-restart event's Error.
+	"core.health_failed": "проверка связи не прошла {n} {n|раз|раза|раз} подряд: {err}",
+	"core.deaf":          "ядро перестало принимать соединения; последняя проверка: {err}",
+
 	// Who is at fault when nothing gets through (reach.go): the "server"
 	// event's Line.
 	"reach.server_up":   "сервер {addr} отвечает напрямую, но соединение через него не проходит",
