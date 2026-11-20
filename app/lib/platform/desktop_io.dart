@@ -13,6 +13,7 @@ import '../ui/theme.dart';
 import '../ui/widgets.dart' show formatRate;
 import 'linux_desktop.dart' as linux;
 import 'tray_balloon.dart';
+import 'trim_memory.dart';
 
 bool _enabled = false;
 
@@ -75,12 +76,20 @@ class _DesktopFrameState extends State<DesktopFrame> with WindowListener {
   /// frozen until the pointer passes over it.
   Timer? _recheck;
 
+  /// When the memory freed is handed back ([releaseFreedMemory]): a while
+  /// after the start, and after the window hides, its last frame drawn. A
+  /// window in the tray is how CoreShift spends most of its time.
+  Timer? _trim;
+  static const trimAfter = Duration(seconds: 15);
+
   void _onShown() {
     if (widget.state.shown.value) {
       _recheck?.cancel();
       _recheck = null;
     } else {
       _recheck ??= Timer.periodic(const Duration(seconds: 3), (_) => _syncShown());
+      _trim?.cancel();
+      _trim = Timer(const Duration(seconds: 2), releaseFreedMemory);
     }
   }
 
@@ -102,6 +111,7 @@ class _DesktopFrameState extends State<DesktopFrame> with WindowListener {
     // later: asked too early, a shown window reads as hidden.
     _syncShown();
     Timer(const Duration(seconds: 1), _syncShown);
+    _trim = Timer(trimAfter, releaseFreedMemory);
     _tray = _Tray.create(widget.state, onOpen: _show, onExit: _exit);
     _alerts = widget.state.alerts.listen(_notify);
     widget.state.shown.addListener(_onShown);
@@ -115,6 +125,7 @@ class _DesktopFrameState extends State<DesktopFrame> with WindowListener {
       widget.state.shown.removeListener(_onShown);
     }
     _recheck?.cancel();
+    _trim?.cancel();
     _lifecycle?.dispose();
     _alerts?.cancel();
     _tray?.dispose();
