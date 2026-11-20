@@ -41,10 +41,6 @@ func (t *vpnTUN) Start(ctx context.Context, o tunlayer.Options) (service.TUNInst
 	// The VpnService owns the routes: it leaves the local network out.
 	lan := tunlayer.LANRoutes(o)
 	o.Platform = true
-	cfg, err := tunlayer.Build(o)
-	if err != nil {
-		return nil, err
-	}
 	if err := os.MkdirAll(t.dir, 0o700); err != nil {
 		return nil, err
 	}
@@ -54,6 +50,15 @@ func (t *vpnTUN) Start(ctx context.Context, o tunlayer.Options) (service.TUNInst
 		pl.allowed = o.FilterApps
 	case store.AppsExclude:
 		pl.disallowed = o.FilterApps
+	}
+	// The apps left out can reach the TUN by binding to its interface:
+	// sing-box asks the platform whose each connection is, and refuses
+	// those of no app of the VPN (tunlayer.OutsideApp).
+	pl.guard = len(o.FilterApps) > 0 && (o.AppFilter == store.AppsOnly || o.AppFilter == store.AppsExclude)
+	o.GuardApps = pl.guard
+	cfg, err := tunlayer.Build(o)
+	if err != nil {
+		return nil, err
 	}
 	bctx := include.Context(context.Background())
 	// The phone sleeps: DNS connections through the proxy die meanwhile
@@ -159,6 +164,8 @@ type platform struct {
 	app Platform
 	// The per-app VPN (store.Routing.AppFilter).
 	allowed, disallowed []string
+	// guard: connections are checked against it (FindConnectionOwner).
+	guard bool
 	// exclude are the local ranges kept out of the VPN (ExcludeLAN).
 	exclude []netip.Prefix
 	mu      sync.Mutex
@@ -263,10 +270,20 @@ func (p *platform) UsePlatformWIFIMonitor() bool             { return false }
 
 func (p *platform) ReadWIFIState(context.Context) adapter.WIFIState { return adapter.WIFIState{} }
 
-func (p *platform) UsePlatformConnectionOwnerFinder() bool { return false }
+func (p *platform) UsePlatformConnectionOwnerFinder() bool { return p.guard }
 
-func (p *platform) FindConnectionOwner(*adapter.FindConnectionOwnerRequest) (*adapter.ConnectionOwner, error) {
-	return nil, os.ErrInvalid
+// FindConnectionOwner tells sing-box's rules no more than whether the app
+// is one of the VPN: one that is not gets the package name tunlayer's rule
+// refuses. Android decides, as it knows the apps' uids.
+func (p *platform) FindConnectionOwner(r *adapter.FindConnectionOwnerRequest) (*adapter.ConnectionOwner, error) {
+	if !p.guard {
+		return nil, os.ErrInvalid
+	}
+	owner := &adapter.ConnectionOwner{UserId: -1}
+	if !p.app.ConnectionAllowed(r.IpProtocol, r.SourceAddress, r.SourcePort, r.DestinationAddress, r.DestinationPort) {
+		owner.AndroidPackageNames = []string{tunlayer.OutsideApp}
+	}
+	return owner, nil
 }
 
 func (p *platform) UsePlatformNotification() bool                       { return false }

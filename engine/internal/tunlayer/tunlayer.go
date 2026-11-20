@@ -14,6 +14,11 @@ import (
 	"net/netip"
 )
 
+// OutsideApp is the package name the platform gives a connection of an app
+// the VPN is not for (Options.GuardApps). No app can have it: package names
+// have no hyphen.
+const OutsideApp = "coreshift.outside-vpn"
+
 const (
 	DefaultInterface = "coreshift"
 	DefaultMTU       = 9000
@@ -168,6 +173,12 @@ type Options struct {
 	// matching processes is left to the platform: the process lists are
 	// ignored, and the stack is gVisor.
 	Platform bool
+	// GuardApps: the platform names (FindConnectionOwner) the connections
+	// of apps the per-app VPN leaves out, as OutsideApp, which are refused.
+	// Android routes only the VPN's apps into the TUN, but another app can
+	// bind its socket to the TUN's interface and so learn the server's
+	// address through the tunnel.
+	GuardApps bool
 
 	LogLevel string
 }

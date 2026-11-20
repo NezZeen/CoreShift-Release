@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
 import android.net.IpPrefix
 import android.net.VpnService
 import android.os.Build
@@ -14,6 +15,7 @@ import android.os.ParcelFileDescriptor
 import dev.coreshift.mobile.Mobile
 import dev.coreshift.mobile.TunConfig
 import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -24,6 +26,17 @@ import java.util.concurrent.TimeUnit
  */
 class CoreShiftVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
+
+    /** Whose connections the TUN takes (see [allowsConnection]), set with the TUN. */
+    @Volatile
+    private var owners: Owners? = null
+
+    /**
+     * The apps the VPN is for, as Android's uids: [allowed] when only some
+     * apps use it, otherwise every app but [disallowed]. [dns] is the TUN's
+     * resolver, which the system's own resolver (netd) asks for the apps.
+     */
+    private class Owners(val allowed: Set<Int>?, val disallowed: Set<Int>, val dns: InetAddress)
 
     @Volatile
     private var foreground = false
@@ -64,7 +77,7 @@ class CoreShiftVpnService : VpnService() {
         val b = Builder()
             .setSession("CoreShift")
             .setMtu(cfg.mtu)
-        applyAppFilter(b, cfg)
+        owners = applyAppFilter(b, cfg)
         val (addr4, len4) = splitPrefix(cfg.address4)
         b.addAddress(addr4, len4).addRoute("0.0.0.0", 0)
         if (cfg.address6.isNotEmpty()) {
@@ -94,28 +107,68 @@ class CoreShiftVpnService : VpnService() {
      * Which apps use the VPN. CoreShift itself never does: its cores reach
      * their servers directly. Android takes either allowed apps or
      * disallowed ones, not both, and skips none: an app that is no longer
-     * installed would throw, so each is added on its own.
+     * installed would throw, so each is added on its own. Returns the same
+     * choice as uids, for [allowsConnection].
      */
-    private fun applyAppFilter(b: Builder, cfg: TunConfig) {
+    private fun applyAppFilter(b: Builder, cfg: TunConfig): Owners {
         fun lines(s: String) = s.split('\n').map { it.trim() }.filter { it.isNotEmpty() && it != packageName }
-        var allowed = 0
+        fun uid(app: String) = try {
+            packageManager.getApplicationInfo(app, 0).uid
+        } catch (_: PackageManager.NameNotFoundException) {
+            null
+        }
+        val dns = InetAddress.getByName(cfg.dns)
+        var added = 0
+        val allowed = mutableSetOf<Int>()
         for (app in lines(cfg.allowedApps)) {
             try {
                 b.addAllowedApplication(app)
-                allowed++
+                added++
+                uid(app)?.let { allowed.add(it) }
             } catch (_: PackageManager.NameNotFoundException) {
             }
         }
         // None of the chosen apps is installed: with no allowed app every
         // app, CoreShift too, would be in the VPN.
-        if (allowed > 0) return
+        if (added > 0) return Owners(allowed, emptySet(), dns)
+        val disallowed = mutableSetOf(applicationInfo.uid)
         b.addDisallowedApplication(packageName)
         for (app in lines(cfg.disallowedApps)) {
             try {
                 b.addDisallowedApplication(app)
+                uid(app)?.let { disallowed.add(it) }
             } catch (_: PackageManager.NameNotFoundException) {
             }
         }
+        return Owners(null, disallowed, dns)
+    }
+
+    /**
+     * Whether a connection the TUN got may go through the tunnel: whether
+     * the app that made it is one the VPN is for. Android routes only those
+     * into the TUN, but an app left out can still bind its socket to the
+     * TUN's interface (SO_BINDTODEVICE) and so reach the server, which
+     * tells it the VPN's address. Android 10 and later name a connection's
+     * app (getConnectionOwnerUid); one it cannot name is refused, as Android
+     * names only the apps of this VPN to it. The system's resolver (netd)
+     * asks the TUN's DNS for the apps, under its own uid. Earlier Android
+     * cannot tell, and every connection goes.
+     */
+    fun allowsConnection(protocol: Int, source: String, sourcePort: Int, destination: String, destinationPort: Int): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return true
+        val o = owners ?: return false
+        val uid = try {
+            val to = InetAddress.getByName(destination)
+            val owner = getSystemService(ConnectivityManager::class.java).getConnectionOwnerUid(
+                protocol, InetSocketAddress(InetAddress.getByName(source), sourcePort), InetSocketAddress(to, destinationPort),
+            )
+            if ((owner == ROOT_UID || owner == DNS_UID) && destinationPort == 53 && to == o.dns) return true
+            owner
+        } catch (_: Exception) {
+            return false
+        }
+        if (uid < 0) return false
+        return o.allowed?.contains(uid) ?: (uid !in o.disallowed)
     }
 
     /**
@@ -140,6 +193,7 @@ class CoreShiftVpnService : VpnService() {
     fun shutdown() {
         tun?.close()
         tun = null
+        owners = null
         foreground = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -261,6 +315,10 @@ class CoreShiftVpnService : VpnService() {
 
         /** Started for the proxy without the VPN: no TUN, only the engine kept alive. */
         const val ACTION_PROXY = "dev.coreshift.PROXY"
+
+        /** The system resolver's uids: root, and netd's own on newer Android (AID_DNS). */
+        private const val ROOT_UID = 0
+        private const val DNS_UID = 1051
 
         /** The engine's proxy port (core.DefaultListen). */
         const val PROXY_PORT = 17890

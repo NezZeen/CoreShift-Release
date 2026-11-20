@@ -203,5 +203,9 @@ object Engine {
         }
 
         override fun notify(title: String, body: String) = Alerts.notify(context, title, body)
+
+        // Without the service there is no TUN for a connection to come from.
+        override fun connectionAllowed(protocol: Int, source: String, sourcePort: Int, destination: String, destinationPort: Int) =
+            CoreShiftVpnService.current()?.allowsConnection(protocol, source, sourcePort, destination, destinationPort) ?: false
     }
 }
