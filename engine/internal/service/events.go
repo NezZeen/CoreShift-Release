@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"sync"
 	"time"
 
@@ -117,8 +118,17 @@ func fromSupervisor(e supervisor.Event) Event {
 		out.Error = e.Err.Error()
 		// A failed check reads "нет ответа", not Go's "context deadline
 		// exceeded" (netErrText); an error of another kind keeps its text.
-		if e.Kind == supervisor.EventHealth {
+		var health *supervisor.HealthError
+		var deaf *supervisor.DeafError
+		switch {
+		case e.Kind == supervisor.EventHealth:
 			out = out.withError(netErrText(e.Err))
+		// A core dropped or restarted for its checks says why in the
+		// app's language too, not in Go's English.
+		case errors.As(e.Err, &health):
+			out = out.withError(msg.New("core.health_failed", "n", health.Fails, "err", netErrText(health.Last)))
+		case errors.As(e.Err, &deaf):
+			out = out.withError(msg.New("core.deaf", "err", netErrText(deaf.Last)))
 		}
 	}
 	if e.Kind == supervisor.EventLog {
