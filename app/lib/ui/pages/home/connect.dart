@@ -6,6 +6,12 @@ part of '../home_page.dart';
 /// reconnect: the same server picked again, a switch to a spare one, a new
 /// network) the count starts over with a note saying so for a moment,
 /// rather than seeming to run backwards.
+///
+/// While [ticks] notifies once a second (the traffic samples, which redraw
+/// the speed beside it), the count moves with them rather than on its own:
+/// one frame a second instead of two, half a second apart. Each frame
+/// draws the whole window, which a computer without a graphics driver does
+/// on its processor.
 @visibleForTesting
 class ConnectedTime extends StatefulWidget {
   final DateTime since;
@@ -19,7 +25,21 @@ class ConnectedTime extends StatefulWidget {
 
   /// The clock; a fake one in tests.
   final DateTime Function() now;
-  const ConnectedTime({super.key, required this.since, required this.tun, this.systemProxy = false, this.short = false, this.now = DateTime.now});
+
+  /// What else redraws the page about once a second, if anything.
+  final Listenable? ticks;
+  const ConnectedTime({
+    super.key,
+    required this.since,
+    required this.tun,
+    this.systemProxy = false,
+    this.short = false,
+    this.now = DateTime.now,
+    this.ticks,
+  });
+
+  /// How long after the last of [ticks] the count ticks by itself again.
+  static const ticksLate = Duration(milliseconds: 1600);
 
   /// How long «переподключено» stays.
   static const noteFor = Duration(seconds: 3);
@@ -41,9 +61,14 @@ class _ConnectedTimeState extends State<ConnectedTime> {
   bool get _shown => _appShown && _tickers;
   late final AppLifecycleListener _lifecycle;
 
+  /// Where in the second since [since] the ticks come, in milliseconds,
+  /// while they come; null while the count ticks by itself.
+  int? _phase;
+
   @override
   void initState() {
     super.initState();
+    widget.ticks?.addListener(_ticked);
     _lifecycle = AppLifecycleListener(
       onHide: () {
         _appShown = false;
@@ -68,7 +93,12 @@ class _ConnectedTimeState extends State<ConnectedTime> {
   @override
   void didUpdateWidget(ConnectedTime old) {
     super.didUpdateWidget(old);
+    if (old.ticks != widget.ticks) {
+      old.ticks?.removeListener(_ticked);
+      widget.ticks?.addListener(_ticked);
+    }
     if (old.since.isAtSameMomentAs(widget.since)) return;
+    _phase = null;
     _reconnected = true;
     _noteOff?.cancel();
     _noteOff = Timer(ConnectedTime.noteFor, () {
@@ -79,6 +109,7 @@ class _ConnectedTimeState extends State<ConnectedTime> {
 
   @override
   void dispose() {
+    widget.ticks?.removeListener(_ticked);
     _lifecycle.dispose();
     _tick?.cancel();
     _noteOff?.cancel();
@@ -91,6 +122,14 @@ class _ConnectedTimeState extends State<ConnectedTime> {
   void _schedule() {
     _tick?.cancel();
     if (!_shown) return;
+    if (_phase != null) {
+      _tick = Timer(ConnectedTime.ticksLate, () {
+        if (!mounted) return;
+        _phase = null;
+        setState(_schedule);
+      });
+      return;
+    }
     final into = widget.now().difference(widget.since).inMilliseconds % 1000;
     _tick = Timer(Duration(milliseconds: 1000 - into + 15), () {
       if (!mounted) return;
@@ -98,10 +137,29 @@ class _ConnectedTimeState extends State<ConnectedTime> {
     });
   }
 
+  /// A tick: the count shows the second it is in, counted from where in
+  /// the second the ticks come, so one that comes up to half a second
+  /// early or late shows the next second all the same. One further off
+  /// than 0.4 s moves the count to it.
+  void _ticked() {
+    if (!mounted || !_shown) return;
+    final ms = widget.now().difference(widget.since).inMilliseconds;
+    final off = _phase == null ? 0 : (ms - _phase!) % 1000;
+    if (_phase == null || (off > 400 && off < 600)) _phase = ms % 1000;
+    setState(_schedule);
+  }
+
+  Duration _elapsed() {
+    final d = widget.now().difference(widget.since);
+    final phase = _phase;
+    if (phase == null || d.isNegative) return d;
+    return Duration(seconds: (d.inMilliseconds - phase + 500) ~/ 1000);
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    final d = widget.now().difference(widget.since);
+    final d = _elapsed();
     final proxy = widget.systemProxy ? tr('home.connected.system_proxy') : tr('home.connected.proxy');
     final mode = widget.short
         ? (widget.tun ? '' : ' · ${widget.systemProxy ? tr('home.connected.system_proxy') : tr('home.connected.proxy_only')}')

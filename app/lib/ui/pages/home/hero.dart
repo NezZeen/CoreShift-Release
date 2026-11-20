@@ -36,6 +36,7 @@ class _Hero extends StatelessWidget {
         tun: st.tun,
         systemProxy: !platform.isAndroid && state.setting('proxy.system', false) == true,
         short: isCompact(context),
+        ticks: state.traffic,
       ),
       ConnState.failed => Tooltip(
         message: st.error,
