@@ -357,6 +357,7 @@ class _Arrow extends StatelessWidget {
           child: Semantics(
             label: _label,
             button: true,
+            enabled: onTap != null,
             child: SizedBox.square(
               dimension: side(context),
               child: Icon(icon, size: scaledWidth(context, 18, max: 28), color: p.muted),
