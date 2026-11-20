@@ -192,6 +192,8 @@ type Service struct {
 	optsPending bool
 	lastNode    node.Node // for Reconnect
 	hasLast     bool
+	// realityHinted is the connection (gen) realityHint spoke for.
+	realityHinted int
 	// serverIP is the connected server's address, for checkReach;
 	// diagnosing is set while one runs.
 	serverIP   netip.Addr

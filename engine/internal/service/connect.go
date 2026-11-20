@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"coreshift/engine/internal/core"
 	"coreshift/engine/internal/dnsguard"
 	"coreshift/engine/internal/msg"
 	"coreshift/engine/internal/node"
@@ -745,6 +746,8 @@ func (s *Service) onSupervisorEvent(e supervisor.Event) {
 		}
 	}
 	switch {
+	case e.Kind == supervisor.EventCoreFailed:
+		s.realityHint(e.Core)
 	case e.Kind == supervisor.EventNoBetter:
 		// No core gets through: the server or the network is at fault.
 		s.mu.Lock()
@@ -767,6 +770,34 @@ func (s *Service) onSupervisorEvent(e supervisor.Event) {
 		s.healthFails.Add(1)
 		s.directChecked(false)
 	}
+}
+
+// realityHint says once a connection why a REALITY server refused sing-box
+// or mihomo: Xray's servers from 26.9.8 take a REALITY handshake only with
+// an X25519MLKEM768 key share, which those cores do not send
+// (SagerNet/sing-box#4520), and nothing in their configs changes it. The
+// journal said only that the core was dropped; the user, who may have put
+// sing-box first, learns that Xray is the way, and that it is off when it is.
+func (s *Service) realityHint(failed core.Kind) {
+	if failed != core.SingBox && failed != core.Mihomo {
+		return
+	}
+	s.mu.Lock()
+	n, has, gen := s.lastNode, s.hasLast, s.gen
+	once := has && n.TLS != nil && n.TLS.Reality != nil && s.realityHinted != gen
+	if once {
+		s.realityHinted = gen
+	}
+	s.mu.Unlock()
+	if !once {
+		return
+	}
+	st := s.sup.Status()
+	code := "core.reality_off"
+	if _, dropped := st.Failed[core.Xray]; slices.Contains(st.Chain, core.Xray) && !dropped {
+		code = "core.reality_next"
+	}
+	s.hub.publish(Event{Kind: "action", Source: string(failed)}.withLine(msg.New(code, "core", string(failed))))
 }
 
 // chainFailed is the error of a connection whose every core failed, as
