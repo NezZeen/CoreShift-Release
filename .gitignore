@@ -22,3 +22,6 @@
 # packaging/android/build.ps1.
 /app/android/app/libs/
 /app/android/app/src/main/jniLibs/
+
+# The service built by `go build` in its own folder.
+/engine/cmd/coreshiftd/coreshiftd
