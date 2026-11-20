@@ -1,0 +1,82 @@
+{
+ "settings": {
+  "tun": false,
+  "ipv6": false,
+  "auto_connect": true,
+  "cores": {
+   "priority": [
+    "mihomo",
+    "xray",
+    "sing-box"
+   ],
+   "mode": "auto",
+   "health_url": "http://cp.cloudflare.com/generate_204",
+   "health_interval_s": 15,
+   "health_failures": 4,
+   "max_latency_ms": 900,
+   "return_after_min": 25,
+   "latency_test": "ping",
+   "fragment": true,
+   "switch_server": true
+  },
+  "dns": {
+   "remote": "https://dns.google/dns-query",
+   "direct": "",
+   "fake_ip": false,
+   "block_browser_doh": false,
+   "block_dot": false,
+   "strict": true
+  },
+  "routing": {
+   "mode": "all",
+   "russia_direct": true,
+   "russia_abroad": false,
+   "block_ads": true,
+   "direct_domains": [
+    "example.org"
+   ],
+   "direct_apps": [],
+   "direct_ips": [
+    "10.8.0.0/16"
+   ],
+   "proxy_domains": [
+    "chatgpt.com"
+   ],
+   "proxy_ips": [],
+   "proxy_apps": [],
+   "block_domains": [
+    "ads.example.com"
+   ],
+   "app_filter": "all",
+   "filter_apps": [],
+   "rules": [],
+   "geo": {
+    "source": "sagernet",
+    "geosite_url": "",
+    "geoip_url": "",
+    "presets": false
+   }
+  },
+  "updates": {
+   "auto": true,
+   "interval_hours": 6,
+   "user_agent": ""
+  },
+  "app_update": {
+   "auto": true,
+   "source": ""
+  },
+  "log": {
+   "verbose": true,
+   "version": 1
+  }
+ },
+ "selection": {
+  "subscription": "3c1b30f903c6",
+  "fingerprint": "6adcca52273efca7",
+  "name": "🇳🇱 Server 0005 | Premium"
+ },
+ "url": {
+  "url": "http://localhost:21711/sub"
+ }
+}

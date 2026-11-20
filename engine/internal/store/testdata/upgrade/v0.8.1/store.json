@@ -1,0 +1,631 @@
+{
+  "version": 1,
+  "settings": {
+    "tun": false,
+    "ipv6": false,
+    "auto_connect": true,
+    "cores": {
+      "priority": [
+        "mihomo",
+        "xray",
+        "sing-box"
+      ],
+      "mode": "auto",
+      "health_url": "http://cp.cloudflare.com/generate_204",
+      "health_interval_s": 15,
+      "health_failures": 4,
+      "max_latency_ms": 900,
+      "return_after_min": 25,
+      "latency_test": "ping",
+      "fragment": true,
+      "switch_server": true
+    },
+    "dns": {
+      "remote": "https://dns.google/dns-query",
+      "direct": "",
+      "fake_ip": false,
+      "block_browser_doh": false,
+      "block_dot": false,
+      "strict": true
+    },
+    "routing": {
+      "mode": "all",
+      "russia_direct": true,
+      "direct_domains": [
+        "example.org"
+      ],
+      "direct_apps": [],
+      "direct_ips": [
+        "10.8.0.0/16"
+      ],
+      "proxy_domains": [
+        "chatgpt.com"
+      ],
+      "proxy_ips": [],
+      "proxy_apps": [],
+      "block_domains": [
+        "ads.example.com"
+      ],
+      "app_filter": "all",
+      "filter_apps": []
+    },
+    "updates": {
+      "auto": true,
+      "interval_hours": 6,
+      "user_agent": ""
+    },
+    "app_update": {
+      "auto": true,
+      "source": ""
+    }
+  },
+  "subscriptions": [
+    {
+      "id": "8b3c7cfb324b",
+      "name": "Моя подписка",
+      "url": "http://localhost:21711/sub",
+      "hwid_scope": "panel",
+      "info": {
+        "upload": 1,
+        "download": 2,
+        "total": 1000000000,
+        "expire": "2030-03-17T17:46:40Z"
+      },
+      "format": "base64",
+      "nodes": [
+        {
+          "name": "🇳🇱 Server 0000 | Premium",
+          "protocol": "vless",
+          "server": "198.18.0.1",
+          "port": 443,
+          "uuid": "5f0d7c0e-3b7a-4a59-9a59-6d4f3c1b0000",
+          "flow": "xtls-rprx-vision",
+          "transport": {},
+          "tls": {
+            "server_name": "www.example.com",
+            "fingerprint": "chrome",
+            "reality": {
+              "public_key": "jt2isneiTKPQOfk9z9ycRmUH03SGjFGEc2GlnB9r_DM",
+              "short_id": "ab"
+            }
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0001 | Premium",
+          "protocol": "trojan",
+          "server": "198.18.0.2",
+          "port": 443,
+          "password": "pass1",
+          "transport": {
+            "network": "ws",
+            "path": "/ws"
+          },
+          "tls": {
+            "server_name": "t1.example.com"
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0002 | Premium",
+          "protocol": "shadowsocks",
+          "server": "198.18.0.3",
+          "port": 8388,
+          "password": "pw2",
+          "cipher": "aes-128-gcm",
+          "transport": {}
+        },
+        {
+          "name": "Server 3",
+          "protocol": "vmess",
+          "server": "198.18.0.4",
+          "port": 443,
+          "uuid": "5f0d7c0e-3b7a-4a59-9a59-6d4f3c1b0003",
+          "cipher": "auto",
+          "transport": {
+            "network": "ws",
+            "path": "/v"
+          },
+          "tls": {}
+        },
+        {
+          "name": "🇳🇱 Server 0004 | Premium",
+          "protocol": "hysteria2",
+          "server": "198.18.0.5",
+          "port": 443,
+          "password": "pw4",
+          "transport": {},
+          "tls": {
+            "server_name": "h4.example.com"
+          },
+          "hysteria2": {
+            "obfs": "salamander",
+            "obfs_password": "x"
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0005 | Premium",
+          "protocol": "vless",
+          "server": "198.18.0.6",
+          "port": 443,
+          "uuid": "5f0d7c0e-3b7a-4a59-9a59-6d4f3c1b0005",
+          "flow": "xtls-rprx-vision",
+          "transport": {},
+          "tls": {
+            "server_name": "www.example.com",
+            "fingerprint": "chrome",
+            "reality": {
+              "public_key": "jt2isneiTKPQOfk9z9ycRmUH03SGjFGEc2GlnB9r_DM",
+              "short_id": "ab"
+            }
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0006 | Premium",
+          "protocol": "trojan",
+          "server": "198.18.0.7",
+          "port": 443,
+          "password": "pass6",
+          "transport": {
+            "network": "ws",
+            "path": "/ws"
+          },
+          "tls": {
+            "server_name": "t6.example.com"
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0007 | Premium",
+          "protocol": "shadowsocks",
+          "server": "198.18.0.8",
+          "port": 8388,
+          "password": "pw7",
+          "cipher": "aes-128-gcm",
+          "transport": {}
+        },
+        {
+          "name": "Server 8",
+          "protocol": "vmess",
+          "server": "198.18.0.9",
+          "port": 443,
+          "uuid": "5f0d7c0e-3b7a-4a59-9a59-6d4f3c1b0008",
+          "cipher": "auto",
+          "transport": {
+            "network": "ws",
+            "path": "/v"
+          },
+          "tls": {}
+        },
+        {
+          "name": "🇳🇱 Server 0009 | Premium",
+          "protocol": "hysteria2",
+          "server": "198.18.0.10",
+          "port": 443,
+          "password": "pw9",
+          "transport": {},
+          "tls": {
+            "server_name": "h9.example.com"
+          },
+          "hysteria2": {
+            "obfs": "salamander",
+            "obfs_password": "x"
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0010 | Premium",
+          "protocol": "vless",
+          "server": "198.18.0.11",
+          "port": 443,
+          "uuid": "5f0d7c0e-3b7a-4a59-9a59-6d4f3c1b000a",
+          "flow": "xtls-rprx-vision",
+          "transport": {},
+          "tls": {
+            "server_name": "www.example.com",
+            "fingerprint": "chrome",
+            "reality": {
+              "public_key": "jt2isneiTKPQOfk9z9ycRmUH03SGjFGEc2GlnB9r_DM",
+              "short_id": "ab"
+            }
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0011 | Premium",
+          "protocol": "trojan",
+          "server": "198.18.0.12",
+          "port": 443,
+          "password": "pass11",
+          "transport": {
+            "network": "ws",
+            "path": "/ws"
+          },
+          "tls": {
+            "server_name": "t11.example.com"
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0012 | Premium",
+          "protocol": "shadowsocks",
+          "server": "198.18.0.13",
+          "port": 8388,
+          "password": "pw12",
+          "cipher": "aes-128-gcm",
+          "transport": {}
+        },
+        {
+          "name": "Server 13",
+          "protocol": "vmess",
+          "server": "198.18.0.14",
+          "port": 443,
+          "uuid": "5f0d7c0e-3b7a-4a59-9a59-6d4f3c1b000d",
+          "cipher": "auto",
+          "transport": {
+            "network": "ws",
+            "path": "/v"
+          },
+          "tls": {}
+        },
+        {
+          "name": "🇳🇱 Server 0014 | Premium",
+          "protocol": "hysteria2",
+          "server": "198.18.0.15",
+          "port": 443,
+          "password": "pw14",
+          "transport": {},
+          "tls": {
+            "server_name": "h14.example.com"
+          },
+          "hysteria2": {
+            "obfs": "salamander",
+            "obfs_password": "x"
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0015 | Premium",
+          "protocol": "vless",
+          "server": "198.18.0.16",
+          "port": 443,
+          "uuid": "5f0d7c0e-3b7a-4a59-9a59-6d4f3c1b000f",
+          "flow": "xtls-rprx-vision",
+          "transport": {},
+          "tls": {
+            "server_name": "www.example.com",
+            "fingerprint": "chrome",
+            "reality": {
+              "public_key": "jt2isneiTKPQOfk9z9ycRmUH03SGjFGEc2GlnB9r_DM",
+              "short_id": "ab"
+            }
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0016 | Premium",
+          "protocol": "trojan",
+          "server": "198.18.0.17",
+          "port": 443,
+          "password": "pass16",
+          "transport": {
+            "network": "ws",
+            "path": "/ws"
+          },
+          "tls": {
+            "server_name": "t16.example.com"
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0017 | Premium",
+          "protocol": "shadowsocks",
+          "server": "198.18.0.18",
+          "port": 8388,
+          "password": "pw17",
+          "cipher": "aes-128-gcm",
+          "transport": {}
+        },
+        {
+          "name": "Server 18",
+          "protocol": "vmess",
+          "server": "198.18.0.19",
+          "port": 443,
+          "uuid": "5f0d7c0e-3b7a-4a59-9a59-6d4f3c1b0012",
+          "cipher": "auto",
+          "transport": {
+            "network": "ws",
+            "path": "/v"
+          },
+          "tls": {}
+        },
+        {
+          "name": "🇳🇱 Server 0019 | Premium",
+          "protocol": "hysteria2",
+          "server": "198.18.0.20",
+          "port": 443,
+          "password": "pw19",
+          "transport": {},
+          "tls": {
+            "server_name": "h19.example.com"
+          },
+          "hysteria2": {
+            "obfs": "salamander",
+            "obfs_password": "x"
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0020 | Premium",
+          "protocol": "vless",
+          "server": "198.18.0.21",
+          "port": 443,
+          "uuid": "5f0d7c0e-3b7a-4a59-9a59-6d4f3c1b0014",
+          "flow": "xtls-rprx-vision",
+          "transport": {},
+          "tls": {
+            "server_name": "www.example.com",
+            "fingerprint": "chrome",
+            "reality": {
+              "public_key": "jt2isneiTKPQOfk9z9ycRmUH03SGjFGEc2GlnB9r_DM",
+              "short_id": "ab"
+            }
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0021 | Premium",
+          "protocol": "trojan",
+          "server": "198.18.0.22",
+          "port": 443,
+          "password": "pass21",
+          "transport": {
+            "network": "ws",
+            "path": "/ws"
+          },
+          "tls": {
+            "server_name": "t21.example.com"
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0022 | Premium",
+          "protocol": "shadowsocks",
+          "server": "198.18.0.23",
+          "port": 8388,
+          "password": "pw22",
+          "cipher": "aes-128-gcm",
+          "transport": {}
+        },
+        {
+          "name": "Server 23",
+          "protocol": "vmess",
+          "server": "198.18.0.24",
+          "port": 443,
+          "uuid": "5f0d7c0e-3b7a-4a59-9a59-6d4f3c1b0017",
+          "cipher": "auto",
+          "transport": {
+            "network": "ws",
+            "path": "/v"
+          },
+          "tls": {}
+        },
+        {
+          "name": "🇳🇱 Server 0024 | Premium",
+          "protocol": "hysteria2",
+          "server": "198.18.0.25",
+          "port": 443,
+          "password": "pw24",
+          "transport": {},
+          "tls": {
+            "server_name": "h24.example.com"
+          },
+          "hysteria2": {
+            "obfs": "salamander",
+            "obfs_password": "x"
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0025 | Premium",
+          "protocol": "vless",
+          "server": "198.18.0.26",
+          "port": 443,
+          "uuid": "5f0d7c0e-3b7a-4a59-9a59-6d4f3c1b0019",
+          "flow": "xtls-rprx-vision",
+          "transport": {},
+          "tls": {
+            "server_name": "www.example.com",
+            "fingerprint": "chrome",
+            "reality": {
+              "public_key": "jt2isneiTKPQOfk9z9ycRmUH03SGjFGEc2GlnB9r_DM",
+              "short_id": "ab"
+            }
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0026 | Premium",
+          "protocol": "trojan",
+          "server": "198.18.0.27",
+          "port": 443,
+          "password": "pass26",
+          "transport": {
+            "network": "ws",
+            "path": "/ws"
+          },
+          "tls": {
+            "server_name": "t26.example.com"
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0027 | Premium",
+          "protocol": "shadowsocks",
+          "server": "198.18.0.28",
+          "port": 8388,
+          "password": "pw27",
+          "cipher": "aes-128-gcm",
+          "transport": {}
+        },
+        {
+          "name": "Server 28",
+          "protocol": "vmess",
+          "server": "198.18.0.29",
+          "port": 443,
+          "uuid": "5f0d7c0e-3b7a-4a59-9a59-6d4f3c1b001c",
+          "cipher": "auto",
+          "transport": {
+            "network": "ws",
+            "path": "/v"
+          },
+          "tls": {}
+        },
+        {
+          "name": "🇳🇱 Server 0029 | Premium",
+          "protocol": "hysteria2",
+          "server": "198.18.0.30",
+          "port": 443,
+          "password": "pw29",
+          "transport": {},
+          "tls": {
+            "server_name": "h29.example.com"
+          },
+          "hysteria2": {
+            "obfs": "salamander",
+            "obfs_password": "x"
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0030 | Premium",
+          "protocol": "vless",
+          "server": "198.18.0.31",
+          "port": 443,
+          "uuid": "5f0d7c0e-3b7a-4a59-9a59-6d4f3c1b001e",
+          "flow": "xtls-rprx-vision",
+          "transport": {},
+          "tls": {
+            "server_name": "www.example.com",
+            "fingerprint": "chrome",
+            "reality": {
+              "public_key": "jt2isneiTKPQOfk9z9ycRmUH03SGjFGEc2GlnB9r_DM",
+              "short_id": "ab"
+            }
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0031 | Premium",
+          "protocol": "trojan",
+          "server": "198.18.0.32",
+          "port": 443,
+          "password": "pass31",
+          "transport": {
+            "network": "ws",
+            "path": "/ws"
+          },
+          "tls": {
+            "server_name": "t31.example.com"
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0032 | Premium",
+          "protocol": "shadowsocks",
+          "server": "198.18.0.33",
+          "port": 8388,
+          "password": "pw32",
+          "cipher": "aes-128-gcm",
+          "transport": {}
+        },
+        {
+          "name": "Server 33",
+          "protocol": "vmess",
+          "server": "198.18.0.34",
+          "port": 443,
+          "uuid": "5f0d7c0e-3b7a-4a59-9a59-6d4f3c1b0021",
+          "cipher": "auto",
+          "transport": {
+            "network": "ws",
+            "path": "/v"
+          },
+          "tls": {}
+        },
+        {
+          "name": "🇳🇱 Server 0034 | Premium",
+          "protocol": "hysteria2",
+          "server": "198.18.0.35",
+          "port": 443,
+          "password": "pw34",
+          "transport": {},
+          "tls": {
+            "server_name": "h34.example.com"
+          },
+          "hysteria2": {
+            "obfs": "salamander",
+            "obfs_password": "x"
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0035 | Premium",
+          "protocol": "vless",
+          "server": "198.18.0.36",
+          "port": 443,
+          "uuid": "5f0d7c0e-3b7a-4a59-9a59-6d4f3c1b0023",
+          "flow": "xtls-rprx-vision",
+          "transport": {},
+          "tls": {
+            "server_name": "www.example.com",
+            "fingerprint": "chrome",
+            "reality": {
+              "public_key": "jt2isneiTKPQOfk9z9ycRmUH03SGjFGEc2GlnB9r_DM",
+              "short_id": "ab"
+            }
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0036 | Premium",
+          "protocol": "trojan",
+          "server": "198.18.0.37",
+          "port": 443,
+          "password": "pass36",
+          "transport": {
+            "network": "ws",
+            "path": "/ws"
+          },
+          "tls": {
+            "server_name": "t36.example.com"
+          }
+        },
+        {
+          "name": "🇳🇱 Server 0037 | Premium",
+          "protocol": "shadowsocks",
+          "server": "198.18.0.38",
+          "port": 8388,
+          "password": "pw37",
+          "cipher": "aes-128-gcm",
+          "transport": {}
+        },
+        {
+          "name": "Server 38",
+          "protocol": "vmess",
+          "server": "198.18.0.39",
+          "port": 443,
+          "uuid": "5f0d7c0e-3b7a-4a59-9a59-6d4f3c1b0026",
+          "cipher": "auto",
+          "transport": {
+            "network": "ws",
+            "path": "/v"
+          },
+          "tls": {}
+        },
+        {
+          "name": "🇳🇱 Server 0039 | Premium",
+          "protocol": "hysteria2",
+          "server": "198.18.0.40",
+          "port": 443,
+          "password": "pw39",
+          "transport": {},
+          "tls": {
+            "server_name": "h39.example.com"
+          },
+          "hysteria2": {
+            "obfs": "salamander",
+            "obfs_password": "x"
+          }
+        }
+      ],
+      "added_at": "2026-11-20T07:55:03.962188946Z",
+      "updated_at": "2026-11-20T07:55:03.964537882Z",
+      "checked_at": "2026-11-20T07:55:03.964537882Z"
+    }
+  ],
+  "selection": {
+    "subscription": "8b3c7cfb324b",
+    "fingerprint": "6adcca52273efca7",
+    "name": "🇳🇱 Server 0005 | Premium"
+  }
+}
