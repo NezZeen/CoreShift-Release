@@ -53,7 +53,7 @@ extension AppStateAppUpdate on AppState {
   Future<bool> openUpdatePage() async {
     final url = appUpdate.url;
     if (!isReleasePage(url)) return false;
-    return platform.openUrl(url);
+    return (linkOpener ?? platform.openUrl)(url);
   }
 
   void updateOffered() => _updateOffered = appUpdate.label;
