@@ -32,6 +32,12 @@ func (g *Gate) associate(s *session, up net.Conn, req request) {
 	s.udp = pc
 	g.mu.Unlock()
 	own := pc.LocalAddr().(*net.UDPAddr).AddrPort()
+	if s.relay != nil {
+		// The core's SOCKS relay is not used: it answers no association.
+		up.Close()
+		g.associateSealed(c, pc, own, s.relay)
+		return
+	}
 
 	// The request goes on as the client sent it: clients fill in its
 	// address differently (sing names the destination, not the source),

@@ -18,7 +18,9 @@ type process struct {
 	kind   core.Kind
 	listen netip.AddrPort
 	// auth is what its SOCKS inbound requires, made for this start.
-	auth  core.SOCKSAuth
+	auth core.SOCKSAuth
+	// udp is where its UDP goes instead of the SOCKS relay (mihomo).
+	udp   *core.UDPRelay
 	probe bool
 	// portLost is closed when the core reports that it could not open its
 	// SOCKS port (portWatch).

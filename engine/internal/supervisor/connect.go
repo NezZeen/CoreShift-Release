@@ -109,7 +109,7 @@ func (s *Supervisor) serve(p *process) {
 	}
 	t := socksgate.Target{}
 	if p != nil {
-		t = socksgate.Target{Addr: p.listen, Auth: p.auth}
+		t = socksgate.Target{Addr: p.listen, Auth: p.auth, UDP: p.udp}
 	}
 	gate.SetTarget(t)
 }
