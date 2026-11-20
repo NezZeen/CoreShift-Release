@@ -1,0 +1,70 @@
+# Once a week, and by hand: the engine against the latest releases of the
+# cores, and under the race detector. test.yml runs with fake cores, so a
+# new xray, sing-box or mihomo that changed what it takes, or a server of
+# theirs that stopped talking to another core's client (as Xray 26.9 did
+# with REALITY), shows up here, before users update their cores.
+# Nothing is published: a failure is the news.
+name: cores
+
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cores
+  cancel-in-progress: true
+
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # Pinned to commits, as in test.yml.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: engine/go.mod
+          cache-dependency-path: engine/go.sum
+
+      - name: Latest cores
+        working-directory: engine
+        run: |
+          go run ./cmd/coreshiftd cores fetch -dir "$RUNNER_TEMP/cores"
+          "$RUNNER_TEMP/cores/xray" version | head -1
+          "$RUNNER_TEMP/cores/sing-box" version | head -1
+          "$RUNNER_TEMP/cores/mihomo" -v | head -1
+
+      # Every protocol through every core against real Xray and sing-box
+      # servers (TestProtocolMatrixLoopback, TestHysteria2Loopback), every
+      # config checked by the core itself (TestCoresAcceptConfigs), and the
+      # service's connections with real cores (TestLive…). -v keeps the
+      # matrix's table in the log.
+      - name: Live tests
+        working-directory: engine
+        env:
+          XRAY_BIN: ${{ runner.temp }}/cores/xray
+          SINGBOX_BIN: ${{ runner.temp }}/cores/sing-box
+          MIHOMO_BIN: ${{ runner.temp }}/cores/mihomo
+        run: |
+          go test -count=1 -v -run 'Loopback|TestCoresAcceptConfigs|TestSOCKSInboundLive' ./internal/core
+          go test -count=1 -run 'TestLive' ./internal/service
+
+  race:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: engine/go.mod
+          cache-dependency-path: engine/go.sum
+
+      - name: Tests under the race detector
+        working-directory: engine
+        run: go test -race -count=1 ./...
