@@ -257,3 +257,25 @@ func TestFromDatGeoIP(t *testing.T) {
 		t.Error("an address set passed as names")
 	}
 }
+
+// A name in a list that is not UTF-8 is left out: sing-box's writer
+// panicked on it, on the service, so a damaged or forged geosite.dat from
+// the user's source brought the service down. Found by FuzzDat.
+func TestFromDatLeavesOutNamesThatAreNotUTF8(t *testing.T) {
+	dat := message(bytesField(1, geoSite("ru",
+		datDomain{kind: 3, value: "\xff0000000000"},
+		datDomain{kind: 2, value: "\x80"},
+		datDomain{kind: 2, value: "yandex.ru"},
+	)))
+	b, err := FromDat(dat, false, "ru")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := setOf(t, b); !s.has("mail.yandex.ru") {
+		t.Error("lost the good name")
+	}
+	only := message(bytesField(1, geoSite("ru", datDomain{kind: 3, value: "\xff"})))
+	if _, err := FromDat(only, false, "ru"); err == nil {
+		t.Error("a category of broken names made a rule set")
+	}
+}
