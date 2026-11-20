@@ -80,7 +80,7 @@ func mihomoProxy(n *node.Node, o Options) (obj, error) {
 		p["type"] = "vmess"
 		p["uuid"] = n.UUID
 		p["alterId"] = n.AlterID
-		p["cipher"] = orDefault(n.Cipher, "auto")
+		p["cipher"] = vmessSecurity(n.Cipher, "none", "zero")
 		p["tls"] = n.TLS != nil
 		sniKey = "servername"
 	case node.Trojan:
