@@ -90,6 +90,10 @@ class SettingRow extends StatelessWidget {
     );
   }
 
+  /// A switch says on its own only whether it is on: a screen reader
+  /// names it by the line's title.
+  Widget _labelled(Widget t) => t is Switch ? Semantics(label: title, child: t) : t;
+
   Widget _body(Palette p, Widget text, bool below) {
     final t = trailing;
     final body = Container(
@@ -117,7 +121,7 @@ class SettingRow extends StatelessWidget {
           : Row(
               children: [
                 Expanded(child: text),
-                if (trailing != null) ...[const SizedBox(width: 14), trailing!],
+                if (trailing != null) ...[const SizedBox(width: 14), _labelled(trailing!)],
               ],
             ),
     );
@@ -145,29 +149,33 @@ class InfoIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    return InkResponse(
-      radius: 18,
-      onTap: () => showModalBottomSheet<void>(
-        context: context,
-        backgroundColor: p.surface,
-        builder: (context) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: dialogTitle),
-                const SizedBox(height: 8),
-                Text(text, style: TextStyle(color: p.muted, height: 1.45)),
-              ],
+    return Semantics(
+      label: tr('rows.info', {'title': title}),
+      button: true,
+      child: InkResponse(
+        radius: 18,
+        onTap: () => showModalBottomSheet<void>(
+          context: context,
+          backgroundColor: p.surface,
+          builder: (context) => SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: dialogTitle),
+                  const SizedBox(height: 8),
+                  Text(text, style: TextStyle(color: p.muted, height: 1.45)),
+                ],
+              ),
             ),
           ),
         ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Icon(Icons.info_outline, size: scaledWidth(context, 15, max: 26), color: p.dim),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          child: Icon(Icons.info_outline, size: scaledWidth(context, 15, max: 26), color: p.dim),
+        ),
       ),
     );
   }
