@@ -158,6 +158,14 @@ func Latest(ctx context.Context, c *http.Client, k core.Kind) (Release, error) {
 // ships as well (sing-box's libcronet.dll). The new core must report its
 // version, or everything is put back. It returns that version.
 func Install(ctx context.Context, c *http.Client, rel Release, bin string) (string, error) {
+	return InstallChecked(ctx, c, rel, bin, nil)
+}
+
+// InstallChecked is Install with verify run on the new core in place, after
+// its version: an error from it puts the old core back too. A new release
+// that no longer takes the configs the old one did would otherwise be
+// found by the next connection, which then fails.
+func InstallChecked(ctx context.Context, c *http.Client, rel Release, bin string, verify func() error) (string, error) {
 	archive, err := download(ctx, c, rel, filepath.Dir(bin))
 	if err != nil {
 		return "", err
@@ -181,6 +189,12 @@ func Install(ctx context.Context, c *http.Client, rel Release, bin string) (stri
 	if err != nil {
 		undo()
 		return "", fmt.Errorf("%s: the new version does not start, kept the old one: %w", rel.Kind, err)
+	}
+	if verify != nil {
+		if err := verify(); err != nil {
+			undo()
+			return "", &RefusedError{Kind: rel.Kind, Version: v, Err: err}
+		}
 	}
 	return v, nil
 }
@@ -434,3 +448,17 @@ func Cleanup(bins map[core.Kind]string) {
 		}
 	}
 }
+
+// RefusedError is a new core that refused a config the old one took: the
+// old one was put back.
+type RefusedError struct {
+	Kind    core.Kind
+	Version string
+	Err     error
+}
+
+func (e *RefusedError) Error() string {
+	return fmt.Sprintf("%s: version %s refuses a config the installed one takes, kept the old one: %v", e.Kind, e.Version, e.Err)
+}
+
+func (e *RefusedError) Unwrap() error { return e.Err }
