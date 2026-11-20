@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -186,5 +187,34 @@ func TestInstallLinuxRefusesHostileArchives(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A new version that the check refuses (a config the old one took) is put
+// back: the old core stays, and the error says so.
+func TestInstallCheckedPutsBackARefusedVersion(t *testing.T) {
+	src := t.TempDir()
+	newBin, _ := os.ReadFile(buildFake(t, src, "fake", "9.9.9"))
+	rel := linuxRelease(t, core.Mihomo, func(string) []byte { return gzOf(newBin) })
+	cores := t.TempDir()
+	bin := buildFake(t, cores, "mihomo", "1.0.0")
+	checked := ""
+	_, err := InstallChecked(context.Background(), http.DefaultClient, rel, bin, func() error {
+		checked, _ = core.Version(context.Background(), core.Mihomo, bin)
+		return errors.New("vless|tcp|reality: unknown field")
+	})
+	var refused *RefusedError
+	if !errors.As(err, &refused) || refused.Version != "9.9.9" || !strings.Contains(err.Error(), "kept the old one") {
+		t.Fatalf("err = %v", err)
+	}
+	if checked != "9.9.9" {
+		t.Errorf("the check ran on %q, not the new version", checked)
+	}
+	if v, _ := core.Version(context.Background(), core.Mihomo, bin); v != "1.0.0" {
+		t.Errorf("after the refusal: %q", v)
+	}
+	// Passed, it stays.
+	if v, err := InstallChecked(context.Background(), http.DefaultClient, rel, bin, func() error { return nil }); err != nil || v != "9.9.9" {
+		t.Fatalf("InstallChecked = %q, %v", v, err)
 	}
 }

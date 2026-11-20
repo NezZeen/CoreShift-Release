@@ -15,6 +15,7 @@ import (
 
 	"coreshift/engine/internal/core"
 	"coreshift/engine/internal/coreupdate"
+	"coreshift/engine/internal/msg"
 )
 
 // coreState caches core versions, which take a process start to learn,
@@ -184,11 +185,19 @@ func (s *Service) UpdateCore(ctx context.Context, k core.Kind) (string, error) {
 	if cur := s.CoreVersions(ctx)[k]; cur != "" && !newerVersion(rel.Version, cur) {
 		return "", fmt.Errorf("%s %s is installed; the latest release, %s, is not newer", k, cur, rel.Version)
 	}
+	// What the installed version takes, the new one must take too, or the
+	// next connection would fail with it: checked before it stays.
+	verify := s.coreUpdateCheck(ctx, k, bin)
 	var v string
 	if err := s.viaProxyOrDirect(ctx, 10*time.Minute, func(c *http.Client) (err error) {
-		v, err = coreupdate.Install(ctx, c, rel, bin)
+		v, err = coreupdate.InstallChecked(ctx, c, rel, bin, verify)
 		return err
 	}); err != nil {
+		var refused *coreupdate.RefusedError
+		if errors.As(err, &refused) {
+			s.hub.publish(Event{Kind: "cores", Core: string(k), Reason: "refused"}.withError(
+				msg.New("cores.update_refused", "core", string(k), "version", refused.Version, "err", msg.Raw(refused.Err.Error()))))
+		}
 		return "", err
 	}
 	s.cores.mu.Lock()
