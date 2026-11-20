@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
 )
 
 // XHTTP's "extra" comes from the subscription, and xray takes in it a whole
@@ -170,7 +171,9 @@ func SanitizeXHTTPExtra(raw string) (string, error) {
 	if err := d.Decode(&v); err != nil {
 		return "", errors.New("xhttp extra is not valid JSON")
 	}
-	if d.More() {
+	// Nothing may follow the object: not another value, nor a stray
+	// bracket, which More does not see and xray would refuse.
+	if _, err := d.Token(); err != io.EOF {
 		return "", errors.New("xhttp extra is not valid JSON")
 	}
 	out, ok, changed := xhttpExtra(v)

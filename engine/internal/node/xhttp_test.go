@@ -77,7 +77,7 @@ func TestSanitizeXHTTPExtraKeepsHarmlessAsIs(t *testing.T) {
 }
 
 func TestSanitizeXHTTPExtraRejectsNonObjects(t *testing.T) {
-	for _, raw := range []string{`[1]`, `"x"`, `{`, `{} {}`} {
+	for _, raw := range []string{`[1]`, `"x"`, `{`, `{} {}`, `{"xPaddingBytes":10}}`, `{}]`, `{} x`} {
 		if _, err := SanitizeXHTTPExtra(raw); err == nil {
 			t.Errorf("%s accepted", raw)
 		}
