@@ -167,6 +167,13 @@ class _DesktopFrameState extends State<DesktopFrame> with WindowListener {
         // The service disconnects by itself once the app is gone.
       }
     }
+    // A subscription removed a moment ago, its «Отменить» still on screen,
+    // stays removed.
+    try {
+      await widget.state.removeSubscriptionsNow().timeout(const Duration(seconds: 3));
+    } catch (_) {
+      // The service is gone: it comes back at the next start.
+    }
     // The proxy of the system goes back before the app does.
     try {
       await widget.state.settleSystemProxy().timeout(const Duration(seconds: 5));

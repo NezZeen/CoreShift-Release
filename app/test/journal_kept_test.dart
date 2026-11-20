@@ -30,6 +30,16 @@ void main() {
     expect(second.logs.where((l) => l.message.contains('no route to host')), hasLength(1));
   });
 
+  test('the kept journal has no secrets: the file is an ordinary one', () {
+    String? file;
+    final state = AppState(DemoBackend(), journalKeeper: (text) async => file = text);
+    state.logAppError(StateError('could not add https://panel.example.com/api/sub/a1b2c3d4e5f6a7b8c9d0 password=hunter22'), null);
+    state.dispose();
+    expect(file, contains('panel.example.com'));
+    expect(file, isNot(contains('a1b2c3d4e5f6a7b8c9d0')));
+    expect(file, isNot(contains('hunter22')));
+  });
+
   test('a kept journal that does not read, and lines of over a week ago, are left out', () {
     final old = DateTime.now().subtract(const Duration(days: 8)).microsecondsSinceEpoch;
     final now = DateTime.now().microsecondsSinceEpoch;

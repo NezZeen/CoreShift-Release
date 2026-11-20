@@ -29,6 +29,9 @@ type logFile struct {
 	max  int64
 	f    *os.File
 	size int64
+	// closed is set by Close; a file that could not be opened at a
+	// rotation (a full disk) is tried again at the next line instead.
+	closed bool
 }
 
 // openLogFile rotates the log of the previous run (rotateLog) and starts a
@@ -56,8 +59,13 @@ func (l *logFile) open() error {
 func (l *logFile) Write(p []byte) (int, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.f == nil {
+	if l.closed {
 		return 0, os.ErrClosed
+	}
+	if l.f == nil {
+		if err := l.open(); err != nil {
+			return 0, err
+		}
 	}
 	if l.size > 0 && l.size+int64(len(p)) > l.max {
 		l.f.Close()
@@ -75,6 +83,7 @@ func (l *logFile) Write(p []byte) (int, error) {
 func (l *logFile) Close() error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	l.closed = true
 	if l.f == nil {
 		return nil
 	}
