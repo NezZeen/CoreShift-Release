@@ -8,11 +8,11 @@ import 'package:coreshift/ui/theme.dart';
 /// page (a health check every 15 s, a batch of logs), so it jumped by 5 to
 /// 30 seconds; a reconnect starting it over looked like it ran backwards.
 void main() {
-  Widget app(DateTime since, DateTime Function() now) => MaterialApp(
+  Widget app(DateTime since, DateTime Function() now, {Listenable? ticks}) => MaterialApp(
     theme: buildTheme(Brightness.dark),
     home: Scaffold(
       body: Center(
-        child: ConnectedTime(since: since, tun: true, now: now),
+        child: ConnectedTime(since: since, tun: true, now: now, ticks: ticks),
       ),
     ),
   );
@@ -94,5 +94,59 @@ void main() {
     await tester.pumpWidget(app(again.toUtc(), now));
     await tester.pump(const Duration(milliseconds: 300));
     expect(shown(tester), isNot(contains('переподключено')));
+  });
+
+  // The traffic samples redraw the speed once a second: the count moves
+  // with them, so the window draws one frame a second rather than two.
+  for (final ms in [5000, 5300, 5990]) {
+    testWidgets('moves with the samples, uneven as they come, ${ms}ms in', (tester) async {
+      DateTime now() => tester.binding.clock.now();
+      final ticks = ValueNotifier(0);
+      addTearDown(ticks.dispose);
+      final since = now().subtract(Duration(milliseconds: ms));
+      await tester.pumpWidget(app(since, now, ticks: ticks));
+      ticks.value++;
+      await tester.pump();
+      final seen = [seconds(tester)];
+      expect(seen.first, 5);
+      // Up to 0.35 s early or late, as a sample over the network comes.
+      const jitter = [0, 300, -350, 120, 340, -200, 0, -340, 250, 0, 100, -100];
+      var at = 0;
+      for (final (i, j) in jitter.indexed) {
+        final due = (i + 1) * 1000 + j;
+        // Between samples nothing changes: no frame of its own.
+        await tester.pump(Duration(milliseconds: due - at - 10));
+        expect(seconds(tester), seen.last, reason: 'between samples ${i + 1}');
+        await tester.pump(const Duration(milliseconds: 10));
+        at = due;
+        ticks.value++;
+        await tester.pump();
+        seen.add(seconds(tester));
+        final real = now().difference(since).inSeconds;
+        expect(seen.last, inInclusiveRange(real - 1, real + 1));
+      }
+      expect(seen, [for (var s = 5; s < 5 + seen.length; s++) s]);
+    });
+  }
+
+  testWidgets('without samples it ticks by itself again', (tester) async {
+    DateTime now() => tester.binding.clock.now();
+    final ticks = ValueNotifier(0);
+    addTearDown(ticks.dispose);
+    final since = now().subtract(const Duration(milliseconds: 5500));
+    await tester.pumpWidget(app(since, now, ticks: ticks));
+    for (var i = 0; i < 3; i++) {
+      ticks.value++;
+      await tester.pump(const Duration(seconds: 1));
+    }
+    // The samples stop (the service is busy, the connection drops).
+    await tester.pump(ConnectedTime.ticksLate);
+    final seen = <int>[];
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(seconds: 1));
+      seen.add(seconds(tester));
+    }
+    final real = now().difference(since).inSeconds;
+    expect(seen, [for (var s = real - 4; s <= real; s++) s]);
   });
 }
