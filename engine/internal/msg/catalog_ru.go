@@ -25,8 +25,8 @@ var ru = map[string]string{
 
 	// A REALITY server that refused sing-box or mihomo (service's
 	// realityHint): Xray's servers from 26.9.8 take REALITY from Xray alone.
-	"core.reality_next": "серверы Xray с версии 26.9 пускают REALITY только через ядро Xray, {core} так не умеет: CoreShift переходит на Xray",
-	"core.reality_off":  "серверы Xray с версии 26.9 пускают REALITY только через ядро Xray, {core} так не умеет: включите Xray в «Ядрах» и поставьте его первым",
+	"core.reality_next": "если сервер на Xray 26.9 или новее, REALITY он пускает только через ядро Xray, а {core} так не умеет: CoreShift переходит на Xray",
+	"core.reality_off":  "если сервер на Xray 26.9 или новее, REALITY он пускает только через ядро Xray, а {core} так не умеет: включите Xray в «Ядрах» и поставьте его первым",
 
 	// A core update put back (service's UpdateCore, coreupdate.RefusedError):
 	// the new version refused the config of a server the user has.

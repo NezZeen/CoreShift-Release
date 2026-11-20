@@ -772,8 +772,9 @@ func (s *Service) onSupervisorEvent(e supervisor.Event) {
 	}
 }
 
-// realityHint says once a connection why a REALITY server refused sing-box
-// or mihomo: Xray's servers from 26.9.8 take a REALITY handshake only with
+// realityHint says once a connection why a REALITY server may have refused
+// sing-box or mihomo (a server that is down refuses every core, so it says
+// "if"): Xray's servers from 26.9.8 take a REALITY handshake only with
 // an X25519MLKEM768 key share, which those cores do not send
 // (SagerNet/sing-box#4520), and nothing in their configs changes it. The
 // journal said only that the core was dropped; the user, who may have put
