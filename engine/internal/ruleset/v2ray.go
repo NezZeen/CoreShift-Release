@@ -7,6 +7,7 @@ import (
 	"net/netip"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/sagernet/sing-box/common/srs"
 	C "github.com/sagernet/sing-box/constant"
@@ -39,12 +40,25 @@ const (
 	domainFull
 )
 
+// rethrowPanics lets the fuzz tests see the panics FromDat recovers.
+var rethrowPanics bool
+
 // FromDat makes a rule set of the category name of a v2ray list: dat is a
 // geosite.dat, or a geoip.dat with ip. Categories are matched in any case
 // ("RU", "ru"); "google@cn" takes only the names of google with the
 // attribute cn, as v2ray does. Regular expressions Go cannot read are left
 // out.
-func FromDat(dat []byte, ip bool, name string) ([]byte, error) {
+func FromDat(dat []byte, ip bool, name string) (_ []byte, err error) {
+	// The list comes from the network and this runs on the service: what
+	// sing-box's writer cannot take is a damaged list, not a crash.
+	defer func() {
+		if r := recover(); r != nil {
+			if rethrowPanics {
+				panic(r)
+			}
+			err = fmt.Errorf("damaged list: %v", r)
+		}
+	}()
 	if len(dat) > MaxDatSize {
 		return nil, errors.New("list too large")
 	}
@@ -58,7 +72,7 @@ func FromDat(dat []byte, ip bool, name string) ([]byte, error) {
 	}
 	var rule option.DefaultHeadlessRule
 	found := false
-	err := fields(dat, func(num protowire.Number, typ protowire.Type, v []byte) error {
+	err = fields(dat, func(num protowire.Number, typ protowire.Type, v []byte) error {
 		if num != 1 || typ != protowire.BytesType {
 			return nil
 		}
@@ -204,7 +218,9 @@ func addDomains(r *option.DefaultHeadlessRule, site []byte, want []string) error
 				return nil
 			}
 		}
-		if value == "" {
+		// A name that is not UTF-8 is no domain, and sing-box's writer
+		// panics on it (index out of range in its domain matcher).
+		if value == "" || !utf8.ValidString(value) {
 			return nil
 		}
 		switch kind {
