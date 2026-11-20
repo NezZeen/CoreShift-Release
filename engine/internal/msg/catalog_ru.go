@@ -23,6 +23,11 @@ var ru = map[string]string{
 	"core.health_failed": "проверка связи не прошла {n} {n|раз|раза|раз} подряд: {err}",
 	"core.deaf":          "ядро перестало принимать соединения; последняя проверка: {err}",
 
+	// A REALITY server that refused sing-box or mihomo (service's
+	// realityHint): Xray's servers from 26.9.8 take REALITY from Xray alone.
+	"core.reality_next": "серверы Xray с версии 26.9 пускают REALITY только через ядро Xray, {core} так не умеет: CoreShift переходит на Xray",
+	"core.reality_off":  "серверы Xray с версии 26.9 пускают REALITY только через ядро Xray, {core} так не умеет: включите Xray в «Ядрах» и поставьте его первым",
+
 	// Who is at fault when nothing gets through (reach.go): the "server"
 	// event's Line.
 	"reach.server_up":   "сервер {addr} отвечает напрямую, но соединение через него не проходит",
