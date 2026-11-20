@@ -21,7 +21,10 @@ void main() {
     // after it wrote into the same file together, and a file of the short
     // one's start and the long one's end was no JSON at the next start, all
     // the preferences lost, the disclaimer and the wizard asked again.
-    final long = {'theme': 'dark', 'servers_folded': [for (var i = 0; i < 4000; i++) 'c:country-$i']};
+    final long = {
+      'theme': 'dark',
+      'servers_folded': [for (var i = 0; i < 4000; i++) 'c:country-$i'],
+    };
     final short = {'theme': 'light'};
     final saves = <Future<void>>[];
     for (var i = 0; i < 20; i++) {

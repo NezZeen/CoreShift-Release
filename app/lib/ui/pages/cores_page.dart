@@ -333,6 +333,9 @@ class _Arrow extends StatelessWidget {
   final VoidCallback? onTap;
   const _Arrow({required this.icon, this.onTap});
 
+  /// What a screen reader says of it: the icon alone says nothing.
+  String get _label => tr(icon == Icons.keyboard_arrow_up ? 'cores.move.up' : 'cores.move.down');
+
   /// The button's side: it grows with the text, and to a finger's size on
   /// a touch screen.
   static double side(BuildContext context) => touchScreen ? 40 : scaledWidth(context, 28, max: 44);
@@ -351,9 +354,13 @@ class _Arrow extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: SizedBox.square(
-            dimension: side(context),
-            child: Icon(icon, size: scaledWidth(context, 18, max: 28), color: p.muted),
+          child: Semantics(
+            label: _label,
+            button: true,
+            child: SizedBox.square(
+              dimension: side(context),
+              child: Icon(icon, size: scaledWidth(context, 18, max: 28), color: p.muted),
+            ),
           ),
         ),
       ),

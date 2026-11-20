@@ -561,7 +561,7 @@ class _NodeRowState extends State<_NodeRow> {
       );
     }
 
-    final tile = MouseRegion(
+    Widget tile = MouseRegion(
       cursor: unusable && !picking ? SystemMouseCursors.basic : SystemMouseCursors.click,
       onEnter: (_) => setState(() => hover = true),
       onExit: (_) => setState(() => hover = false),
@@ -585,6 +585,29 @@ class _NodeRowState extends State<_NodeRow> {
         child: body,
       ),
     );
+    if (narrow) {
+      // A phone: swipe right to connect. The row stays where it is; the
+      // swipe only triggers the action. Not while picking: the finger
+      // picks then. Around the taps, not under them: a screen reader gets
+      // one node with the server's name, the tap and the swipe, not a
+      // nameless button around a named one.
+      tile = Dismissible(
+        key: ValueKey('swipe/${widget.sub.id}/${n.fingerprint}/${n.name}'),
+        direction: unusable || picking ? DismissDirection.none : DismissDirection.startToEnd,
+        dismissThresholds: const {DismissDirection.startToEnd: .28},
+        confirmDismiss: (dir) async {
+          s.setPref(serverHintPref, true);
+          if (!s.busy && s.online) {
+            HapticFeedback.selectionClick();
+            connect();
+          }
+          return false;
+        },
+        background: _SwipeBackground(color: okColor, icon: Icons.power_settings_new, label: tr('servers.connect'), alignLeft: true),
+        child: tile,
+      );
+    }
+
     // A tooltip is a dozen elements: only a server no core can run has one
     // to show. It stays while picking (empty), so the row keeps its place
     // in the tree under the finger.

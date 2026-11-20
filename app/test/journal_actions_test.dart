@@ -54,25 +54,34 @@ void main() {
     addTearDown(() => appLang.value = Lang.ru);
     final state = AppState(DemoBackend());
     final now = DateTime.now();
-    state.injectEvent(Event(
-      time: now,
-      kind: 'core-failed',
-      core: 'xray',
-      reason: 'health-check',
-      error: 'проверка связи не прошла 3 раза подряд: нет ответа',
-      code: 'core.health_failed',
-      args: const {'n': 3, 'err': {'code': 'net.timeout'}},
-    ));
+    state.injectEvent(
+      Event(
+        time: now,
+        kind: 'core-failed',
+        core: 'xray',
+        reason: 'health-check',
+        error: 'проверка связи не прошла 3 раза подряд: нет ответа',
+        code: 'core.health_failed',
+        args: const {
+          'n': 3,
+          'err': {'code': 'net.timeout'},
+        },
+      ),
+    );
     expect(state.logs.last.message, contains('the connection check failed 3 times in a row: no answer'));
-    state.injectEvent(Event(
-      time: now.add(const Duration(seconds: 1)),
-      kind: 'core-restart',
-      core: 'xray',
-      reason: 'hung',
-      error: 'ядро перестало принимать соединения; последняя проверка: нет ответа',
-      code: 'core.deaf',
-      args: const {'err': {'code': 'net.timeout'}},
-    ));
+    state.injectEvent(
+      Event(
+        time: now.add(const Duration(seconds: 1)),
+        kind: 'core-restart',
+        core: 'xray',
+        reason: 'hung',
+        error: 'ядро перестало принимать соединения; последняя проверка: нет ответа',
+        code: 'core.deaf',
+        args: const {
+          'err': {'code': 'net.timeout'},
+        },
+      ),
+    );
     expect(state.logs.last.message, contains('the core stopped taking connections'));
     for (final l in state.logs) {
       expect(l.message, isNot(matches(RegExp('[а-яё]'))), reason: l.message);
