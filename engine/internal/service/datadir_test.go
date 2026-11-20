@@ -10,9 +10,9 @@ import (
 	"testing"
 )
 
-// linkSecurity is dirSecurity over a real folder: the paths in untrusted
+// fakeSecurity is dirSecurity over a real folder: the paths in untrusted
 // belong to another user until reclaimed, a path in broken cannot be read.
-type linkSecurity struct {
+type fakeSecurity struct {
 	untrusted map[string]bool
 	broken    map[string]bool
 	locked    []string
@@ -20,14 +20,14 @@ type linkSecurity struct {
 	lockErr   error
 }
 
-func (f *linkSecurity) trusted(path string) (bool, error) {
+func (f *fakeSecurity) trusted(path string) (bool, error) {
 	if f.broken[path] {
 		return false, errors.New("access denied")
 	}
 	return !f.untrusted[path], nil
 }
 
-func (f *linkSecurity) lock(dir string) error {
+func (f *fakeSecurity) lock(dir string) error {
 	if f.lockErr != nil {
 		return f.lockErr
 	}
@@ -35,16 +35,16 @@ func (f *linkSecurity) lock(dir string) error {
 	return nil
 }
 
-func (f *linkSecurity) reclaim(path string) error {
+func (f *fakeSecurity) reclaim(path string) error {
 	f.reclaimed = append(f.reclaimed, path)
 	delete(f.untrusted, path)
 	delete(f.broken, path)
 	return nil
 }
 
-func (f *linkSecurity) isLink(fi fs.FileInfo) bool { return fi.Mode()&fs.ModeSymlink != 0 }
+func (f *fakeSecurity) isLink(fi fs.FileInfo) bool { return fi.Mode()&fs.ModeSymlink != 0 }
 
-func put(t *testing.T, path, body string) {
+func write(t *testing.T, path, body string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
@@ -66,16 +66,16 @@ func TestSecureDataDirRemovesWhatStandsInItsPlace(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			base := t.TempDir()
 			elsewhere := filepath.Join(base, "elsewhere")
-			put(t, filepath.Join(elsewhere, "keep"), "theirs")
+			write(t, filepath.Join(elsewhere, "keep"), "theirs")
 			root := filepath.Join(base, "CoreShift")
 			if kind == "link" {
 				if err := os.Symlink(elsewhere, root); err != nil {
 					t.Fatal(err)
 				}
 			} else {
-				put(t, root, "not a directory")
+				write(t, root, "not a directory")
 			}
-			sec := &linkSecurity{}
+			sec := &fakeSecurity{}
 			notes, err := secureDataDir(root, sec)
 			if err != nil {
 				t.Fatal(err)
@@ -101,15 +101,15 @@ func TestSecureDataDirTakesBackTheContent(t *testing.T) {
 	base := t.TempDir()
 	root := filepath.Join(base, "CoreShift")
 	outside := filepath.Join(base, "outside")
-	put(t, filepath.Join(outside, "secret"), "theirs")
+	write(t, filepath.Join(outside, "secret"), "theirs")
 
 	// Regenerable: work is the service's own and stays; Rules (any case)
 	// has a file of another user, updates a link, tun is a link itself:
 	// all three go.
-	put(t, filepath.Join(root, "work", "xray.json"), "{}")
-	put(t, filepath.Join(root, "Rules", "geosite-ru.srs"), "x")
-	put(t, filepath.Join(root, "Rules", "planted.srs"), "x")
-	put(t, filepath.Join(root, "updates", "ok"), "x")
+	write(t, filepath.Join(root, "work", "xray.json"), "{}")
+	write(t, filepath.Join(root, "Rules", "geosite-ru.srs"), "x")
+	write(t, filepath.Join(root, "Rules", "planted.srs"), "x")
+	write(t, filepath.Join(root, "updates", "ok"), "x")
 	if err := os.Symlink(outside, filepath.Join(root, "updates", "out")); err != nil {
 		t.Fatal(err)
 	}
@@ -118,14 +118,14 @@ func TestSecureDataDirTakesBackTheContent(t *testing.T) {
 	}
 	// The rest is kept, given back: settings of another owner, a folder
 	// that cannot be read, a link inside the journal's folder.
-	put(t, filepath.Join(root, "settings.json"), "{}")
-	put(t, filepath.Join(root, "logs", "service.log"), "x")
-	put(t, filepath.Join(root, "logs", "old", "a.log"), "x")
+	write(t, filepath.Join(root, "settings.json"), "{}")
+	write(t, filepath.Join(root, "logs", "service.log"), "x")
+	write(t, filepath.Join(root, "logs", "old", "a.log"), "x")
 	if err := os.Symlink(filepath.Join(outside, "secret"), filepath.Join(root, "logs", "secret")); err != nil {
 		t.Fatal(err)
 	}
 
-	sec := &linkSecurity{
+	sec := &fakeSecurity{
 		untrusted: map[string]bool{
 			filepath.Join(root, "Rules", "planted.srs"): true,
 			filepath.Join(root, "settings.json"):        true,
@@ -179,7 +179,7 @@ func TestSecureDataDirTakesBackTheContent(t *testing.T) {
 	}
 
 	// A second run finds nothing to do.
-	sec2 := &linkSecurity{}
+	sec2 := &fakeSecurity{}
 	if notes, err := secureDataDir(root, sec2); err != nil || len(notes) != 0 || len(sec2.reclaimed) != 0 {
 		t.Errorf("second run: %q, %v, reclaimed %v", notes, err, sec2.reclaimed)
 	}
@@ -189,8 +189,8 @@ func TestSecureDataDirTakesBackTheContent(t *testing.T) {
 // was removed or taken back could be put back by its owner meanwhile.
 func TestSecureDataDirStopsWhenItCannotLock(t *testing.T) {
 	root := filepath.Join(t.TempDir(), "CoreShift")
-	put(t, filepath.Join(root, "rules", "planted.srs"), "x")
-	sec := &linkSecurity{lockErr: errors.New("denied"), untrusted: map[string]bool{filepath.Join(root, "rules", "planted.srs"): true}}
+	write(t, filepath.Join(root, "rules", "planted.srs"), "x")
+	sec := &fakeSecurity{lockErr: errors.New("denied"), untrusted: map[string]bool{filepath.Join(root, "rules", "planted.srs"): true}}
 	if _, err := secureDataDir(root, sec); err == nil || !strings.Contains(err.Error(), "denied") {
 		t.Fatalf("err = %v", err)
 	}

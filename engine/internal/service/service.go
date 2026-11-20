@@ -320,6 +320,9 @@ func New(cfg Config) (*Service, error) {
 	if cfg.netUp == nil {
 		cfg.netUp = hasNetwork
 	}
+	if cfg.keepDNSEvery == 0 {
+		cfg.keepDNSEvery = keepDNSInterval
+	}
 	if cfg.netPoll == 0 {
 		cfg.netPoll = netPollInterval
 	}

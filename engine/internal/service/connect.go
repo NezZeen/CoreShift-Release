@@ -220,7 +220,7 @@ const keepDNSInterval = 5 * time.Second
 // keepDNS puts the DNS redirect back whenever the system undid it, until
 // ctx ends with the connection.
 func (s *Service) keepDNS(ctx context.Context, k dnsguard.Keeper) {
-	t := time.NewTicker(keepDNSInterval)
+	t := time.NewTicker(s.cfg.keepDNSEvery)
 	defer t.Stop()
 	for {
 		select {

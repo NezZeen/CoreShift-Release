@@ -215,6 +215,8 @@ type Config struct {
 	blockedRetry time.Duration
 	netGrace     time.Duration // how long a returned network may take to carry the tunnel again
 	netEvidence  time.Duration // how often a wait for the network tries the server anyway
+	// keepDNSEvery stands in for keepDNSInterval.
+	keepDNSEvery time.Duration
 	// trafficEvery, trafficIdleEvery and trafficHiddenEvery stand in for
 	// trafficInterval, trafficIdleInterval and trafficHiddenInterval.
 	trafficEvery       time.Duration
