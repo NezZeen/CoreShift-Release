@@ -293,7 +293,9 @@ func TestEachCoresFloodIsOneShape(t *testing.T) {
 // every app does: the first is shown, the rest are a count every period.
 func TestCoreOutputIsGroupedForEveryCore(t *testing.T) {
 	var c collected
-	s := &Service{logs: newLogGrouper(60*time.Millisecond, c.emit)}
+	// A period long enough for the 121 lines to arrive within it, under the
+	// race detector on a slow machine too.
+	s := &Service{logs: newLogGrouper(500*time.Millisecond, c.emit)}
 	for k, line := range coreDials {
 		for i := range 40 {
 			l := line
@@ -318,7 +320,7 @@ func TestCoreOutputIsGroupedForEveryCore(t *testing.T) {
 			t.Errorf("no line %q in\n%s", want, strings.Join(got, "\n"))
 		}
 	}
-	time.Sleep(200 * time.Millisecond)
+	time.Sleep(1200 * time.Millisecond)
 	got = c.get()
 	sums := 0
 	for _, l := range got[4:] {

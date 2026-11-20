@@ -108,8 +108,9 @@ func TestFetchHostileServers(t *testing.T) {
 			if took > 5*time.Second {
 				t.Errorf("took %v", took)
 			}
-			// What was read is bounded by maxBodySize, whatever was sent.
-			if grew := after.TotalAlloc - before.TotalAlloc; grew > 4*maxBodySize {
+			// What was read is bounded by maxBodySize, whatever was sent. The
+			// race detector's own bookkeeping counts too: not measured there.
+			if grew := after.TotalAlloc - before.TotalAlloc; !raceEnabled && grew > 4*maxBodySize {
 				t.Errorf("allocated %d MB", grew>>20)
 			}
 		})
