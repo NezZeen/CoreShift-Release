@@ -41,6 +41,9 @@ import (
 type Target struct {
 	Addr netip.AddrPort
 	Auth core.SOCKSAuth
+	// UDP, when set, takes the core's UDP instead of its SOCKS relay
+	// (core.UDPRelay): the gate's relay seals each datagram for it.
+	UDP *core.UDPRelay
 }
 
 // Valid reports whether there is a core.
@@ -130,6 +133,8 @@ type session struct {
 	client, core net.Conn
 	udp          net.PacketConn
 	gen          uint64 // the target core was dialled for
+	// relay is the target's UDP, when it has one of its own.
+	relay *core.UDPRelay
 }
 
 func (s *session) close() {
@@ -467,7 +472,7 @@ func (g *Gate) dialCore(ctx context.Context, s *session) (net.Conn, error) {
 			up.Close()
 			continue
 		}
-		s.core, s.gen = up, gen
+		s.core, s.gen, s.relay = up, gen, t.UDP
 		g.mu.Unlock()
 		return up, nil
 	}

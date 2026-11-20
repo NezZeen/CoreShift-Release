@@ -50,6 +50,10 @@ type Options struct {
 	Listen netip.AddrPort
 	// Auth, when set, is required by the inbound.
 	Auth SOCKSAuth
+	// UDPRelay, when set, is where mihomo takes UDP instead of its SOCKS
+	// inbound, which then carries TCP only (see UDPRelay). The other cores
+	// ignore it.
+	UDPRelay *UDPRelay
 	// LogLevel is one of debug, info, warn, error, none. Default warn.
 	LogLevel string
 	// ServerAddr, if set, is dialled instead of the node's server. The engine
