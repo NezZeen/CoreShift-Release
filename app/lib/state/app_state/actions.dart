@@ -449,6 +449,17 @@ extension AppStateActions on AppState {
     });
   }
 
+  /// Removes at once the subscriptions [removeSubscriptionLater] still
+  /// waits on: the app quitting within the wait would otherwise bring them
+  /// back at the next start.
+  Future<void> removeSubscriptionsNow() async {
+    final ids = _removingSubs.toList();
+    _removingSubs.clear();
+    for (final id in ids) {
+      await removeSubscription(id);
+    }
+  }
+
   Future<void> removeSubscription(String id) => _act(() async {
     await backend.call('DELETE', '/v1/subscriptions/$id');
     subscriptions = subscriptions.where((s) => s.id != id).toList();

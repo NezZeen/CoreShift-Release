@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -87,5 +88,50 @@ func TestLogFileRotatesBySize(t *testing.T) {
 	last, _ := os.ReadFile(p)
 	if !strings.Contains(string(last), "line 199") {
 		t.Errorf("the newest lines are not in the log: %q", last)
+	}
+}
+
+// A rotation whose new file cannot be made (a full disk, a folder gone
+// read-only) lost the log for the rest of the run, weeks on Linux: the next
+// lines try again.
+func TestLogFileWritesAgainAfterAFailedRotation(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs a folder this user cannot write to")
+	}
+	dir := t.TempDir()
+	p := filepath.Join(dir, "coreshiftd.log")
+	lf, err := openLogFile(p, 1, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lf.Close()
+	fmt.Fprintln(lf, strings.Repeat("a", 80))
+	// Neither a new file nor the old one can be opened.
+	if err := os.Chmod(p, 0o400); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(dir, 0o700)
+	if _, err := fmt.Fprintln(lf, strings.Repeat("b", 80)); err == nil {
+		t.Fatal("a rotation into a read-only folder went through")
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(p, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fmt.Fprintln(lf, "back"); err != nil {
+		t.Fatalf("the log stays shut once the folder can be written again: %v", err)
+	}
+	b, _ := os.ReadFile(p)
+	if !strings.Contains(string(b), "back") {
+		t.Errorf("log after the failure: %q", b)
+	}
+	lf.Close()
+	if _, err := fmt.Fprintln(lf, "after close"); err == nil {
+		t.Error("a closed log is written to")
 	}
 }

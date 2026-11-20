@@ -20,7 +20,9 @@ extension AppStateJournal on AppState {
 
   /// The lines kept between runs: the app's and the service's events, not
   /// the cores' output, which names the sites opened and which the service
-  /// replays itself.
+  /// replays itself. Without secrets ([redactForSupport]): the app's own
+  /// lines can carry a subscription's link, and the file is an ordinary one
+  /// beside the preferences.
   String keptJournalText() {
     final from = DateTime.now().subtract(AppState.journalKeepFor);
     final lines = [
@@ -29,7 +31,7 @@ extension AppStateJournal on AppState {
     ];
     return [
       for (final l in lines.skip(lines.length > AppState.journalKeepLines ? lines.length - AppState.journalKeepLines : 0))
-        jsonEncode({'t': l.time.microsecondsSinceEpoch, 's': l.source, 'm': l.message, 'l': l.level.name}),
+        jsonEncode({'t': l.time.microsecondsSinceEpoch, 's': l.source, 'm': redactForSupport(l.message), 'l': l.level.name}),
     ].join('\n');
   }
 
