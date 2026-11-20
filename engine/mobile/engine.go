@@ -65,6 +65,11 @@ type Platform interface {
 	// Notify shows a notification about a subscription running out; a
 	// tap opens CoreShift. One notification per title.
 	Notify(title, body string)
+	// ConnectionAllowed reports whether a connection the TUN got, from
+	// source to destination (protocol 6 TCP, 17 UDP), is of an app the
+	// VPN is for. An app left out of the per-app VPN can still bind its
+	// socket to the TUN's interface; asked while an app filter is on.
+	ConnectionAllowed(protocol int32, source string, sourcePort int32, destination string, destinationPort int32) bool
 }
 
 // watchSubscriptions tells Android of subscriptions running out, whether

@@ -6,6 +6,13 @@ import (
 
 func buildRoute(o Options) obj {
 	var rules []any
+	if o.GuardApps {
+		// First of all, DNS too: what an app outside the VPN asks through
+		// the tunnel's resolver can tell it the server's address as well.
+		// Ahead of sniffing, so a TCP connection is refused before its
+		// handshake (see RefuseIPv6).
+		rules = append(rules, obj{"package_name": []string{OutsideApp}, "action": "reject"})
+	}
 	if o.RefuseIPv6 {
 		// First, ahead of sniffing: sing-box matches rules before a
 		// connection is made (PreMatch) only up to a sniff action, which

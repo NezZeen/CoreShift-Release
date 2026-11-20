@@ -737,3 +737,21 @@ func TestExcludeLAN(t *testing.T) {
 		t.Errorf("platform TUN: %v", got)
 	}
 }
+
+// An app the per-app VPN leaves out can bind its socket to the TUN's
+// interface: the platform names its connections OutsideApp, refused first
+// of all, DNS too, and before sniffing, so TCP gets no handshake.
+func TestGuardApps(t *testing.T) {
+	o := baseOptions()
+	o.Platform = true
+	o.RefuseIPv6 = true
+	refuse := map[string]any{"package_name": []any{OutsideApp}, "action": "reject"}
+	if ruleIndex(list(sub(render(t, o), "route"), "rules"), refuse) >= 0 {
+		t.Fatal("connections refused by owner without an app filter")
+	}
+	o.GuardApps = true
+	rules := list(sub(render(t, o), "route"), "rules")
+	if find(rules[:1], refuse) == nil || len(rules[0].(map[string]any)) != 2 {
+		t.Fatalf("the first rule must refuse every connection of an app outside the VPN: %v", rules[0])
+	}
+}
