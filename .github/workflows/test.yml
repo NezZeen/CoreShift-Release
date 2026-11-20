@@ -1,4 +1,6 @@
-# Builds and tests CoreShift on every push to main and every pull request:
+# Builds and tests CoreShift on every push to any branch and every pull
+# request (with main alone, a working branch whose tests no longer built
+# on Windows went unseen):
 # the Go engine on Windows and Linux (with the Android cross-compile), the
 # Flutter app, and govulncheck over the engine. These are the pre-commit
 # checks run by GitHub, so a regression is caught here rather
@@ -7,7 +9,7 @@ name: test
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
 
 permissions:
