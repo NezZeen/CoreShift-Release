@@ -190,8 +190,9 @@ func (s *Service) probeDNS(ctx context.Context, raw string, tunnel bool) (res dn
 		if srv.Type == "udp" {
 			srv.Type = "tcp"
 		}
-		dial, err = dnsprobe.SOCKS5(s.cfg.Listen.String(), s.socks.User, s.socks.Pass, dnsProbeTimeout)
-		if err != nil {
+		if s.keyed.Load() {
+			dial = s.gateInbound().DialContext
+		} else if dial, err = dnsprobe.SOCKS5(s.cfg.Listen.String(), s.socks.User, s.socks.Pass, dnsProbeTimeout); err != nil {
 			return dnsprobe.Result{Kind: dnsprobe.KindOther, Err: err.Error()}, ""
 		}
 	} else {

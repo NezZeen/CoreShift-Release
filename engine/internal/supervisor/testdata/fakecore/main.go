@@ -6,7 +6,7 @@
 //	crash-start             print an error and exit before listening
 //	crash-start-once:<file> crash-start unless <file> exists, then create it
 //	crash-after:<duration>  serve, then exit with a panic message
-//	unhealthy               accept SOCKS but answer health checks with 503
+//	unhealthy               accept the key but answer health checks with 503
 //	unhealthy-after:<dur>   healthy at first, 503 afterwards
 //	eof-first:<n>           close the first n health requests unanswered (EOF)
 //	hang-after:<dur>        serve, then stop taking connections but keep running
@@ -28,7 +28,7 @@ package main
 
 import (
 	"bufio"
-	"encoding/binary"
+	"context"
 	"fmt"
 	"io"
 	"net"
@@ -41,6 +41,11 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/sagernet/sing-shadowsocks"
+	"github.com/sagernet/sing-shadowsocks/shadowaead_2022"
+	M "github.com/sagernet/sing/common/metadata"
+	N "github.com/sagernet/sing/common/network"
 )
 
 func main() {
@@ -59,8 +64,13 @@ func main() {
 		fmt.Println("fatal:", err)
 		os.Exit(1)
 	}
-	readCreds()
-	fmt.Printf("%s starting, socks port %s, mode %q, auth %v\n", name, port, mode, creds.user != "")
+	readKey()
+	fmt.Printf("%s starting, port %s, mode %q, key %v\n", name, port, mode, key.password != "")
+	svc, err := shadowaead_2022.NewServiceWithPassword(key.method, key.password, 60, handler{}, nil)
+	if err != nil {
+		fmt.Println("fatal: inbound key:", err)
+		os.Exit(1)
+	}
 
 	verb, arg, _ := strings.Cut(mode, ":")
 	healthyUntil := time.Time{} // zero: forever
@@ -144,7 +154,7 @@ func main() {
 				healthy = false
 			}
 		}
-		go serve(c, healthy)
+		go serve(svc, c, healthy)
 	}
 }
 
@@ -154,26 +164,24 @@ var portRE = []*regexp.Regexp{
 	regexp.MustCompile(`(?m)^[\s-]*port:\s*(\d+)`),        // mihomo's listener sorts before the proxies
 }
 
-// credsRE find the inbound's username and password: xray's account, the
-// sing-box inbound's user (inbounds sort before outbounds) and mihomo's
-// listener user, keys in sorted order.
-var credsRE = []*regexp.Regexp{
-	regexp.MustCompile(`"pass":\s*"([^"]*)",\s*"user":\s*"([^"]*)"`),
-	regexp.MustCompile(`"password":\s*"([^"]*)",\s*"username":\s*"([^"]*)"`),
-	regexp.MustCompile(`password:\s*(\S+)\s*\n\s*username:\s*(\S+)`),
+// keyRE find the inbound's method and key: the inbound sorts before the
+// outbounds (JSON), the listener before the proxies (mihomo's YAML).
+var keyRE = []*regexp.Regexp{
+	regexp.MustCompile(`"method":\s*"(2022[^"]+)"[\s\S]*?"password":\s*"([^"]+)"`),
+	regexp.MustCompile(`cipher:\s*(2022\S+)[\s\S]*?password:\s*"?([^\s"]+)`),
 }
 
-// creds are the user and password the inbound requires; empty for none.
-var creds struct{ user, pass string }
+// key is the inbound's Shadowsocks 2022 method and key.
+var key struct{ method, password string }
 
-func readCreds() {
+func readKey() {
 	b, err := os.ReadFile(configPath())
 	if err != nil {
 		return
 	}
-	for _, re := range credsRE {
+	for _, re := range keyRE {
 		if m := re.FindSubmatch(b); m != nil {
-			creds.pass, creds.user = string(m[1]), string(m[2])
+			key.method, key.password = string(m[1]), string(m[2])
 			return
 		}
 	}
@@ -200,44 +208,6 @@ func configPort() (string, error) {
 		}
 	}
 	return "", fmt.Errorf("no socks port in %s", path)
-}
-
-// authenticate requires the username and password (RFC 1929), as the
-// real cores do once the config has credentials.
-func authenticate(c net.Conn, r *bufio.Reader, methods []byte) bool {
-	offered := false
-	for _, m := range methods {
-		offered = offered || m == 2
-	}
-	if !offered {
-		c.Write([]byte{5, 0xff})
-		return false
-	}
-	c.Write([]byte{5, 2})
-	ver, err := r.ReadByte()
-	if err != nil || ver != 1 {
-		return false
-	}
-	read := func() (string, bool) {
-		n, err := r.ReadByte()
-		if err != nil {
-			return "", false
-		}
-		b := make([]byte, n)
-		if _, err := io.ReadFull(r, b); err != nil {
-			return "", false
-		}
-		return string(b), true
-	}
-	user, ok1 := read()
-	pass, ok2 := read()
-	if !ok1 || !ok2 || user != creds.user || pass != creds.pass {
-		fmt.Println("socks: authentication failed")
-		c.Write([]byte{1, 1})
-		return false
-	}
-	c.Write([]byte{1, 0})
-	return true
 }
 
 // forwardTo is where FAKECORE_FORWARD ("zone=host:port") sends names in
@@ -271,58 +241,46 @@ func forward(c net.Conn, r *bufio.Reader, addr string) {
 // eofLeft is how many more health requests eof-first leaves unanswered.
 var eofLeft atomic.Int32
 
-// serve speaks just enough SOCKS5 for a CONNECT, then answers one HTTP
-// request, or relays names in FAKECORE_FORWARD's zone.
-func serve(c net.Conn, healthy bool) {
+// serve takes a connection sealed with the inbound's key, as the real
+// cores' Shadowsocks 2022 inbound does: one with another key is closed
+// unanswered.
+func serve(svc shadowsocks.Service, c net.Conn, healthy bool) {
 	defer c.Close()
 	c.SetDeadline(time.Now().Add(5 * time.Second))
+	ctx := context.WithValue(context.Background(), healthyKey{}, healthy)
+	if err := svc.NewConnection(ctx, c, M.Metadata{Source: M.SocksaddrFromNet(c.RemoteAddr())}); err != nil {
+		fmt.Println("shadowsocks: refused:", err)
+	}
+}
+
+type healthyKey struct{}
+
+// handler answers one HTTP request to the destination, or relays names in
+// FAKECORE_FORWARD's zone.
+type handler struct{}
+
+func (handler) NewConnection(ctx context.Context, c net.Conn, md M.Metadata) error {
+	healthy, _ := ctx.Value(healthyKey{}).(bool)
 	r := bufio.NewReader(c)
-	hdr := make([]byte, 2)
-	if _, err := io.ReadFull(r, hdr); err != nil {
-		return
-	}
-	methods := make([]byte, hdr[1])
-	if _, err := io.ReadFull(r, methods); err != nil {
-		return
-	}
-	if creds.user == "" {
-		c.Write([]byte{5, 0})
-	} else if !authenticate(c, r, methods) {
-		return
-	}
-	req := make([]byte, 4)
-	if _, err := io.ReadFull(r, req); err != nil {
-		return
-	}
-	var addrLen int
-	switch req[3] {
-	case 1:
-		addrLen = 4
-	case 4:
-		addrLen = 16
-	case 3:
-		l, err := r.ReadByte()
-		if err != nil {
-			return
-		}
-		addrLen = int(l)
-	}
-	target := make([]byte, addrLen+2)
-	if _, err := io.ReadFull(r, target); err != nil {
-		return
-	}
-	reply := []byte{5, 0, 0, 1, 0, 0, 0, 0, 0, 0}
-	binary.BigEndian.PutUint16(reply[8:], 0)
-	c.Write(reply)
-
 	// A name, as clients send it to have the server resolve it.
-	if req[3] == 3 {
-		if to := forwardTo(string(target[:addrLen])); to != "" {
+	if md.Destination.IsFqdn() {
+		if to := forwardTo(md.Destination.Fqdn); to != "" {
 			forward(c, r, to)
-			return
+			return nil
 		}
 	}
+	answer(c, r, healthy)
+	return nil
+}
 
+func (handler) NewPacketConnection(_ context.Context, c N.PacketConn, _ M.Metadata) error {
+	return c.Close()
+}
+
+func (handler) NewError(context.Context, error) {}
+
+// answer answers the HTTP request c sends: 204 when healthy.
+func answer(c net.Conn, r *bufio.Reader, healthy bool) {
 	if _, err := http.ReadRequest(r); err != nil {
 		return
 	}

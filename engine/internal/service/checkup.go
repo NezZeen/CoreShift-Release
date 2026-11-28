@@ -518,7 +518,7 @@ func (s *Service) checkTunnel(ctx context.Context, st Status) CheckStep {
 	return out
 }
 
-// throughTunnel fetches the urls through the core's SOCKS inbound, all at
+// throughTunnel fetches the urls through the gate, all at
 // once, and returns the first that answered: the time of a second request
 // over the connection the first set up, as delays through a proxy are
 // told (the protocol's handshake is not the delay).
@@ -532,7 +532,7 @@ func (s *Service) throughTunnel(ctx context.Context, urls []string) (time.Durati
 	results := make(chan result, len(urls))
 	for _, u := range urls {
 		go func() {
-			// The core's SOCKS inbound, credentials included: never print it.
+			// The gate, its key or credentials included: never print it.
 			tr := newTransport(s.proxyURL())
 			defer tr.CloseIdleConnections()
 			client := &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -662,7 +662,7 @@ func (s *Service) checkSpeed(ctx context.Context, st Status) CheckStep {
 	defer s.speedMu.Unlock()
 	var proxy *url.URL
 	if st.State == Connected {
-		// The core's SOCKS inbound, credentials included: never print it.
+		// The gate, its key or credentials included: never print it.
 		proxy = s.proxyURL()
 	}
 	tr := newTransport(proxy)

@@ -102,7 +102,7 @@ func (s *Supervisor) testCore(ctx context.Context, cfg Config, k core.Kind, n *n
 	if err != nil {
 		return 0, err
 	}
-	proxy := tc.auth.ProxyURL(tc.listen)
+	proxy := tc.inbound().URL()
 	lat, err := delayThrough(ctx, proxy, cfg.Health.URL, latencyTimeout)
 	// The health URL may be out of reach where others are not.
 	if err != nil && ctx.Err() == nil {
@@ -120,9 +120,12 @@ type testCoreProc struct {
 	p      *proc.Process
 	dir    string
 	listen netip.AddrPort
-	auth   core.SOCKSAuth
+	key    core.Key
 	last   *lastLine
 }
+
+// inbound is the test core's inbound, with its key.
+func (tc *testCoreProc) inbound() core.Inbound { return core.Inbound{Addr: tc.listen, Key: tc.key} }
 
 // startTestCore starts k for n on a free loopback port and waits until its
 // SOCKS port answers. The caller stops it with stop; a core that fails to
@@ -141,8 +144,8 @@ func (s *Supervisor) startTestCore(ctx context.Context, cfg Config, k core.Kind,
 	if err != nil {
 		return nil, err
 	}
-	auth := core.NewSOCKSAuth()
-	conf, err := a.Render(n, core.Options{Listen: listen, Auth: auth, LogLevel: cfg.LogLevel, ServerAddr: serverAddr, Fragment: cfg.Fragment})
+	key := core.NewKey()
+	conf, err := a.Render(n, core.Options{Listen: listen, Key: key, LogLevel: cfg.LogLevel, ServerAddr: serverAddr, Fragment: cfg.Fragment})
 	if err != nil {
 		os.RemoveAll(dir)
 		return nil, err
@@ -152,7 +155,7 @@ func (s *Supervisor) startTestCore(ctx context.Context, cfg Config, k core.Kind,
 		os.RemoveAll(dir)
 		return nil, err
 	}
-	tc := &testCoreProc{dir: dir, listen: listen, auth: auth, last: &lastLine{}}
+	tc := &testCoreProc{dir: dir, listen: listen, key: key, last: &lastLine{}}
 	tc.p, err = s.group.Start(proc.Spec{Name: string(k), Path: cfg.Binaries[k], Args: a.RunArgs(path, dir), Dir: dir, OnLine: tc.last.set})
 	if err != nil {
 		os.RemoveAll(dir)
@@ -184,8 +187,8 @@ func (tc *testCoreProc) explain(err error) error {
 }
 
 // WithNodeProxy starts a test core for n, the first of its chain that
-// starts, and calls fn with the core's SOCKS proxy (credentials included:
-// never print it). The core stops when fn returns. A core that fails to
+// starts, and calls fn with the core's inbound as a proxy (core.Inbound.URL,
+// key included: never print it; core.SetProxy uses it). The core stops when fn returns. A core that fails to
 // start gives way to the next of the chain, as in a latency test; an error
 // of fn is the result, for a request through the proxy that fails is the
 // server's trouble, not the core's. serverAddr is as in TestLatency. It
@@ -208,7 +211,7 @@ func (s *Supervisor) WithNodeProxy(ctx context.Context, n *node.Node, serverAddr
 			}
 			continue
 		}
-		err = fn(ctx, tc.auth.ProxyURL(tc.listen))
+		err = fn(ctx, tc.inbound().URL())
 		tc.stop()
 		if err != nil {
 			err = tc.explain(err)

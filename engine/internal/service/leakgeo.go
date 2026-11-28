@@ -96,7 +96,7 @@ var leakGeoSources = []exitGeoSource{
 }
 
 // exitGeo is where the services put the exit address of r, asked through
-// client (the core's SOCKS inbound), or nil when none but bash.ws answers:
+// client (the gate), or nil when none but bash.ws answers:
 // that is no error to show.
 func (s *Service) exitGeo(ctx context.Context, client *http.Client, r *LeakResult) *LeakGeo {
 	if r.Exit == nil {

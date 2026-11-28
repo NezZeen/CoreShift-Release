@@ -17,10 +17,8 @@ type process struct {
 	*proc.Process
 	kind   core.Kind
 	listen netip.AddrPort
-	// auth is what its SOCKS inbound requires, made for this start.
-	auth core.SOCKSAuth
-	// udp is where its UDP goes instead of the SOCKS relay (mihomo).
-	udp   *core.UDPRelay
+	// key is its inbound's, made for this start.
+	key   core.Key
 	probe bool
 	// portLost is closed when the core reports that it could not open its
 	// SOCKS port (portWatch).
@@ -31,6 +29,9 @@ type process struct {
 	// credentials and goes with the process.
 	config string
 }
+
+// inbound is the core's inbound, with its key.
+func (p *process) inbound() core.Inbound { return core.Inbound{Addr: p.listen, Key: p.key} }
 
 func (p *process) stop() {
 	if p != nil {

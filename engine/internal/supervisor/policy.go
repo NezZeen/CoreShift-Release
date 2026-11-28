@@ -17,6 +17,7 @@ type Policy struct {
 	Fragment             bool
 	OpenInbound          bool // Config.OpenInbound
 	Inbound              Inbound
+	Key                  core.Key // Config.Key
 	// LogLevel is the cores' (Config.LogLevel); "" is the default, warn.
 	LogLevel string
 }
@@ -30,7 +31,7 @@ func (s *Supervisor) SetPolicy(p Policy) {
 	c := s.cfg
 	c.Priority, c.Mode, c.ManualCore = slices.Clone(p.Priority), p.Mode, p.ManualCore
 	c.Health, c.ReturnToPrimaryAfter, c.Fragment = p.Health, p.ReturnToPrimaryAfter, p.Fragment
-	c.OpenInbound, c.Inbound = p.OpenInbound, p.Inbound
+	c.OpenInbound, c.Inbound, c.Key = p.OpenInbound, p.Inbound, p.Key
 	c.LogLevel = p.LogLevel
 	s.cfg = c.withDefaults()
 }

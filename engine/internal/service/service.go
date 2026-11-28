@@ -144,9 +144,15 @@ type Service struct {
 	speedMu sync.Mutex // one speed test at a time
 	// checkupMu: one checkup at a time (checkup.go).
 	checkupMu sync.Mutex
-	// socks are the credentials of the cores' SOCKS inbound, new each
-	// start; only the TUN layer and the service's own clients know them.
+	// socks are the credentials of the gate's SOCKS port (Listen) without
+	// the TUN layer, new each start.
 	socks core.SOCKSAuth
+	// key is the gate's with the TUN layer: Listen then takes Shadowsocks
+	// 2022 with it instead of SOCKS (core.Key), and only the TUN layer and
+	// the service's own clients know it. keyed is whether the connection
+	// made last uses it.
+	key   core.Key
+	keyed atomic.Bool
 
 	// startConn is held by the connection made on the service's own at
 	// start (connectAtStart): only one may run at a time.
@@ -396,7 +402,7 @@ func New(cfg Config) (*Service, error) {
 		}
 	}
 
-	s := &Service{cfg: cfg, hub: newHub(), opts: cfg.Options, status: Status{State: Idle, TUN: cfg.TUN}, socks: core.NewSOCKSAuth(),
+	s := &Service{cfg: cfg, hub: newHub(), opts: cfg.Options, status: Status{State: Idle, TUN: cfg.TUN}, socks: core.NewSOCKSAuth(), key: core.NewKey(),
 		awake: make(chan struct{}, 1), netKick: make(chan struct{}, 1)}
 	if s.cfg.dnsProbe == nil {
 		s.cfg.dnsProbe = s.probeDNS

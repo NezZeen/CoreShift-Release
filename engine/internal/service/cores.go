@@ -294,9 +294,17 @@ func (s *Service) waitSettled(ctx context.Context, max time.Duration) {
 	}
 }
 
-// proxyURL is the active core's SOCKS inbound as a proxy for the
-// service's own requests, credentials included: never print it.
-func (s *Service) proxyURL() *url.URL { return s.socks.ProxyURL(s.cfg.Listen) }
+// proxyURL is the gate (Listen) as a proxy for the service's own requests,
+// key or credentials included: never print it. newTransport takes it.
+func (s *Service) proxyURL() *url.URL {
+	if s.keyed.Load() {
+		return s.gateInbound().URL()
+	}
+	return s.socks.ProxyURL(s.cfg.Listen)
+}
+
+// gateInbound is the gate as the TUN layer reaches it, with its key.
+func (s *Service) gateInbound() core.Inbound { return core.Inbound{Addr: s.cfg.Listen, Key: s.key} }
 
 // newTransport is an HTTP transport through proxy (nil for none) whose
 // connections give up when the other side goes quiet; the caller's
@@ -309,9 +317,7 @@ func newTransport(proxy *url.URL) *http.Transport {
 		IdleConnTimeout:       30 * time.Second,
 		ExpectContinueTimeout: time.Second,
 	}
-	if proxy != nil {
-		tr.Proxy = http.ProxyURL(proxy)
-	}
+	core.SetProxy(tr, proxy)
 	return tr
 }
 

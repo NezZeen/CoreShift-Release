@@ -7,26 +7,23 @@ import (
 	"net"
 	"net/netip"
 
-	"coreshift/engine/internal/core"
-
 	"github.com/sagernet/sing-shadowsocks/shadowaead_2022"
 	M "github.com/sagernet/sing/common/metadata"
 )
 
-// associateSealed serves a UDP ASSOCIATE for a core whose UDP goes to a
-// Shadowsocks 2022 inbound (core.UDPRelay) rather than to its SOCKS relay:
-// the gate's relay at pc takes the client's SOCKS datagrams, seals each
-// for the core with the key, and unseals the answers. Shadowsocks names a
-// destination the way SOCKS does, so a datagram changes only its frame.
-// The association lasts as long as the client's connection.
-func (g *Gate) associateSealed(c net.Conn, pc *net.UDPConn, own netip.AddrPort, r *core.UDPRelay) {
+// associateSealed serves a UDP ASSOCIATE: the gate's relay at pc takes the
+// client's SOCKS datagrams, seals each for the core's inbound with its key
+// (core.Key), and unseals the answers. Shadowsocks names a destination the
+// way SOCKS does, so a datagram changes only its frame. The association
+// lasts as long as the client's connection.
+func (g *Gate) associateSealed(c net.Conn, pc *net.UDPConn, own netip.AddrPort, t Target) {
 	fail := func() { c.Write(reply(repFailure, netip.AddrPort{})) }
-	method, err := shadowaead_2022.NewWithPassword(r.Method, r.Password, nil)
+	method, err := shadowaead_2022.NewWithPassword(t.Key.Method, t.Key.Password, nil)
 	if err != nil {
 		fail()
 		return
 	}
-	conn, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(r.Listen))
+	conn, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(t.Addr))
 	if err != nil {
 		fail()
 		return

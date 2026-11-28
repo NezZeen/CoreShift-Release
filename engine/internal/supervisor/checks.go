@@ -35,9 +35,9 @@ func (s *Supervisor) check(ctx context.Context, p *process) (time.Duration, erro
 	return lat, err
 }
 
-// checkHealth checks p's health through its own SOCKS inbound.
+// checkHealth checks p's health through its own inbound.
 func (s *Supervisor) checkHealth(ctx context.Context, p *process) (time.Duration, error) {
-	return checkHealth(ctx, p.auth.ProxyURL(p.listen), s.cfg.Health)
+	return checkHealth(ctx, p.inbound().URL(), s.cfg.Health)
 }
 
 // report tells of a check of p.

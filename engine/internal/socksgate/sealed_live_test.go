@@ -70,16 +70,15 @@ func exchange(t *testing.T, at netip.AddrPort, pkt []byte) []byte {
 // TestMihomoUDPOnlyThroughTheKey runs a real mihomo (MIHOMO_BIN) with the
 // configuration the engine writes, everything going direct: its SOCKS
 // relay used to pass anyone's datagrams, credentials or not, so any app on
-// the device could send through the server. Now nothing gets through
-// without the key, and the gate's own relay carries UDP as before.
+// the device could send through the server. Its inbound now takes only
+// what is sealed with the key, and the gate's relay carries UDP to it.
 func TestMihomoUDPOnlyThroughTheKey(t *testing.T) {
 	bin := os.Getenv("MIHOMO_BIN")
 	if bin == "" {
 		t.Skip("MIHOMO_BIN not set")
 	}
 	a, _ := core.ByKind(core.Mihomo)
-	o := core.Options{Listen: freePort(t), Auth: core.NewSOCKSAuth()}
-	o.UDPRelay = core.NewUDPRelay(freePort(t))
+	o := core.Options{Listen: freePort(t), Key: core.NewKey()}
 	n := &node.Node{Protocol: node.Shadowsocks, Server: "192.0.2.1", Port: 8388, Cipher: "aes-128-gcm", Password: "x"}
 	raw, err := a.Render(n, o)
 	if err != nil {
@@ -119,10 +118,10 @@ func TestMihomoUDPOnlyThroughTheKey(t *testing.T) {
 	echo := udpEcho(t)
 	probe := datagram(echo, "leak")
 	if got := exchange(t, o.Listen, probe); got != nil {
-		t.Errorf("mihomo's SOCKS port relayed a datagram without credentials: %q", got)
+		t.Errorf("the inbound took a datagram not sealed with the key: %q", got)
 	}
-	if got := exchange(t, o.UDPRelay.Listen, probe); got != nil {
-		t.Errorf("the relay took a datagram not sealed with the key: %q", got)
+	if b, ok := socksAnswer(o.Listen); ok {
+		t.Errorf("the inbound answered a SOCKS greeting: % x", b)
 	}
 
 	g, err := Listen(Config{Listen: freePort(t), Auth: core.NewSOCKSAuth()})
@@ -130,7 +129,7 @@ func TestMihomoUDPOnlyThroughTheKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer g.Close()
-	g.SetTarget(Target{Addr: o.Listen, Auth: o.Auth, UDP: o.UDPRelay})
+	g.SetTarget(Target{Addr: o.Listen, Key: o.Key})
 	relay, _ := associate(t, g.Addr(), g.auth)
 	got := exchange(t, relay, datagram(echo, "hello"))
 	want := append(appendAddr([]byte{0, 0, 0}, echo), "echo:hello"...)

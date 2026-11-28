@@ -71,7 +71,7 @@ type ooklaLive struct {
 	phase atomic.Int32 // 1 download, 2 upload
 }
 
-// newOoklaTest goes through proxy (the core's SOCKS inbound, credentials
+// newOoklaTest goes through proxy (the gate, key or credentials
 // included; nil for none) on the transport the Cloudflare test uses, so
 // both take the same path.
 func newOoklaTest(proxy *url.URL) ooklaTest {

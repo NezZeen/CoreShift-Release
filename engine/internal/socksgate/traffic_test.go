@@ -29,7 +29,7 @@ func TestTCPTrafficCounted(t *testing.T) {
 	}))
 	defer srv.Close()
 	defer close(release)
-	f := startFakeCore(t, coreAuth)
+	f := startFakeCore(t, coreKey)
 	g := newGate(t, Config{Auth: clientAuth})
 	g.SetTarget(f.target())
 
@@ -108,7 +108,7 @@ func TestUDPThroughTheGate(t *testing.T) {
 		}
 	}()
 	dst := netip.MustParseAddrPort(echo.LocalAddr().String())
-	f := startFakeCore(t, coreAuth)
+	f := startFakeCore(t, coreKey)
 	g := newGate(t, Config{Auth: clientAuth})
 	g.SetTarget(f.target())
 

@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"coreshift/engine/internal/core"
 )
 
 // healthFallbacks are checked alongside Health.URL: services of different
@@ -39,7 +41,7 @@ func healthURLs(primary string) []string {
 // and, on a phone, wakes its radio.
 var healthFallbackAfter = time.Second
 
-// checkHealth fetches Health.URL through the core's SOCKS inbound, and the
+// checkHealth fetches Health.URL through the core's keyed inbound, and the
 // fallbacks too once it failed or is slow to answer (healthFallbackAfter);
 // it succeeds as soon as one answers. The target host name is sent to the
 // proxy unresolved, so this exercises the whole path to the server, not
@@ -138,7 +140,8 @@ func shortProbeError(err error) string {
 func delayThrough(ctx context.Context, socks *url.URL, u string, timeout time.Duration) (time.Duration, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	tr := &http.Transport{Proxy: http.ProxyURL(socks)}
+	tr := &http.Transport{}
+	core.SetProxy(tr, socks)
 	defer tr.CloseIdleConnections()
 	client := &http.Client{
 		Transport:     tr,
@@ -175,10 +178,8 @@ func delayThrough(ctx context.Context, socks *url.URL, u string, timeout time.Du
 // fetchThrough requests u through the SOCKS proxy socks (a URL with the
 // inbound's credentials) and times it.
 func fetchThrough(ctx context.Context, socks *url.URL, u string) (time.Duration, error) {
-	tr := &http.Transport{
-		Proxy:             http.ProxyURL(socks),
-		DisableKeepAlives: true,
-	}
+	tr := &http.Transport{DisableKeepAlives: true}
+	core.SetProxy(tr, socks)
 	defer tr.CloseIdleConnections()
 	client := &http.Client{
 		Transport:     tr,

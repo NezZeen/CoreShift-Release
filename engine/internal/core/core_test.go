@@ -125,7 +125,7 @@ func TestXrayRender(t *testing.T) {
 	if dig(out, "streamSettings", "security") != "reality" || dig(out, "streamSettings", "realitySettings", "serverName") != "www.example.com" {
 		t.Errorf("reality settings = %v", dig(out, "streamSettings"))
 	}
-	if dig(cfg, "inbounds", 0, "port") != float64(17890) || dig(cfg, "inbounds", 0, "protocol") != "socks" {
+	if dig(cfg, "inbounds", 0, "port") != float64(17890) || dig(cfg, "inbounds", 0, "protocol") != "shadowsocks" {
 		t.Errorf("inbound = %v", dig(cfg, "inbounds", 0))
 	}
 
@@ -174,7 +174,7 @@ func TestMihomoRender(t *testing.T) {
 	if dig(ss, "proxies", 0, "plugin") != "obfs" || dig(ss, "proxies", 0, "plugin-opts", "mode") != "http" {
 		t.Errorf("ss plugin = %v", dig(ss, "proxies", 0))
 	}
-	if !reflect.DeepEqual(ss["rules"], []any{"MATCH,proxy"}) || ss["socks-port"] != 17890 {
+	if !reflect.DeepEqual(ss["rules"], []any{"MATCH,proxy"}) || dig(ss, "listeners", 0, "port") != 17890 {
 		t.Errorf("config = %v", ss)
 	}
 	up := decode(fx["vless-httpupgrade"])

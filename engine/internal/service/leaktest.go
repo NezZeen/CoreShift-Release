@@ -37,11 +37,11 @@ import (
 //     resolver is used as other programs use it, which the DNS guard
 //     points at the tunnel (systemLookup). With fake IP the tunnel answers
 //     these names itself, and no DNS server sees them at all.
-//   - Proxy: requests to the names through the core's SOCKS inbound, name
+//   - Proxy: requests to the names through the gate, name
 //     and all, as the TUN layer sends apps' connections: the VPN server
 //     resolves them, and bash.ws sees its DNS.
 //
-// Every request to bash.ws goes through the SOCKS inbound as well, so it
+// Every request to bash.ws goes through the gate as well, so it
 // sees the VPN server's address, unless the server's own routing sends it
 // direct. To tell, the address outside the VPN is looked up too, around
 // the tunnel, and the app compares the two.
@@ -143,7 +143,7 @@ func (s *Service) LeakTest(ctx context.Context) (LeakResult, error) {
 		})
 	}
 
-	// The core's SOCKS inbound, credentials included: never print it.
+	// The gate, its key or credentials included: never print it.
 	tr := newTransport(s.proxyURL())
 	defer tr.CloseIdleConnections()
 	p := leakProbe{base: s.cfg.leakBase, zone: s.cfg.leakDomain, client: &http.Client{Transport: tr}}
@@ -217,7 +217,7 @@ func (s *Service) homeAddress(ctx context.Context) (IPInfo, error) {
 type leakProbe struct {
 	base string // "https://bash.ws"
 	zone string // "bash.ws": the test names are <n>.<id>.<zone>
-	// client goes through the core's SOCKS inbound.
+	// client goes through the gate.
 	client *http.Client
 	// system resolves a name as apps do; nil leaves that path out.
 	system func(ctx context.Context, host string) ([]netip.Addr, error)

@@ -55,25 +55,10 @@ func (m mihomo) Render(n *node.Node, o Options) ([]byte, error) {
 		"proxies":   []any{p},
 		"rules":     []string{"MATCH,proxy"},
 	}
-	if o.Auth.Set() {
-		// A listener of its own: its users replace the global
-		// authentication, which loopback clients may skip. Its UDP relay
-		// would take anyone's datagrams, credentials or not: UDP goes to
-		// a Shadowsocks 2022 listener instead, keyed (UDPRelay).
-		listeners := []any{obj{
-			"name": "socks-in", "type": "socks", "listen": o.Listen.Addr().String(), "port": o.Listen.Port(), "udp": false,
-			"users": []any{obj{"username": o.Auth.User, "password": o.Auth.Pass}},
-		}}
-		if r := o.UDPRelay; r != nil {
-			listeners = append(listeners, obj{
-				"name": "udp-in", "type": "shadowsocks", "listen": r.Listen.Addr().String(), "port": r.Listen.Port(), "udp": true,
-				"cipher": r.Method, "password": r.Password,
-			})
-		}
-		cfg["listeners"] = listeners
-	} else {
-		cfg["socks-port"], cfg["bind-address"] = o.Listen.Port(), o.Listen.Addr().String()
-	}
+	cfg["listeners"] = []any{obj{
+		"name": "ss-in", "type": "shadowsocks", "listen": o.Listen.Addr().String(), "port": o.Listen.Port(), "udp": true,
+		"cipher": o.Key.Method, "password": o.Key.Password,
+	}}
 	return yaml.Marshal(cfg)
 }
 

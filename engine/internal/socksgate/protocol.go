@@ -5,25 +5,29 @@ import (
 	"errors"
 	"io"
 	"net/netip"
+
+	M "github.com/sagernet/sing/common/metadata"
 )
 
 // SOCKS5 (RFC 1928) commands, address types and replies the gate needs.
 const (
+	cmdConnect      = 1
 	cmdUDPAssociate = 3
 
 	atypIPv4   = 1
 	atypDomain = 3
 	atypIPv6   = 4
 
-	repFailure = 1
+	repFailure      = 1
+	repNotSupported = 7
 )
 
 var errAddrType = errors.New("socksgate: unknown address type")
 
-// request is a client's request: its command and the bytes as sent.
+// request is a client's request: its command and destination.
 type request struct {
 	cmd byte
-	raw []byte
+	dst M.Socksaddr
 }
 
 // readRequest reads VER CMD RSV ATYP DST.ADDR DST.PORT.
@@ -35,7 +39,16 @@ func readRequest(r io.Reader) (request, error) {
 	if raw[0] != 5 {
 		return request{}, errVersion
 	}
-	return request{cmd: raw[1], raw: raw}, nil
+	return request{cmd: raw[1], dst: socksaddr(raw[3:])}, nil
+}
+
+// socksaddr reads ATYP ADDR PORT, a name too.
+func socksaddr(b []byte) M.Socksaddr {
+	if b[0] == atypDomain {
+		n := int(b[1])
+		return M.ParseSocksaddrHostPort(string(b[2:2+n]), binary.BigEndian.Uint16(b[2+n:4+n]))
+	}
+	return M.SocksaddrFromNetIP(parseAddr(b))
 }
 
 // response is a server's reply: its code, the address it names (for UDP

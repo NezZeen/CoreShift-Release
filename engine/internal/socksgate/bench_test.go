@@ -1,6 +1,7 @@
 package socksgate
 
 import (
+	"context"
 	"encoding/binary"
 	"fmt"
 	"io"
@@ -9,6 +10,8 @@ import (
 	"testing"
 
 	"coreshift/engine/internal/core"
+
+	"github.com/sagernet/sing/common/metadata"
 )
 
 // The benchmarks compare a client of the core directly with one going
@@ -82,15 +85,28 @@ func sinkServer(b *testing.B) netip.AddrPort {
 
 type benchPath struct {
 	name string
-	addr netip.AddrPort
-	auth core.SOCKSAuth
+	dial func(dst netip.AddrPort) (net.Conn, error)
 }
 
+// benchPaths: the core's inbound directly, the gate as the user's programs
+// reach it (SOCKS) and as the TUN layer does (keyed).
 func benchPaths(b *testing.B) []benchPath {
-	f := startFakeCore(b, coreAuth)
+	f := startFakeCore(b, coreKey)
 	g := newGate(b, Config{Auth: clientAuth})
 	g.SetTarget(f.target())
-	return []benchPath{{"direct", f.addr(), coreAuth}, {"gate", g.Addr(), clientAuth}}
+	key := core.NewKey()
+	k := newGate(b, Config{Key: key})
+	k.SetTarget(f.target())
+	through := func(in core.Inbound) func(netip.AddrPort) (net.Conn, error) {
+		return func(dst netip.AddrPort) (net.Conn, error) {
+			return in.Dial(context.Background(), metadata.SocksaddrFromNetIP(dst))
+		}
+	}
+	return []benchPath{
+		{"direct", through(f.target())},
+		{"gate", func(dst netip.AddrPort) (net.Conn, error) { return socksConnect(g.Addr(), clientAuth, dst) }},
+		{"keyed-gate", through(core.Inbound{Addr: k.Addr(), Key: key})},
+	}
 }
 
 // BenchmarkThroughput: a download through one connection.
@@ -98,7 +114,7 @@ func BenchmarkThroughput(b *testing.B) {
 	sink := sinkServer(b)
 	for _, p := range benchPaths(b) {
 		b.Run(p.name, func(b *testing.B) {
-			c, err := socksConnect(p.addr, p.auth, sink)
+			c, err := p.dial(sink)
 			if err != nil {
 				b.Fatal(err)
 			}
@@ -124,7 +140,7 @@ func BenchmarkConnect(b *testing.B) {
 		b.Run(p.name, func(b *testing.B) {
 			one := make([]byte, 1)
 			for range b.N {
-				c, err := socksConnect(p.addr, p.auth, sink)
+				c, err := p.dial(sink)
 				if err != nil {
 					b.Fatal(err)
 				}
@@ -144,7 +160,7 @@ func BenchmarkRoundTrip(b *testing.B) {
 	sink := sinkServer(b)
 	for _, p := range benchPaths(b) {
 		b.Run(p.name, func(b *testing.B) {
-			c, err := socksConnect(p.addr, p.auth, sink)
+			c, err := p.dial(sink)
 			if err != nil {
 				b.Fatal(err)
 			}

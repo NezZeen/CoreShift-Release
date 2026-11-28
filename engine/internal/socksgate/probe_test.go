@@ -69,7 +69,7 @@ func TestIsGateNotAnotherProgram(t *testing.T) {
 
 // A web page cannot use the probe to reach anything: it gets the bare 204.
 func TestProbeUsesNoCore(t *testing.T) {
-	f := startFakeCore(t, coreAuth)
+	f := startFakeCore(t, coreKey)
 	g := newGate(t, Config{Auth: clientAuth, Open: true, HTTP: true})
 	g.SetTarget(f.target())
 	if code := rawHTTP(t, g, "GET "+ProbePath+" HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"); code != http.StatusNoContent {

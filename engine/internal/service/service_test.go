@@ -365,9 +365,9 @@ func (h *harness) browse(t *testing.T) (stop func()) {
 		})
 	}
 	t.Cleanup(stop)
-	c := &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{
-		Proxy: http.ProxyURL(h.svc.sup.SOCKSAuth().ProxyURL(h.listen)), DisableKeepAlives: true,
-	}}
+	tr := &http.Transport{DisableKeepAlives: true}
+	core.SetProxy(tr, h.svc.proxyURL())
+	c := &http.Client{Timeout: 2 * time.Second, Transport: tr}
 	go func() {
 		defer close(stopped)
 		for {

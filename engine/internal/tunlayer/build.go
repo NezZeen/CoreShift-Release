@@ -44,7 +44,18 @@ func build(o Options) (obj, error) {
 		"server_port": o.Upstream.Port(),
 		"version":     "5",
 	}
-	if o.UpstreamUser != "" {
+	if k := o.UpstreamKey; k.Set() {
+		upstream = obj{
+			"type":        "shadowsocks",
+			"tag":         tagProxy,
+			"server":      o.Upstream.Addr().String(),
+			"server_port": o.Upstream.Port(),
+			"method":      k.Method,
+			"password":    k.Password,
+			// The gate opens no UDP port: datagrams come over TCP.
+			"udp_over_tcp": obj{"enabled": true, "version": 2},
+		}
+	} else if o.UpstreamUser != "" {
 		upstream["username"], upstream["password"] = o.UpstreamUser, o.UpstreamPass
 	}
 	cfg := obj{

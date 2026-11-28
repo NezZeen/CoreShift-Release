@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"coreshift/engine/internal/core"
 )
 
 // fakeOokla stands for speedtest.net: Pick answers with server or pickErr,
@@ -251,8 +253,8 @@ func TestSpeedTestOoklaThroughCore(t *testing.T) {
 		t.Errorf("result = %+v", res)
 	}
 	p, want := f.proxy.Load(), h.svc.proxyURL()
-	if p == nil || p.Scheme != "socks5" || p.Host != h.listen.String() || p.User.Username() == "" || p.User.String() != want.User.String() {
-		t.Errorf("proxy = %v, want the core's inbound with its credentials", p.Redacted())
+	if in, ok := core.InboundOf(p); !ok || in.Addr != h.listen || p.String() != want.String() {
+		t.Errorf("proxy = %v, want the gate with its key", p.Redacted())
 	}
 }
 
