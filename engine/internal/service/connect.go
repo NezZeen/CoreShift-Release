@@ -121,6 +121,13 @@ func (s *Service) connectNode(ctx context.Context, n node.Node, mayKeep bool) er
 	// VPN, and there other apps must not reach the port.
 	pol.OpenInbound = !opts.TUN && !s.cfg.AppOutsideVPN
 	pol.Inbound = s.inbound(opts)
+	// With the TUN layer only it and the service use the port: it takes
+	// their key, and a program scanning the loopback ports finds nothing
+	// there that answers.
+	if opts.TUN {
+		pol.Key = s.key
+	}
+	s.keyed.Store(opts.TUN)
 	if !keepTUN {
 		// The policy is the running connection's already: SetPolicy would
 		// stop the cores, which connectLocked needs for its lookups.
@@ -498,8 +505,7 @@ func (s *Service) tunOptions(ctx context.Context, o Options, direct string, reso
 	opts := tunlayer.Options{
 		StrictRoute:     true,
 		Upstream:        s.cfg.Listen,
-		UpstreamUser:    s.socks.User,
-		UpstreamPass:    s.socks.Pass,
+		UpstreamKey:     s.key,
 		BypassProcesses: slices.Sorted(maps.Values(s.cfg.Binaries)),
 		AppFilter:       o.AppFilter,
 		FilterApps:      o.FilterApps,

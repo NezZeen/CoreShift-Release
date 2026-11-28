@@ -83,7 +83,7 @@ func (s *Service) speedTest(ctx context.Context) (SpeedResult, error) {
 	defer cancel()
 	st := s.Status()
 	res := SpeedResult{VPN: st.State == Connected}
-	// The core's SOCKS inbound, credentials included: never print it.
+	// The gate, its key or credentials included: never print it.
 	var proxy *url.URL
 	if res.VPN {
 		res.Server = st.Node

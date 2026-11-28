@@ -24,7 +24,6 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
-	"fmt"
 	"io"
 	"log"
 	"net"
@@ -34,20 +33,14 @@ import (
 	"time"
 
 	"coreshift/engine/internal/core"
+
+	"github.com/sagernet/sing-shadowsocks/shadowaead_2022"
+	M "github.com/sagernet/sing/common/metadata"
 )
 
-// Target is the core connections are relayed to: its SOCKS5 inbound and
-// the credentials it requires.
-type Target struct {
-	Addr netip.AddrPort
-	Auth core.SOCKSAuth
-	// UDP, when set, takes the core's UDP instead of its SOCKS relay
-	// (core.UDPRelay): the gate's relay seals each datagram for it.
-	UDP *core.UDPRelay
-}
-
-// Valid reports whether there is a core.
-func (t Target) Valid() bool { return t.Addr.IsValid() }
+// Target is the core connections are relayed to: its inbound, Shadowsocks
+// 2022 with its key (core.Key), TCP and UDP.
+type Target = core.Inbound
 
 type Config struct {
 	// Listen is the gate's port.
@@ -77,6 +70,10 @@ type Config struct {
 	// closed on arrival. Zero means DefaultMaxSessions for an open or
 	// guest-accepting gate and no cap for one only its own credentials open.
 	MaxSessions int
+	// Key, when set, makes the port take Shadowsocks 2022 with it (UDP over
+	// TCP too) instead of SOCKS and HTTP (keyed.go): the gate behind the TUN
+	// layer, which no other program is to use or find.
+	Key core.Key
 }
 
 // DefaultMaxSessions is the cap on concurrent client connections: the port
@@ -106,6 +103,8 @@ type Gate struct {
 	// guest, http and openHTTP are Config's Guest, HTTP and OpenHTTP.
 	guest          core.SOCKSAuth
 	http, openHTTP bool
+	// keyed is the Shadowsocks side of a gate with Config.Key.
+	keyed *keyed
 
 	// up and down count the bytes clients sent through the cores and got
 	// back, TCP and UDP payload alike.
@@ -133,8 +132,8 @@ type session struct {
 	client, core net.Conn
 	udp          net.PacketConn
 	gen          uint64 // the target core was dialled for
-	// relay is the target's UDP, when it has one of its own.
-	relay *core.UDPRelay
+	// target is the core dialled, whose key seals what goes there.
+	target Target
 }
 
 func (s *session) close() {
@@ -167,7 +166,12 @@ func Listen(cfg Config) (*Gate, error) {
 	// there. The cap is for the port that others can reach (see
 	// DefaultMaxSessions).
 	g.maxSessions = cfg.MaxSessions
-	if g.maxSessions <= 0 && (g.open || g.guest.Set() || g.openHTTP) {
+	if cfg.Key.Set() {
+		if err := g.listenKeyed(cfg.Key); err != nil {
+			ln.Close()
+			return nil, err
+		}
+	} else if g.maxSessions <= 0 && (g.open || g.guest.Set() || g.openHTTP) {
 		g.maxSessions = DefaultMaxSessions
 	}
 	g.wg.Add(1)
@@ -206,6 +210,9 @@ func (g *Gate) SetTarget(t Target) {
 			delete(g.conns, s)
 		}
 	}
+	if g.keyed != nil {
+		g.keyed.closeSessions()
+	}
 }
 
 // Sessions is the number of client connections open, relayed or not.
@@ -229,6 +236,9 @@ func (g *Gate) Close() error {
 	}
 	clear(g.conns)
 	g.mu.Unlock()
+	if g.keyed != nil {
+		g.keyed.closeSessions()
+	}
 	err := g.ln.Close()
 	g.wg.Wait()
 	return err
@@ -276,7 +286,11 @@ func (g *Gate) serve() {
 		g.mu.Unlock()
 		go func() {
 			defer g.wg.Done()
-			g.handle(s)
+			if g.keyed != nil {
+				g.handleKeyed(s)
+			} else {
+				g.handle(s)
+			}
 			g.mu.Lock()
 			delete(g.conns, s)
 			g.active--
@@ -338,25 +352,61 @@ func (g *Gate) handle(s *session) {
 		return
 	}
 	up := d.up
-	if req.cmd == cmdUDPAssociate {
-		g.associate(s, up, req)
+	switch req.cmd {
+	case cmdUDPAssociate:
+		// UDP goes to the core's inbound sealed, datagram by datagram: the
+		// connection is only the association's lifetime.
+		up.Close()
+		g.associate(s)
+		return
+	case cmdConnect:
+	default:
+		c.Write(reply(repNotSupported, netip.AddrPort{}))
 		return
 	}
-	up.SetDeadline(time.Now().Add(replyTimeout))
-	if _, err := up.Write(req.raw); err != nil {
-		c.Write(reply(repFailure, netip.AddrPort{}))
-		return
-	}
-	rep, err := readReply(up)
+	sealed, err := seal(up, s.target, req.dst)
 	if err != nil {
 		c.Write(reply(repFailure, netip.AddrPort{}))
 		return
 	}
-	if _, err := c.Write(rep.raw); err != nil || rep.code != 0 {
+	// Shadowsocks has no answer to a request: the core reaches the
+	// destination once the first bytes come, and a failure closes the
+	// connection then.
+	if _, err := c.Write(reply(0, netip.AddrPort{})); err != nil {
 		return
 	}
+	relay(c, sealed, &g.up, &g.down)
+}
+
+// seal opens, over up (a connection to t), a connection to dst through t's
+// inbound.
+func seal(up net.Conn, t Target, dst M.Socksaddr) (net.Conn, error) {
+	method, err := shadowaead_2022.NewWithPassword(t.Key.Method, t.Key.Password, nil)
+	if err != nil {
+		return nil, err
+	}
+	up.SetDeadline(time.Now().Add(handshakeTimeout))
+	sc, err := method.DialConn(up, dst)
+	if err != nil {
+		return nil, err
+	}
 	up.SetDeadline(time.Time{})
-	relay(c, up, &g.up, &g.down)
+	return sealedConn{sc, up}, nil
+}
+
+// sealedConn is a connection through a core's inbound that half-closes
+// (relay) the way TCP does: the stream is sealed chunk by chunk, so the
+// end of what one side sends is the end of the TCP stream under it.
+type sealedConn struct {
+	net.Conn
+	tcp net.Conn
+}
+
+func (c sealedConn) CloseWrite() error {
+	if cw, ok := c.tcp.(interface{ CloseWrite() error }); ok {
+		return cw.CloseWrite()
+	}
+	return c.Conn.Close()
 }
 
 var (
@@ -441,8 +491,8 @@ func equal(got []byte, want string) bool {
 	return subtle.ConstantTimeCompare(got, []byte(want)) == 1
 }
 
-// dialCore connects s to the current core, waiting for one during a swap,
-// and authenticates there.
+// dialCore connects s to the current core, waiting for one during a swap;
+// seal then opens the connection to the destination over it.
 func (g *Gate) dialCore(ctx context.Context, s *session) (net.Conn, error) {
 	ctx, cancel := context.WithTimeout(ctx, g.wait)
 	defer cancel()
@@ -461,7 +511,8 @@ func (g *Gate) dialCore(ctx context.Context, s *session) (net.Conn, error) {
 				return nil, errors.New("socksgate: no core is running")
 			}
 		}
-		up, err := dialSOCKS(ctx, t)
+		var d net.Dialer
+		up, err := d.DialContext(ctx, "tcp", t.Addr.String())
 		if err != nil {
 			return nil, err
 		}
@@ -472,50 +523,10 @@ func (g *Gate) dialCore(ctx context.Context, s *session) (net.Conn, error) {
 			up.Close()
 			continue
 		}
-		s.core, s.gen, s.relay = up, gen, t.UDP
+		s.core, s.gen, s.target = up, gen, t
 		g.mu.Unlock()
 		return up, nil
 	}
-}
-
-// dialSOCKS connects to t and gets as far as the request: the greeting and
-// the credentials go in one write.
-func dialSOCKS(ctx context.Context, t Target) (net.Conn, error) {
-	var d net.Dialer
-	up, err := d.DialContext(ctx, "tcp", t.Addr.String())
-	if err != nil {
-		return nil, err
-	}
-	up.SetDeadline(time.Now().Add(handshakeTimeout))
-	var msg []byte
-	want := []byte{5, 0}
-	if t.Auth.Set() {
-		u, p := t.Auth.User, t.Auth.Pass
-		if len(u) > 255 || len(p) > 255 {
-			up.Close()
-			return nil, errors.New("socksgate: credentials too long")
-		}
-		msg = append([]byte{5, 1, 2, 1, byte(len(u))}, u...)
-		msg = append(append(msg, byte(len(p))), p...)
-		want = []byte{5, 2, 1, 0}
-	} else {
-		msg = []byte{5, 1, 0}
-	}
-	if _, err := up.Write(msg); err != nil {
-		up.Close()
-		return nil, err
-	}
-	got := make([]byte, len(want))
-	if _, err := io.ReadFull(up, got); err != nil {
-		up.Close()
-		return nil, fmt.Errorf("socksgate: core handshake: %w", err)
-	}
-	if string(got) != string(want) {
-		up.Close()
-		return nil, fmt.Errorf("socksgate: the core refused the handshake (% x)", got)
-	}
-	up.SetDeadline(time.Time{})
-	return up, nil
 }
 
 // relay copies between the client and the core until both sides are done,

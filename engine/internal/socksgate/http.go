@@ -3,7 +3,6 @@ package socksgate
 import (
 	"bufio"
 	"encoding/base64"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	M "github.com/sagernet/sing/common/metadata"
 )
 
 // The gate's HTTP proxy, on the SOCKS port (Config.HTTP): a client whose
@@ -75,30 +76,23 @@ func (g *Gate) serveHTTP(s *session, core func() (net.Conn, error)) {
 		httpError(c, http.StatusBadRequest, "")
 		return
 	}
-	msg, err := connectRequest(target)
+	dst, err := destination(target)
 	if err != nil {
 		httpError(c, http.StatusBadRequest, "")
 		return
 	}
-	// The core may take a while to start, and then to reach the
-	// destination, as for SOCKS.
+	// The core may take a while to start, as for SOCKS.
 	c.SetDeadline(time.Time{})
-	up, err := core()
+	raw, err := core()
 	if err != nil {
 		httpError(c, http.StatusBadGateway, "")
 		return
 	}
-	up.SetDeadline(time.Now().Add(replyTimeout))
-	if _, err := up.Write(msg); err != nil {
+	up, err := seal(raw, s.target, dst)
+	if err != nil {
 		httpError(c, http.StatusBadGateway, "")
 		return
 	}
-	rep, err := readReply(up)
-	if err != nil || rep.code != 0 {
-		httpError(c, http.StatusBadGateway, "")
-		return
-	}
-	up.SetDeadline(time.Time{})
 	if tunnel {
 		if _, err := c.Write([]byte("HTTP/1.1 200 Connection established\r\n\r\n")); err != nil {
 			return
@@ -162,27 +156,25 @@ func httpTarget(req *http.Request) (target string, tunnel bool, err error) {
 	return net.JoinHostPort(host, port), false, nil
 }
 
-// connectRequest is the SOCKS5 CONNECT to target, host:port: an address
-// as one, a name as a name, for the core to resolve through the server.
-func connectRequest(target string) ([]byte, error) {
+// destination is target, host:port, as the core is asked for it: an
+// address as one, a name as a name, for the core to resolve through the
+// server.
+func destination(target string) (M.Socksaddr, error) {
 	host, port, err := net.SplitHostPort(target)
 	if err != nil {
-		return nil, err
+		return M.Socksaddr{}, err
 	}
 	p, err := strconv.ParseUint(port, 10, 16)
 	if err != nil || p == 0 {
-		return nil, fmt.Errorf("socksgate: bad port %q", port)
+		return M.Socksaddr{}, fmt.Errorf("socksgate: bad port %q", port)
 	}
-	b := []byte{5, 1, 0}
 	if ip, err := netip.ParseAddr(host); err == nil {
-		return appendAddr(b, netip.AddrPortFrom(ip.WithZone(""), uint16(p))), nil
+		return M.SocksaddrFromNetIP(netip.AddrPortFrom(ip.WithZone(""), uint16(p))), nil
 	}
 	if host == "" || len(host) > 255 {
-		return nil, fmt.Errorf("socksgate: bad host %q", host)
+		return M.Socksaddr{}, fmt.Errorf("socksgate: bad host %q", host)
 	}
-	b = append(b, atypDomain, byte(len(host)))
-	b = append(b, host...)
-	return binary.BigEndian.AppendUint16(b, uint16(p)), nil
+	return M.ParseSocksaddrHostPort(host, uint16(p)), nil
 }
 
 // httpError answers with code and no body; extra are header lines.

@@ -1,8 +1,9 @@
 // Package tunlayer builds the configuration of the persistent TUN + DNS layer.
 //
 // The layer is a sing-box instance that owns the TUN interface, answers and
-// hijacks all DNS, and forwards traffic to the SOCKS inbound of whichever core
-// (xray, sing-box, mihomo) is currently active. Swapping cores therefore never
+// hijacks all DNS, and forwards traffic over Shadowsocks 2022, with a key new
+// for each run, to the gate in front of whichever core (xray, sing-box,
+// mihomo) is currently active. Swapping cores therefore never
 // tears down the interface, routes or DNS settings, so nothing leaks mid-swap.
 //
 // Target schema: sing-box 1.12+; validated against 1.14.2 by
@@ -12,6 +13,8 @@ package tunlayer
 import (
 	"encoding/json"
 	"net/netip"
+
+	"coreshift/engine/internal/core"
 )
 
 // OutsideApp is the package name the platform gives a connection of an app
@@ -103,9 +106,11 @@ type Options struct {
 	// on Windows this is what stops DNS leaking to physical adapters (WFP).
 	StrictRoute bool
 
-	// Upstream is the SOCKS5 inbound of the active core, and UpstreamUser
-	// and UpstreamPass the credentials it requires, if any.
+	// Upstream is the gate in front of the active core: Shadowsocks 2022
+	// with UpstreamKey when it is set, else SOCKS5 with UpstreamUser and
+	// UpstreamPass, if any.
 	Upstream     netip.AddrPort
+	UpstreamKey  core.Key
 	UpstreamUser string
 	UpstreamPass string
 	// BypassProcesses are core executables (full paths); their own traffic

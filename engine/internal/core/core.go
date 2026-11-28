@@ -1,9 +1,10 @@
 // Package core renders a node.Node into the configuration of a specific proxy
 // core (xray, sing-box, mihomo) and knows which nodes each core can run.
 //
-// Every core runs the same way: a SOCKS5 inbound on Options.Listen, which the
-// TUN layer forwards to, and a single outbound for the selected node. That is
-// what makes cores interchangeable for auto-swap.
+// Every core runs the same way: a Shadowsocks 2022 inbound on Options.Listen
+// (see Key), which the gate in front of it forwards to, and a single
+// outbound for the selected node. That is what makes cores interchangeable
+// for auto-swap.
 package core
 
 import (
@@ -46,14 +47,12 @@ type Adapter interface {
 
 // Options are the per-run settings shared by every core.
 type Options struct {
-	// Listen is the SOCKS5 inbound the TUN layer forwards to.
+	// Listen is the core's inbound, TCP and UDP: Shadowsocks 2022 with Key
+	// (see Key), which the gate and the engine's own checks connect to.
 	Listen netip.AddrPort
-	// Auth, when set, is required by the inbound.
-	Auth SOCKSAuth
-	// UDPRelay, when set, is where mihomo takes UDP instead of its SOCKS
-	// inbound, which then carries TCP only (see UDPRelay). The other cores
-	// ignore it.
-	UDPRelay *UDPRelay
+	// Key is the inbound's; without one a random key is made, which nobody
+	// then has (a configuration only checked, never run).
+	Key Key
 	// LogLevel is one of debug, info, warn, error, none. Default warn.
 	LogLevel string
 	// ServerAddr, if set, is dialled instead of the node's server. The engine
@@ -66,7 +65,8 @@ type Options struct {
 	Fragment bool
 }
 
-// DefaultListen is where the active core accepts traffic from the TUN layer.
+// DefaultListen is the gate's port: where the TUN layer, or the user's
+// programs without it, send their traffic.
 var DefaultListen = netip.MustParseAddrPort("127.0.0.1:17890")
 
 func (o Options) withDefaults() Options {
@@ -75,6 +75,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.LogLevel == "" {
 		o.LogLevel = "warn"
+	}
+	if !o.Key.Set() {
+		o.Key = NewKey()
 	}
 	return o
 }

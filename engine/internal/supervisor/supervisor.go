@@ -112,9 +112,13 @@ type Config struct {
 	// core (socksgate).
 	Listen netip.AddrPort
 	// Auth is required on Listen; zero means New makes random ones
-	// (SOCKSAuth). The cores themselves require other credentials, made
-	// by New and known to the supervisor alone.
+	// (SOCKSAuth). The cores themselves take a key of their own
+	// (core.Key), made for each start and known to the supervisor alone.
 	Auth core.SOCKSAuth
+	// Key, when set, makes Listen take Shadowsocks 2022 with it instead of
+	// SOCKS (socksgate.Config.Key): the gate behind the TUN layer, which a
+	// program scanning the loopback ports cannot find.
+	Key core.Key
 	// OpenInbound leaves Listen without credentials: without the TUN layer
 	// it is the proxy the user's programs are set to use, and they have
 	// none to give (browsers cannot). The cores keep theirs.

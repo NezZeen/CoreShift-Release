@@ -24,5 +24,6 @@ func (c Config) gateConfig() socksgate.Config {
 	return socksgate.Config{
 		Listen: c.Listen, Auth: c.Auth, Open: c.OpenInbound,
 		Guest: c.Inbound.Guest, HTTP: c.Inbound.HTTP, OpenHTTP: c.Inbound.OpenHTTP,
+		Key: c.Key,
 	}
 }

@@ -58,19 +58,15 @@ func (x xray) Render(n *node.Node, o Options) ([]byte, error) {
 	if level == "" {
 		level = o.LogLevel
 	}
-	socks := obj{"auth": "noauth", "udp": true}
-	if o.Auth.Set() {
-		socks = obj{"auth": "password", "accounts": []any{obj{"user": o.Auth.User, "pass": o.Auth.Pass}}, "udp": true}
-	}
 	cfg := obj{
 		// The access log would record every destination the user visits.
 		"log": obj{"loglevel": level, "access": "none"},
 		"inbounds": []any{obj{
-			"tag":      "socks-in",
+			"tag":      "ss-in",
 			"listen":   o.Listen.Addr().String(),
 			"port":     o.Listen.Port(),
-			"protocol": "socks",
-			"settings": socks,
+			"protocol": "shadowsocks",
+			"settings": obj{"method": o.Key.Method, "password": o.Key.Password, "network": "tcp,udp"},
 		}},
 		"outbounds": []any{out, obj{"tag": "direct", "protocol": "freedom"}},
 	}

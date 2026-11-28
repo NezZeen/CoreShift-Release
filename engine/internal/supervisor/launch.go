@@ -52,19 +52,10 @@ func (s *Supervisor) launchOn(ctx context.Context, k core.Kind, n node.Node, ser
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	// Credentials of its own, new for every start: no client of Listen,
-	// nor any other program, is given them.
-	auth := core.NewSOCKSAuth()
-	o := core.Options{Listen: listen, Auth: auth, LogLevel: s.cfg.LogLevel, ServerAddr: serverAddr, Fragment: s.cfg.Fragment}
-	if k == core.Mihomo && !probe {
-		// mihomo's SOCKS relay would take anyone's UDP (core.UDPRelay);
-		// probes carry none.
-		at, err := freeLoopbackPort()
-		if err != nil {
-			return nil, err
-		}
-		o.UDPRelay = core.NewUDPRelay(at)
-	}
+	// A key of its own, new for every start: no client of Listen, nor any
+	// other program, is given it.
+	key := core.NewKey()
+	o := core.Options{Listen: listen, Key: key, LogLevel: s.cfg.LogLevel, ServerAddr: serverAddr, Fragment: s.cfg.Fragment}
 	cfg, err := a.Render(&n, o)
 	if err != nil {
 		return nil, err
@@ -94,7 +85,7 @@ func (s *Supervisor) launchOn(ctx context.Context, k core.Kind, n node.Node, ser
 		os.Remove(path)
 		return nil, err
 	}
-	p := &process{Process: pr, kind: k, listen: listen, auth: auth, udp: o.UDPRelay, probe: probe, portLost: watch.ch, started: started, config: path}
+	p := &process{Process: pr, kind: k, listen: listen, key: key, probe: probe, portLost: watch.ch, started: started, config: path}
 	// A core that could not open its port is done waiting for: the port
 	// answering then is someone else's.
 	ready := func() bool { return watch.failed() || proc.PortOpen(listen) }

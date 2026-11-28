@@ -247,7 +247,7 @@ func (r *ruleSets) get(ctx context.Context, sets []geoSet, proxy *url.URL) (doma
 // builtin returns the file of the preset set gs. A set missing from disk,
 // damaged there or older than the built-in copy is replaced by the
 // built-in copy; one CoreShift has no copy of is downloaded now, through
-// proxy (the active core's SOCKS inbound, credentials included; nil for
+// proxy (the gate to the active core, key or credentials included; nil for
 // none) and then directly, while ctx lasts. One that cannot be had is left
 // out by the caller, so connecting still works, only without what the set
 // does.

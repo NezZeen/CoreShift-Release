@@ -41,13 +41,12 @@ func (s singBox) Render(n *node.Node, o Options) ([]byte, error) {
 		level = "panic"
 	}
 	in := obj{
-		"type":        "socks",
-		"tag":         "socks-in",
+		"type":        "shadowsocks",
+		"tag":         "ss-in",
 		"listen":      o.Listen.Addr().String(),
 		"listen_port": o.Listen.Port(),
-	}
-	if o.Auth.Set() {
-		in["users"] = []any{obj{"username": o.Auth.User, "password": o.Auth.Pass}}
+		"method":      o.Key.Method,
+		"password":    o.Key.Password,
 	}
 	cfg := obj{
 		"log":      obj{"level": level, "timestamp": true},

@@ -3,8 +3,6 @@ package socksgate
 import (
 	"bytes"
 	"context"
-	"encoding/binary"
-	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -18,55 +16,93 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sagernet/sing-shadowsocks"
+	"github.com/sagernet/sing-shadowsocks/shadowaead_2022"
+	"github.com/sagernet/sing/common/buf"
+	"github.com/sagernet/sing/common/bufio"
 	"github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
+	"github.com/sagernet/sing/common/uot"
 	"github.com/sagernet/sing/protocol/socks"
 
 	"coreshift/engine/internal/core"
 )
 
-// fakeCore is a SOCKS5 server as the cores run one: it requires its
-// credentials, connects CONNECT requests directly, and answers UDP
-// ASSOCIATE with a UDP relay of its own, on a port of its own.
+// fakeCore is a Shadowsocks 2022 inbound as the cores run one, TCP and UDP
+// on one port: it takes what is sealed with its key, connects TCP
+// directly and relays UDP; anything else it closes unanswered.
 type fakeCore struct {
 	ln    net.Listener
-	auth  core.SOCKSAuth
-	conns atomic.Int64 // connections that got past authentication
-	reqs  atomic.Int64 // requests that came after it
+	pc    *net.UDPConn
+	key   core.Key
+	svc   shadowsocks.Service
+	reqs  atomic.Int64 // TCP connections sealed with the key
+	conns atomic.Int64 // reqs, counted the same; kept for the tests' words
 	mu    sync.Mutex
-	open  []net.Conn
+	open  []io.Closer
 }
 
-func startFakeCore(t testing.TB, auth core.SOCKSAuth) *fakeCore {
+func startFakeCore(t testing.TB, key core.Key) *fakeCore {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fakeCore{ln: ln, auth: auth}
+	pc, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.MustParseAddrPort(ln.Addr().String())))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeCore{ln: ln, pc: pc, key: key}
+	f.svc, err = shadowaead_2022.NewServiceWithPassword(key.Method, key.Password, 60, (*fakeHandler)(f), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	go func() {
 		for {
 			c, err := ln.Accept()
 			if err != nil {
 				return
 			}
-			f.mu.Lock()
-			f.open = append(f.open, c)
-			f.mu.Unlock()
-			go f.serve(c)
+			f.track(c)
+			go func() {
+				defer c.Close()
+				f.svc.NewConnection(context.Background(), c, metadata.Metadata{Source: metadata.SocksaddrFromNet(c.RemoteAddr())})
+			}()
+		}
+	}()
+	go func() {
+		src := bufio.NewPacketConn(pc)
+		for {
+			b := buf.NewPacket()
+			n, from, err := pc.ReadFromUDPAddrPort(b.FreeBytes())
+			if err != nil {
+				b.Release()
+				return
+			}
+			b.Truncate(n)
+			if f.svc.NewPacket(context.Background(), src, b, metadata.Metadata{Source: metadata.SocksaddrFromNetIP(from)}) != nil {
+				b.Release()
+			}
 		}
 	}()
 	t.Cleanup(f.stop)
 	return f
 }
 
+func (f *fakeCore) track(c io.Closer) {
+	f.mu.Lock()
+	f.open = append(f.open, c)
+	f.mu.Unlock()
+}
+
 func (f *fakeCore) addr() netip.AddrPort { return netip.MustParseAddrPort(f.ln.Addr().String()) }
 
-func (f *fakeCore) target() Target { return Target{Addr: f.addr(), Auth: f.auth} }
+func (f *fakeCore) target() Target { return Target{Addr: f.addr(), Key: f.key} }
 
 // stop closes the port and every connection, as a core killed.
 func (f *fakeCore) stop() {
 	f.ln.Close()
+	f.pc.Close()
 	f.mu.Lock()
 	for _, c := range f.open {
 		c.Close()
@@ -74,138 +110,74 @@ func (f *fakeCore) stop() {
 	f.mu.Unlock()
 }
 
-func (f *fakeCore) serve(c net.Conn) {
-	defer c.Close()
-	var hdr [2]byte
-	if _, err := io.ReadFull(c, hdr[:]); err != nil || hdr[0] != 5 {
-		return
-	}
-	methods := make([]byte, hdr[1])
-	if _, err := io.ReadFull(c, methods); err != nil {
-		return
-	}
-	if !bytes.Contains(methods, []byte{2}) {
-		c.Write([]byte{5, 0xff})
-		return
-	}
-	c.Write([]byte{5, 2})
-	user, pass, err := readUserPass(c)
-	if err != nil || string(user) != f.auth.User || string(pass) != f.auth.Pass {
-		c.Write([]byte{1, 1})
-		return
-	}
-	c.Write([]byte{1, 0})
+type fakeHandler fakeCore
+
+func (h *fakeHandler) NewConnection(_ context.Context, c net.Conn, md metadata.Metadata) error {
+	f := (*fakeCore)(h)
 	f.conns.Add(1)
-	var req [4]byte
-	if _, err := io.ReadFull(c, req[:]); err != nil {
-		return
-	}
-	dst, err := readAddr(c, req[3])
-	if err != nil {
-		return
-	}
 	f.reqs.Add(1)
-	switch req[1] {
-	case 1: // CONNECT
-		up, err := net.Dial("tcp", dst)
-		if err != nil {
-			c.Write([]byte{5, 5, 0, 1, 0, 0, 0, 0, 0, 0})
-			return
-		}
-		defer up.Close()
-		la := up.LocalAddr().(*net.TCPAddr)
-		reply := append([]byte{5, 0, 0, 1}, la.IP.To4()...)
-		c.Write(binary.BigEndian.AppendUint16(reply, uint16(la.Port)))
-		relay(c, up, new(atomic.Int64), new(atomic.Int64))
-	case 3: // UDP ASSOCIATE
-		pc, err := net.ListenPacket("udp", "127.0.0.1:0")
-		if err != nil {
-			return
-		}
-		defer pc.Close()
-		la := pc.LocalAddr().(*net.UDPAddr)
-		reply := append([]byte{5, 0, 0, 1}, la.IP.To4()...)
-		c.Write(binary.BigEndian.AppendUint16(reply, uint16(la.Port)))
-		go udpRelay(pc)
-		io.Copy(io.Discard, c) // the association lasts while this does
-	default:
-		c.Write([]byte{5, 7, 0, 1, 0, 0, 0, 0, 0, 0})
-	}
-}
-
-func readAddr(r io.Reader, atyp byte) (string, error) {
-	var host string
-	switch atyp {
-	case 1, 4:
-		b := make([]byte, map[byte]int{1: 4, 4: 16}[atyp])
-		if _, err := io.ReadFull(r, b); err != nil {
-			return "", err
-		}
-		host = net.IP(b).String()
-	case 3:
-		var l [1]byte
-		if _, err := io.ReadFull(r, l[:]); err != nil {
-			return "", err
-		}
-		b := make([]byte, l[0])
-		if _, err := io.ReadFull(r, b); err != nil {
-			return "", err
-		}
-		host = string(b)
-	default:
-		return "", errors.New("bad address type")
-	}
-	var p [2]byte
-	if _, err := io.ReadFull(r, p[:]); err != nil {
-		return "", err
-	}
-	return net.JoinHostPort(host, fmt.Sprint(binary.BigEndian.Uint16(p[:]))), nil
-}
-
-// udpRelay sends each datagram to its destination and wraps the answers,
-// for one client: the first that writes.
-func udpRelay(pc net.PacketConn) {
-	var client atomic.Pointer[net.Addr]
-	out, err := net.ListenPacket("udp", "127.0.0.1:0")
+	up, err := net.Dial("tcp", md.Destination.String())
 	if err != nil {
-		return
+		return err
 	}
+	defer up.Close()
+	relay(c, up, new(atomic.Int64), new(atomic.Int64))
+	return nil
+}
+
+// NewPacketConnection sends each datagram to its destination and passes
+// the answers back.
+func (h *fakeHandler) NewPacketConnection(_ context.Context, c N.PacketConn, _ metadata.Metadata) error {
+	f := (*fakeCore)(h)
+	out, err := net.ListenUDP("udp", nil)
+	if err != nil {
+		return err
+	}
+	f.track(out)
+	f.track(c)
 	defer out.Close()
 	go func() {
-		buf := make([]byte, 65536)
+		b := make([]byte, 65536)
 		for {
-			n, from, err := out.ReadFrom(buf)
+			n, from, err := out.ReadFromUDPAddrPort(b)
 			if err != nil {
 				return
 			}
-			ua := from.(*net.UDPAddr)
-			hdr := append([]byte{0, 0, 0, 1}, ua.IP.To4()...)
-			hdr = binary.BigEndian.AppendUint16(hdr, uint16(ua.Port))
-			if c := client.Load(); c != nil {
-				pc.WriteTo(append(hdr, buf[:n]...), *c)
+			pkt := buf.NewPacket()
+			pkt.Resize(128, 0)
+			pkt.Write(b[:n])
+			if c.WritePacket(pkt, metadata.SocksaddrFromNetIP(from)) != nil {
+				return
 			}
 		}
 	}()
-	buf := make([]byte, 65536)
 	for {
-		n, from, err := pc.ReadFrom(buf)
+		pkt := buf.NewPacket()
+		dst, err := c.ReadPacket(pkt)
 		if err != nil {
-			return
+			pkt.Release()
+			return nil
 		}
-		client.Store(&from)
-		r := bytes.NewReader(buf[3:n])
-		var atyp [1]byte
-		r.Read(atyp[:])
-		dst, err := readAddr(r, atyp[0])
-		if err != nil {
-			continue
-		}
-		ua, err := net.ResolveUDPAddr("udp", dst)
-		if err != nil {
-			continue
-		}
-		out.WriteTo(buf[n-r.Len():n], ua)
+		out.WriteToUDPAddrPort(pkt.Bytes(), dst.AddrPort())
+		pkt.Release()
 	}
+}
+
+func (h *fakeHandler) NewError(context.Context, error) {}
+
+// socksAnswer greets the port at addr as a SOCKS5 client does and returns
+// what comes back within half a second, if anything.
+func socksAnswer(addr netip.AddrPort) ([]byte, bool) {
+	c, err := net.DialTimeout("tcp", addr.String(), time.Second)
+	if err != nil {
+		return nil, false
+	}
+	defer c.Close()
+	c.Write([]byte{5, 2, 0, 2})
+	c.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
+	b := make([]byte, 16)
+	n, _ := c.Read(b)
+	return b[:n], n > 0
 }
 
 func newGate(t testing.TB, cfg Config) *Gate {
@@ -228,7 +200,9 @@ func webServer(t testing.TB) *httptest.Server {
 }
 
 func get(proxy *url.URL, target string) error {
-	c := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(proxy), DisableKeepAlives: true}}
+	tr := &http.Transport{DisableKeepAlives: true}
+	core.SetProxy(tr, proxy)
+	c := &http.Client{Timeout: 5 * time.Second, Transport: tr}
 	resp, err := c.Get(target)
 	if err != nil {
 		return err
@@ -243,21 +217,19 @@ func get(proxy *url.URL, target string) error {
 
 var (
 	clientAuth = core.SOCKSAuth{User: "tun", Pass: "client-secret"}
-	coreAuth   = core.SOCKSAuth{User: "core", Pass: "core-secret"}
+	coreKey    = core.NewKey()
 )
 
-// With credentials, as for the TUN layer and on Android, a client without
-// them or with wrong ones gets nowhere, and the core's credentials are
-// the engine's alone.
+// With credentials, as on Android without the VPN, a client without them
+// or with wrong ones gets nowhere.
 func TestCredentialsRequired(t *testing.T) {
 	web := webServer(t)
-	f := startFakeCore(t, coreAuth)
+	f := startFakeCore(t, coreKey)
 	g := newGate(t, Config{Auth: clientAuth})
 	g.SetTarget(f.target())
 	for name, a := range map[string]core.SOCKSAuth{
-		"none":       {},
-		"wrong":      {User: clientAuth.User, Pass: "wrong"},
-		"the core's": coreAuth,
+		"none":  {},
+		"wrong": {User: clientAuth.User, Pass: "wrong"},
 	} {
 		if err := get(a.ProxyURL(g.Addr()), web.URL); err == nil {
 			t.Errorf("%s credentials: let through", name)
@@ -277,7 +249,7 @@ func TestCredentialsRequired(t *testing.T) {
 // open, while the core behind it still requires its credentials.
 func TestOpenGate(t *testing.T) {
 	web := webServer(t)
-	f := startFakeCore(t, coreAuth)
+	f := startFakeCore(t, coreKey)
 	g := newGate(t, Config{Auth: clientAuth, Open: true})
 	g.SetTarget(f.target())
 	if err := get(core.SOCKSAuth{}.ProxyURL(g.Addr()), web.URL); err != nil {
@@ -288,33 +260,86 @@ func TestOpenGate(t *testing.T) {
 		t.Fatalf("with other credentials: %v", err)
 	}
 	if err := get(core.SOCKSAuth{}.ProxyURL(f.addr()), web.URL); err == nil {
-		t.Error("the core itself let in a client without credentials")
+		t.Error("the core itself let in a SOCKS client")
+	}
+}
+
+// With a key, behind the TUN layer, the gate takes Shadowsocks 2022 with it,
+// TCP and UDP, and says nothing to anything else: a program scanning the
+// loopback ports finds no proxy there.
+func TestKeyedGate(t *testing.T) {
+	web := webServer(t)
+	f := startFakeCore(t, coreKey)
+	key := core.NewKey()
+	g := newGate(t, Config{Key: key})
+	g.SetTarget(f.target())
+	in := core.Inbound{Addr: g.Addr(), Key: key}
+	if err := get(in.URL(), web.URL); err != nil {
+		t.Fatalf("with the key: %v", err)
+	}
+	for name, u := range map[string]*url.URL{
+		"another key":        core.Inbound{Addr: g.Addr(), Key: core.NewKey()}.URL(),
+		"the core's":         core.Inbound{Addr: g.Addr(), Key: coreKey}.URL(),
+		"SOCKS":              core.SOCKSAuth{}.ProxyURL(g.Addr()),
+		"SOCKS, credentials": clientAuth.ProxyURL(g.Addr()),
+		"HTTP":               {Scheme: "http", Host: g.Addr().String()},
+	} {
+		if err := get(u, web.URL); err == nil {
+			t.Errorf("%s: let through", name)
+		}
+	}
+	if b, ok := socksAnswer(g.Addr()); ok {
+		t.Errorf("answered a SOCKS greeting: % x", b)
+	}
+	if n := f.reqs.Load(); n != 1 {
+		t.Errorf("the core got %d connections, want the keyed client's only", n)
+	}
+
+	// UDP, as sing-box's Shadowsocks outbound sends it to the gate: over
+	// TCP (UDP over TCP, version 2). The gate opens no UDP port.
+	if c, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(g.Addr())); err == nil {
+		c.Close()
+	} else {
+		t.Logf("the gate's port number is taken for UDP too, by someone: %v", err)
+	}
+	echo := udpEcho(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	tc, err := in.Dial(ctx, metadata.Socksaddr{Fqdn: uot.MagicAddress})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pc, err := (&uot.Client{}).DialConn(tc, false, metadata.SocksaddrFromNetIP(echo))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pc.Close()
+	pc.SetDeadline(time.Now().Add(5 * time.Second))
+	for i := range 3 {
+		msg := fmt.Sprintf("ping %d", i)
+		if _, err := pc.WriteTo([]byte(msg), net.UDPAddrFromAddrPort(echo)); err != nil {
+			t.Fatal(err)
+		}
+		b := make([]byte, 2048)
+		n, _, err := pc.ReadFrom(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(b[:n]); got != "echo:"+msg {
+			t.Fatalf("got %q", got)
+		}
 	}
 }
 
 // UDP goes as the TUN layer sends it: sing's SOCKS client associates
 // through the gate and talks to the relay the core named.
 func TestUDPAssociate(t *testing.T) {
-	echo, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer echo.Close()
-	go func() {
-		buf := make([]byte, 2048)
-		for {
-			n, from, err := echo.ReadFrom(buf)
-			if err != nil {
-				return
-			}
-			echo.WriteTo(append([]byte("echo:"), buf[:n]...), from)
-		}
-	}()
-	f := startFakeCore(t, coreAuth)
+	echo := udpEcho(t)
+	f := startFakeCore(t, coreKey)
 	g := newGate(t, Config{Auth: clientAuth})
 	g.SetTarget(f.target())
 
-	dst := metadata.ParseSocksaddr(echo.LocalAddr().String())
+	dst := metadata.ParseSocksaddr(echo.String())
 	client := socks.NewClient(N.SystemDialer, metadata.ParseSocksaddr(g.Addr().String()), socks.Version5, clientAuth.User, clientAuth.Pass)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -351,19 +376,21 @@ func TestUDPAssociate(t *testing.T) {
 // new core, and one made while no core runs waits for the next.
 func TestSwap(t *testing.T) {
 	web := webServer(t)
-	a, b := startFakeCore(t, coreAuth), startFakeCore(t, core.SOCKSAuth{User: "core2", Pass: "other"})
+	a, b := startFakeCore(t, coreKey), startFakeCore(t, core.NewKey())
 	g := newGate(t, Config{Auth: clientAuth})
 	g.SetTarget(a.target())
 
-	// A connection held open to the first core.
+	// A connection held open through the first core.
 	held, err := net.Dial("tcp", g.Addr().String())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer held.Close()
 	held.Write(append([]byte{5, 1, 2, 1, byte(len(clientAuth.User))}, append([]byte(clientAuth.User), append([]byte{byte(len(clientAuth.Pass))}, clientAuth.Pass...)...)...))
-	reply := make([]byte, 4)
-	if _, err := io.ReadFull(held, reply); err != nil || !bytes.Equal(reply, []byte{5, 2, 1, 0}) {
+	webAt := netip.MustParseAddrPort(strings.TrimPrefix(web.URL, "http://"))
+	held.Write(appendAddr([]byte{5, 1, 0}, webAt))
+	reply := make([]byte, 4+10)
+	if _, err := io.ReadFull(held, reply); err != nil || !bytes.Equal(reply[:6], []byte{5, 2, 1, 0, 5, 0}) {
 		t.Fatalf("handshake %v %x", err, reply)
 	}
 	waitFor(t, "connected to a", func() bool { return a.conns.Load() == 1 })
@@ -404,7 +431,7 @@ func TestNoCore(t *testing.T) {
 func TestPortHeldThroughSwaps(t *testing.T) {
 	g := newGate(t, Config{Auth: clientAuth})
 	for i := range 20 {
-		f := startFakeCore(t, coreAuth)
+		f := startFakeCore(t, coreKey)
 		g.SetTarget(f.target())
 		g.SetTarget(Target{})
 		f.stop()

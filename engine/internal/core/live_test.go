@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -74,7 +73,7 @@ func startCore(t *testing.T, bin string, args []string, dir string) {
 }
 
 // TestSOCKSInboundLive runs each core against a local Shadowsocks server
-// (sing-box) and checks that a download gets through its SOCKS inbound,
+// (sing-box) and checks that a download gets through its keyed inbound,
 // which takes only its credentials. Needs XRAY_BIN, SINGBOX_BIN and
 // MIHOMO_BIN, like TestCoresAcceptConfigs.
 func TestSOCKSInboundLive(t *testing.T) {
@@ -116,7 +115,7 @@ func TestSOCKSInboundLive(t *testing.T) {
 			t.Logf("version %s", v)
 
 			dir := t.TempDir()
-			o := Options{Listen: freePort(t), Auth: NewSOCKSAuth()}
+			o := Options{Listen: freePort(t), Key: NewKey()}
 			cfg, err := a.Render(&n, o)
 			if err != nil {
 				t.Fatal(err)
@@ -127,22 +126,17 @@ func TestSOCKSInboundLive(t *testing.T) {
 			}
 			startCore(t, bin, a.RunArgs(path, dir), dir)
 			waitPort(t, o.Listen)
-			// Without the credentials the inbound refuses.
-			open := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{
-				Proxy: http.ProxyURL(&url.URL{Scheme: "socks5", Host: o.Listen.String()}),
-			}}
-			if resp, err := open.Get(web.URL); err == nil {
-				resp.Body.Close()
-				t.Fatal("the SOCKS inbound let a client in without credentials")
+			// The port says nothing to a SOCKS client: a program scanning
+			// the loopback ports finds no proxy there.
+			if b, ok := socksAnswer(o.Listen); ok {
+				t.Fatalf("the inbound answered a SOCKS greeting: % x", b)
 			}
-			wrong := SOCKSAuth{User: o.Auth.User, Pass: "wrong"}
-			if resp, err := (&http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(wrong.ProxyURL(o.Listen))}}).Get(web.URL); err == nil {
+			// Nor does it take another key.
+			if resp, err := throughInbound(Inbound{Addr: o.Listen, Key: NewKey()}, 5*time.Second).Get(web.URL); err == nil {
 				resp.Body.Close()
-				t.Fatal("the SOCKS inbound took a wrong password")
+				t.Fatal("the inbound took a wrong key")
 			}
-			client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{
-				Proxy: http.ProxyURL(o.Auth.ProxyURL(o.Listen)),
-			}}
+			client := throughInbound(Inbound{Addr: o.Listen, Key: o.Key}, 10*time.Second)
 			resp, err := client.Get(web.URL)
 			if err != nil {
 				t.Fatal(err)
@@ -154,4 +148,26 @@ func TestSOCKSInboundLive(t *testing.T) {
 			}
 		})
 	}
+}
+
+// throughInbound is an HTTP client through in.
+func throughInbound(in Inbound, timeout time.Duration) *http.Client {
+	tr := &http.Transport{}
+	SetProxy(tr, in.URL())
+	return &http.Client{Timeout: timeout, Transport: tr}
+}
+
+// socksAnswer greets the port at addr as a SOCKS5 client does and returns
+// what comes back within a second, if anything.
+func socksAnswer(addr netip.AddrPort) ([]byte, bool) {
+	c, err := net.DialTimeout("tcp", addr.String(), time.Second)
+	if err != nil {
+		return nil, false
+	}
+	defer c.Close()
+	c.Write([]byte{5, 2, 0, 2})
+	c.SetReadDeadline(time.Now().Add(time.Second))
+	b := make([]byte, 16)
+	n, _ := c.Read(b)
+	return b[:n], n > 0
 }

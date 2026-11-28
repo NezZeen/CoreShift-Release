@@ -26,7 +26,7 @@ import (
 
 // TestHysteria2Loopback runs real Hysteria2 servers (sing-box and Xray, each
 // plain and with Salamander) on 127.0.0.1 with a self-signed certificate, and
-// every core as a client of each through its SOCKS inbound: a download must
+// every core as a client of each through its keyed inbound: a download must
 // get through, and a wrong password or certificate pin must not. Needs
 // XRAY_BIN, SINGBOX_BIN and MIHOMO_BIN, like TestCoresAcceptConfigs; the
 // cores whose binary is not set are skipped.
@@ -158,7 +158,7 @@ func TestHysteria2Loopback(t *testing.T) {
 func fetchThrough(t *testing.T, a Adapter, bin string, n node.Node, url string, within time.Duration) error {
 	t.Helper()
 	dir := t.TempDir()
-	o := Options{Listen: freePort(t), Auth: NewSOCKSAuth(), LogLevel: "debug"}
+	o := Options{Listen: freePort(t), Key: NewKey(), LogLevel: "debug"}
 	cfg, err := a.Render(&n, o)
 	if err != nil {
 		t.Fatal(err)
@@ -169,7 +169,7 @@ func fetchThrough(t *testing.T, a Adapter, bin string, n node.Node, url string, 
 	}
 	startCore(t, bin, a.RunArgs(path, dir), dir)
 	waitPort(t, o.Listen)
-	client := &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(o.Auth.ProxyURL(o.Listen))}}
+	client := throughInbound(Inbound{Addr: o.Listen, Key: o.Key}, 3*time.Second)
 	deadline := time.Now().Add(within)
 	for {
 		resp, err := client.Get(url)
