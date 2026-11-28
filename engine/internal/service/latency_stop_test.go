@@ -187,7 +187,9 @@ func TestLatencyStopEndpoint(t *testing.T) {
 // would spoil the other's figures.
 func TestLatencyAndNodeSpeedExclusive(t *testing.T) {
 	h, srv := newStoreAPI(t, func(c *Config) {
-		c.tcpPing = func(context.Context, netip.AddrPort, ping.Bind) (time.Duration, error) { return 30 * time.Millisecond, nil }
+		c.tcpPing = func(context.Context, netip.AddrPort, ping.Bind) (time.Duration, error) {
+			return 30 * time.Millisecond, nil
+		}
 		c.physical = func() (ping.Bind, error) { return ping.Bind{}, nil }
 	})
 	chooseLatencyTest(t, h, srv, store.LatencyPing)
