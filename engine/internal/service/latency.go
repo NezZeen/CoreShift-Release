@@ -649,7 +649,7 @@ func (s *Service) noteServerDown(n node.Node) {
 	}
 	res := NodeLatency{
 		Subscription: sub.ID, Fingerprint: n.Fingerprint(), Method: methodTCP,
-		Error: "the server stopped answering while connected", ErrorCode: codeLatencyTimeout, TestedAt: time.Now(),
+		Error: "the server stopped answering while connected", TestedAt: time.Now(),
 	}
 	if overUDP(&n) {
 		res.Method = methodICMP
@@ -666,7 +666,7 @@ func (s *Service) noteServerDown(n node.Node) {
 	l.results[res.Subscription+"/"+res.Fingerprint] = res
 	l.mu.Unlock()
 	s.hub.publish(Event{Kind: "latency", Subscription: res.Subscription, Fingerprint: res.Fingerprint,
-		Method: res.Method, Error: res.Error, Code: res.ErrorCode, Time: res.TestedAt})
+		Method: res.Method, Error: res.Error, Time: res.TestedAt})
 }
 
 // Latency returns the last test result of a node, if it was tested.
