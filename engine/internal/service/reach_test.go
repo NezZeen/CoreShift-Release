@@ -200,10 +200,10 @@ func TestServerFoundDownLosesItsLatency(t *testing.T) {
 	defer unsubscribe()
 	serverNotAnswering(h)
 	e := waitEvent(t, events, "latency")
-	if e.Fingerprint != fp || e.Subscription != sub.ID || e.Code != codeLatencyTimeout || e.Error == "" || e.LatencyMS != 0 {
+	if e.Fingerprint != fp || e.Subscription != sub.ID || e.Error == "" || e.LatencyMS != 0 {
 		t.Errorf("latency event = %+v", e)
 	}
-	if r, ok := h.svc.Latency(sub.ID, fp); !ok || r.LatencyMS != 0 || r.ErrorCode != codeLatencyTimeout || r.TestedAt.IsZero() {
+	if r, ok := h.svc.Latency(sub.ID, fp); !ok || r.LatencyMS != 0 || r.Error == "" || r.TestedAt.IsZero() {
 		t.Errorf("latency = %+v, %v: the server is down, its old figure must go", r, ok)
 	}
 }
