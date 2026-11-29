@@ -537,29 +537,7 @@ class _NodeRowState extends State<_NodeRow> {
       ),
     );
 
-    if (narrow) {
-      // A phone: swipe right to connect. The row stays where it is; the
-      // swipe only triggers the action. Not while picking: the finger
-      // picks then.
-      body = Padding(
-        padding: const EdgeInsets.symmetric(vertical: 3),
-        child: Dismissible(
-          key: ValueKey('swipe/${widget.sub.id}/${n.fingerprint}/${n.name}'),
-          direction: unusable || picking ? DismissDirection.none : DismissDirection.startToEnd,
-          dismissThresholds: const {DismissDirection.startToEnd: .28},
-          confirmDismiss: (dir) async {
-            s.setPref(serverHintPref, true);
-            if (!s.busy && s.online) {
-              HapticFeedback.selectionClick();
-              connect();
-            }
-            return false;
-          },
-          background: _SwipeBackground(color: okColor, icon: Icons.power_settings_new, label: tr('servers.connect'), alignLeft: true),
-          child: body,
-        ),
-      );
-    }
+    if (narrow) body = Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: body);
 
     Widget tile = MouseRegion(
       cursor: unusable && !picking ? SystemMouseCursors.basic : SystemMouseCursors.click,

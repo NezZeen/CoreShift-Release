@@ -95,7 +95,15 @@ class _Hero extends StatelessWidget {
           ),
           const SizedBox(height: 26),
           Center(
-            child: ConnectButton(state: st.state, enabled: canConnect, onTap: state.toggleConnect, size: size),
+            child: ConnectButton(
+              state: st.state,
+              enabled: canConnect,
+              onTap: state.toggleConnect,
+              size: size,
+              trouble: state.serverUnresponsive,
+              label: _buttonLabel(st),
+              shortcut: !touch,
+            ),
           ),
           const SizedBox(height: 18),
           ConstrainedBox(
@@ -166,9 +174,14 @@ class _StateChip extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            title,
-            style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w600),
+          // A long state («Подключено, но нет связи») or large type takes a
+          // second line rather than running past the chip.
+          Flexible(
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),

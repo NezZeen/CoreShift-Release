@@ -136,11 +136,12 @@ class _LogsPageState extends State<LogsPage> {
     );
     final errLabel = tr('logs.filter.errorsN', {'n': '$_errorCount'});
     final seg = compact
-        ? Row(
-            mainAxisSize: MainAxisSize.min,
+        // Wraps at a large text size instead of running off the screen.
+        ? Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: [
               _Pill(label: tr('logs.filter.all'), on: filter == _Filter.all, onTap: () => setState(() => filter = _Filter.all)),
-              const SizedBox(width: 8),
               _Pill(label: errLabel, on: filter == _Filter.errors, red: true, onTap: () => setState(() => filter = _Filter.errors)),
             ],
           )

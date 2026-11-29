@@ -44,11 +44,20 @@ type fakeCore struct {
 
 func startFakeCore(t testing.TB, key core.Key) *fakeCore {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	// One port for TCP and UDP, as a core has; a port free for TCP may be
+	// one Windows keeps from UDP (its excluded ranges): another is tried.
+	var ln net.Listener
+	var pc *net.UDPConn
+	var err error
+	for range 20 {
+		if ln, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
+			t.Fatal(err)
+		}
+		if pc, err = net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.MustParseAddrPort(ln.Addr().String()))); err == nil {
+			break
+		}
+		ln.Close()
 	}
-	pc, err := net.ListenUDP("udp", net.UDPAddrFromAddrPort(netip.MustParseAddrPort(ln.Addr().String())))
 	if err != nil {
 		t.Fatal(err)
 	}

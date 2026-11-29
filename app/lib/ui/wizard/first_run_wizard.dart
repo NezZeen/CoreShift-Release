@@ -669,13 +669,15 @@ class _FirstRunWizardState extends State<FirstRunWizard> with WidgetsBindingObse
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[Icon(icon, size: 15, color: onTap == null ? p.dim : p.accentInk), const SizedBox(width: 6)],
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12.5,
-                color: onTap == null ? p.dim : p.accentInk,
-                decoration: TextDecoration.underline,
-                decorationColor: p.accentInk.withValues(alpha: .4),
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: onTap == null ? p.dim : p.accentInk,
+                  decoration: TextDecoration.underline,
+                  decorationColor: p.accentInk.withValues(alpha: .4),
+                ),
               ),
             ),
           ],

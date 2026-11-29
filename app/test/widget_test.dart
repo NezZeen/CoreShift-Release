@@ -1185,7 +1185,9 @@ void main() {
     await tester.tap(find.text('Подключение'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
-    const text = 'IPv6-трафик тоже идёт через VPN';
+    // A line of it is seen, the rest is behind the icon.
+    expect(find.text('IPv6-трафик тоже идёт через VPN.'), findsOneWidget);
+    const text = 'IPv6 при подключении не работает вовсе';
     expect(find.textContaining(text), findsNothing);
     final row = find.ancestor(of: find.text('IPv6 через туннель'), matching: find.byType(Row)).first;
     await tester.ensureVisible(row);

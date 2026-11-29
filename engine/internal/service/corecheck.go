@@ -68,7 +68,7 @@ func (s *Service) checkCoreConfigs(ctx context.Context, k core.Kind, bin string,
 		return nil, fmt.Errorf("unknown core %q", k)
 	}
 	version, _ := core.Version(ctx, k, bin)
-	o := core.Options{Auth: core.NewSOCKSAuth(), Version: version}
+	o := core.Options{Key: core.NewKey(), Version: version}
 	if st := s.cfg.Store; st != nil {
 		o.Fragment = st.Settings().Cores.Fragment
 	}

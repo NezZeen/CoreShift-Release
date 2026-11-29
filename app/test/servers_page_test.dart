@@ -58,7 +58,7 @@ void main() {
     return state;
   }
 
-  Finder nav(String label) => find.descendant(of: find.byType(NavigationBar), matching: find.text(label));
+  Finder nav(String label) => find.byTooltip(label);
 
   Future<void> go(WidgetTester tester, String label) async {
     await tester.tap(nav(label));

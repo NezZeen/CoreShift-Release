@@ -159,16 +159,15 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      appTest('a port check is labelled TCP and a ping ping on a computer; a phone shows the number alone', (tester) async {
+      appTest('a port check is labelled TCP and a ping ping; a phone has no tooltip for it', (tester) async {
         // The phone's demo: a port check for most servers, a ping for the UDP protocols.
         final state = await pumpApp(tester, size: size, android: true);
         await tester.runAsync(() => state.testLatency());
         await openServers(tester, isPhone);
         if (isPhone) {
-          // «TCP» on every row was noise, and a phone has no tooltip to say
-          // what it means.
-          expect(find.text('TCP'), findsNothing);
-          expect(find.text('ping'), findsNothing);
+          // The label sits on the row's second line, by the protocol; a
+          // long press picks the row, so no tooltip.
+          expect(find.text('TCP'), findsWidgets);
           expect(find.byTooltip(tcpTip), findsNothing);
         } else {
           expect(find.text('TCP'), findsWidgets);

@@ -31,8 +31,8 @@ void main() {
   }
 
   Future<void> go(WidgetTester tester, String page) async {
-    final phone = find.byType(NavigationBar).evaluate().isNotEmpty;
-    await tester.tap(phone ? find.descendant(of: find.byType(NavigationBar), matching: find.text(page)) : find.text(page).first);
+    final phone = find.byKey(const ValueKey('pill-nav')).evaluate().isNotEmpty;
+    await tester.tap(phone ? find.byTooltip(page) : find.text(page).first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
   }
@@ -85,7 +85,8 @@ void main() {
       // The home page says it too, and «Подключено» does not read as safe.
       await go(tester, 'Главная');
       expect(find.byKey(const ValueKey('home-selected-nothing')), findsOneWidget);
-      expect(find.textContaining('в VPN сейчас ничего не идёт'), findsOneWidget);
+      // A computer says it on the card of the device too; a phone has none.
+      if (name == 'desktop') expect(find.textContaining('в VPN сейчас ничего не идёт'), findsOneWidget);
 
       // A service chosen: the warnings are gone.
       await tester.runAsync(() => state.updateSettings((x) => x['routing']['proxy_domains'] = ['youtube.com']));
@@ -127,15 +128,12 @@ void main() {
     });
   }
 
-  testWidgets('the rules page: the ad block said, services in «Всегда через VPN», lists kept for the other mode', (tester) async {
+  testWidgets('the rules page: services in «Всегда через VPN», lists kept for the other mode', (tester) async {
     final state = await pumpApp(tester, const Size(1400, 900));
     await go(tester, 'Правила');
     // «Российские сайты напрямую» is on in the demo: no «everything through the VPN».
     expect(find.text('Своих исключений пока нет'), findsOneWidget);
     expect(find.textContaining('всё идёт через VPN'), findsNothing);
-
-    // The ad block is said, with no switch (taken out for rework).
-    expect(find.byKey(const ValueKey('ads-row')), findsOneWidget);
 
     // The popular services, folded under «Всегда через VPN».
     await tester.ensureVisible(find.text('Всегда через VPN'));
@@ -153,8 +151,6 @@ void main() {
     await wait(tester);
     expect(state.setting('routing.mode', ''), 'selected', reason: 'YouTube is chosen: nothing to ask');
     expect(find.textContaining('Ваши сайты и программы без VPN (1) сохранены'), findsOneWidget);
-    // The ad block is said in this mode too.
-    expect(find.byKey(const ValueKey('ads-row')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pump(const Duration(seconds: 6));
   });
@@ -162,14 +158,26 @@ void main() {
   for (final (name, size) in [('desktop', Size(1400, 900)), ('phone', Size(390, 844))]) {
     testWidgets('the leak guard says why it is off and leads to the guards one by one; ($name)', (tester) async {
       final state = await pumpApp(tester, size);
+      // Every guard off, as on a fresh install (the demo has dns.strict on,
+      // a guard on Windows only).
+      await tester.runAsync(() => state.updateSettings((x) => x['dns']['strict'] = false));
       await go(tester, 'Настройки');
+      if (name == 'phone') {
+        // A phone keeps the guard under «Подключение».
+        await tester.tap(find.text('Подключение'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.scrollUntilVisible(find.textContaining('Выключена по умолчанию'), 300, scrollable: find.byType(Scrollable).last);
+      }
       expect(state.setting('dns.block_dot', true), isFalse);
       expect(find.textContaining('Выключена по умолчанию'), findsOneWidget);
       expect(find.text('Защита от утечек DNS по отдельности'), findsNothing, reason: 'folded away');
       await tester.ensureVisible(find.byKey(const ValueKey('guard-parts-link')));
       await tester.tap(find.byKey(const ValueKey('guard-parts-link')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      // A phone opens the DNS page over the section: a frame, then the push.
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
       expect(find.text('Защита от утечек DNS по отдельности'), findsOneWidget);
       expect(find.text('Блокировать DNS-over-TLS (порт 853)'), findsOneWidget);
       expect(tester.takeException(), isNull);

@@ -68,6 +68,9 @@ func (l *logFile) Write(p []byte) (int, error) {
 		}
 	}
 	if l.size > 0 && l.size+int64(len(p)) > l.max {
+		// The runtime's copy of the descriptor goes too: on Windows an open
+		// file cannot be renamed.
+		debug.SetCrashOutput(nil, debug.CrashOptions{})
 		l.f.Close()
 		rotateLog(l.path, l.keep)
 		if err := l.open(); err != nil {

@@ -22,9 +22,7 @@ void main() {
     expect(state.subscriptionById(id), isNull);
 
     await state.removeSubscriptionsNow();
-    final listed = [
-      for (final s in await backend.call('GET', '/v1/subscriptions') as List) Subscription.fromJson((s as Map).cast()).id,
-    ];
+    final listed = [for (final s in await backend.call('GET', '/v1/subscriptions') as List) Subscription.fromJson((s as Map).cast()).id];
     expect(listed, isNot(contains(id)));
     // Nothing waits any more: a second quit has nothing to do.
     await state.removeSubscriptionsNow();
