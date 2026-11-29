@@ -24,10 +24,31 @@ class _NodeTable extends StatelessWidget {
     this.onReset,
   });
 
+  /// A sliver: only the rows near the screen are built and laid out. As one
+  /// column, a subscription of a thousand servers laid out every row at
+  /// every change (a ping result, a second of traffic), seconds a frame.
   @override
   Widget build(BuildContext context) {
     final p = context.pal;
-    if (sections.isEmpty) return _NothingFound(reset: resetLabel, onReset: onReset);
+    // A computer's list sits in a panel, as Panel draws it (its border and
+    // its padding of 6); a phone's rows are cards of their own.
+    Widget panel(Widget sliver) => isCompact(context)
+        ? sliver
+        : DecoratedSliver(
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: p.border),
+            ),
+            sliver: SliverPadding(padding: const EdgeInsets.all(7), sliver: sliver),
+          );
+    if (sections.isEmpty) {
+      return panel(
+        SliverToBoxAdapter(
+          child: _NothingFound(reset: resetLabel, onReset: onReset),
+        ),
+      );
+    }
     final headStyle = TextStyle(fontSize: 11, color: p.muted, fontWeight: FontWeight.w600, letterSpacing: .2);
     // The place of each server in its subscription, worked out once for all
     // the rows (looking for it row by row is a walk of the list per row).
@@ -39,50 +60,75 @@ class _NodeTable extends StatelessWidget {
         }
       }
     }
+    // What the list shows, in order: the column headings, then each
+    // section's heading and its rows.
+    final items = <Object?>[null];
+    for (final (i, sec) in sections.indexed) {
+      if (sec.title != null) items.add((sec, i == 0));
+      if (!collapsed.contains(sec.id)) {
+        for (final (sub, n) in sec.rows) {
+          items.add((sub, n, sec));
+        }
+      }
+    }
+    // A row found again by its key after the order changed (a sort, a
+    // result), so it keeps its state rather than being built anew.
+    final at = <Key, int>{};
+    for (final (i, it) in items.indexed) {
+      if (it case (Subscription sub, NodeView n, _Section _)) at[picking.rowKey(sub, n)] = i;
+    }
     // The columns need about 600 points; narrower, the rows become a list.
-    return LayoutBuilder(
+    return SliverLayoutBuilder(
       builder: (context, c) {
-        final narrow = isCompact(context) || c.maxWidth < 720;
-        return Column(
-          children: [
-            _row(
-              narrow: narrow,
-              header: true,
-              number: numbers ? const SizedBox() : null,
-              // A slot for the checkboxes only while servers are picked.
-              radio: picking.active ? const SizedBox() : null,
-              badge: const SizedBox(),
-              name: Text(tr('servers.table.server'), style: headStyle),
-              proto: Text(tr('servers.table.protocol'), style: headStyle),
-              ping: _PingSpeedHeader(state: state, style: headStyle),
-              action: const SizedBox(),
-              tools: const SizedBox(),
-            ),
-            if (!narrow) Divider(height: 1, color: p.border),
-            for (final (i, sec) in sections.indexed) ...[
-              if (sec.title != null)
-                _SectionHeading(
+        final narrow = isCompact(context) || c.crossAxisExtent < 720;
+        return panel(
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              childCount: items.length,
+              findChildIndexCallback: (key) => at[key],
+              (context, i) => switch (items[i]) {
+                (Subscription sub, NodeView n, _Section sec) => _NodeRow(
+                  key: picking.rowKey(sub, n),
+                  state: state,
+                  sub: sub,
+                  node: n,
+                  showSub: sec.showSub,
+                  narrow: narrow,
+                  picking: picking,
+                  numbers: numbers,
+                  position: positions[n] ?? -1,
+                ),
+                (_Section sec, bool first) => _SectionHeading(
+                  key: ValueKey('section/${sec.id}'),
                   section: sec,
-                  first: i == 0,
+                  first: first,
                   folded: collapsed.contains(sec.id),
                   onTap: sec.collapsible ? () => onToggle(sec.id) : null,
                   state: state,
                 ),
-              if (!collapsed.contains(sec.id))
-                for (final (sub, n) in sec.rows)
-                  _NodeRow(
-                    key: picking.rowKey(sub, n),
-                    state: state,
-                    sub: sub,
-                    node: n,
-                    showSub: sec.showSub,
-                    narrow: narrow,
-                    picking: picking,
-                    numbers: numbers,
-                    position: positions[n] ?? -1,
-                  ),
-            ],
-          ],
+                _ => Column(
+                  key: const ValueKey('servers-head'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _row(
+                      narrow: narrow,
+                      header: true,
+                      number: numbers ? const SizedBox() : null,
+                      // A slot for the checkboxes only while servers are picked.
+                      radio: picking.active ? const SizedBox() : null,
+                      badge: const SizedBox(),
+                      name: Text(tr('servers.table.server'), style: headStyle),
+                      proto: Text(tr('servers.table.protocol'), style: headStyle),
+                      ping: _PingSpeedHeader(state: state, style: headStyle),
+                      action: const SizedBox(),
+                      tools: const SizedBox(),
+                    ),
+                    if (!narrow) Divider(height: 1, color: p.border),
+                  ],
+                ),
+              },
+            ),
+          ),
         );
       },
     );
@@ -202,7 +248,7 @@ class _SectionHeading extends StatelessWidget {
   final bool folded;
   final VoidCallback? onTap;
   final AppState state;
-  const _SectionHeading({required this.section, required this.first, required this.folded, required this.onTap, required this.state});
+  const _SectionHeading({super.key, required this.section, required this.first, required this.folded, required this.onTap, required this.state});
 
   @override
   Widget build(BuildContext context) {

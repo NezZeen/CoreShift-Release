@@ -5,7 +5,6 @@ import 'package:coreshift/api/demo_backend.dart';
 import 'package:coreshift/api/models.dart';
 import 'package:coreshift/main.dart';
 import 'package:coreshift/state/app_state.dart';
-import 'package:coreshift/ui/widgets.dart';
 
 import 'support/fixture_backend.dart';
 
@@ -15,6 +14,10 @@ import 'support/fixture_backend.dart';
 /// froze the window at the start of the test: every result redrew every
 /// row, and each row worked its name out anew (seventy patterns compiled
 /// per name), so the results of a few seconds took a minute to draw.
+///
+/// The page built every row, and laid them all out at every change: a
+/// thousand servers made frames of seconds. Only the rows near the screen
+/// are built now, and the budgets of the big lists are a few times tighter.
 ///
 /// The frames are timed in a debug build of the test harness, several times
 /// slower than a release build; the budgets are for that, with room.
@@ -166,7 +169,7 @@ void main() {
         final backend = FixtureBackend(syntheticNodes(count), burst: 25, gap: const Duration(milliseconds: 5));
         final state = await openServers(tester, backend, size: size, light: count.isEven);
         final r = await runLatency(tester, state);
-        expectLoaded(tester, state, backend, r, '$count synthetic $label', slowestMs: 5000, totalMs: 12000);
+        expectLoaded(tester, state, backend, r, '$count synthetic $label', slowestMs: 2000, totalMs: 5000);
         // Whatever the size, the redraws follow the clock, not the results.
         expect(r.notifications, lessThan(count ~/ 4), reason: '$count results made ${r.notifications} redraws');
       });
@@ -176,7 +179,7 @@ void main() {
       final backend = FixtureBackend(syntheticNodes(600, seed: 3), burst: 1, gap: const Duration(milliseconds: 20));
       final state = await openServers(tester, backend, light: true);
       final r = await runLatency(tester, state);
-      expectLoaded(tester, state, backend, r, '600 synthetic one by one', slowestMs: 3000, totalMs: 30000);
+      expectLoaded(tester, state, backend, r, '600 synthetic one by one', slowestMs: 1500, totalMs: 12000);
       // Between the redraws only the rows with a new result are drawn again.
       expect(percentile(r.frames, .95).inMilliseconds, lessThan(400));
     });
@@ -185,7 +188,7 @@ void main() {
       final backend = FixtureBackend(syntheticNodes(1000, seed: 9), burst: 5000, gap: Duration.zero);
       final state = await openServers(tester, backend, prefs: {'server_group': true, 'server_sort': 'ping'});
       final r = await runLatency(tester, state);
-      expectLoaded(tester, state, backend, r, '1000 synthetic grouped', slowestMs: 6000, totalMs: 12000);
+      expectLoaded(tester, state, backend, r, '1000 synthetic grouped', slowestMs: 2000, totalMs: 5000);
       expect(r.notifications, lessThan(6), reason: 'results that came together made ${r.notifications} redraws');
     });
   });
@@ -203,7 +206,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 20));
       final ms = '${20 + (3 * 37) % 700} мс';
       expect(find.textContaining(ms), findsOneWidget);
-      Color? inkOf() => tester.widget<Text>(find.descendant(of: find.byType(Panel), matching: find.textContaining(ms))).textSpan?.style?.color;
+      Color? inkOf() => tester
+          .widget<Text>(find.descendant(of: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_NodeRow'), matching: find.textContaining(ms)))
+          .textSpan
+          ?.style
+          ?.color;
       final lightInk = inkOf();
 
       // The theme changes: the colour of the number follows.

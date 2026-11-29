@@ -65,11 +65,13 @@ void main() {
 
   /// The names in the order the screen shows them, top to bottom.
   List<String> onScreen(WidgetTester tester, List<String> names) {
-    final ys = {for (final n in names) n: tester.getTopLeft(find.text(n).first).dy};
+    final ys = {for (final n in names) n: tester.getTopLeft(find.text(n, skipOffstage: false).first).dy};
     return [...names]..sort((a, b) => ys[a]!.compareTo(ys[b]!));
   }
 
-  Finder rowOf(String name) => find.ancestor(of: find.text(name), matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_NodeRow')).first;
+  Finder rowOf(String name) => find
+      .ancestor(of: find.text(name, skipOffstage: false), matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_NodeRow', skipOffstage: false))
+      .first;
 
   group('sortServers', () {
     const sub = Subscription(id: 's', name: '', displayName: 's', url: '', userAgent: '', info: SubInfo(), format: '', nodes: [], skipped: []);
@@ -182,7 +184,7 @@ void main() {
     await openServers(tester, phone: false);
     final (sub, tokyo) = node(state, 'Tokyo');
     // The rows are 44 px: Tokyo is below the window's edge until scrolled to.
-    await tester.ensureVisible(find.text('Tokyo'));
+    await tester.ensureVisible(find.text('Tokyo', skipOffstage: false));
     await tester.pump();
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
@@ -239,19 +241,19 @@ void main() {
     final (sub, tokyo) = node(state, 'Tokyo');
     final count = state.nodeCount;
 
-    await tester.ensureVisible(find.text('Tokyo'));
+    await tester.ensureVisible(find.text('Tokyo', skipOffstage: false));
     await tester.pump();
     await tester.tap(find.text('Tokyo'), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
     expect(find.text('Подключиться'), findsOneWidget);
     expect(find.text('В избранное'), findsOneWidget);
     expect(find.text('Удалить из подписки'), findsOneWidget);
-    expect(find.text('Проверить пинг'), findsNWidgets(1), reason: 'only the toolbar\'s: the daemon tests no single server');
+    expect(find.text('Проверить пинг', skipOffstage: false), findsNWidgets(1), reason: 'only the toolbar\'s: the daemon tests no single server');
     await tester.tap(find.text('В избранное'));
     await tester.pumpAndSettle();
     expect(state.isFavorite(sub, tokyo), isTrue);
 
-    await tester.ensureVisible(find.text('Tokyo'));
+    await tester.ensureVisible(find.text('Tokyo', skipOffstage: false));
     await tester.pump();
     await tester.tap(find.text('Tokyo'), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
@@ -264,7 +266,8 @@ void main() {
     expect(state.subscriptionById(sub.id)!.hiddenNodes.map((n) => n.fingerprint), [tokyo.fingerprint]);
     expect(state.quickNodes(), isEmpty, reason: 'a removed favourite is out of the quick pick');
     expect(find.text('«Tokyo» удалён из подписки'), findsOneWidget);
-    expect(find.text('Удалено из подписок: 1'), findsOneWidget);
+    // The footer under the list, past the screen's edge.
+    expect(find.text('Удалено из подписок: 1', skipOffstage: false), findsOneWidget);
 
     // «Отменить» on the toast brings it back.
     await tester.tap(find.text('Отменить'));
@@ -274,7 +277,7 @@ void main() {
     expect(find.text('Удалено из подписок: 1'), findsNothing);
 
     // Removed again, it stays removed when the subscription is refreshed.
-    await tester.ensureVisible(find.text('Tokyo'));
+    await tester.ensureVisible(find.text('Tokyo', skipOffstage: false));
     await tester.pump();
     await tester.tap(find.text('Tokyo'), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
@@ -284,11 +287,12 @@ void main() {
     await tester.runAsync(() => state.refreshSubscription(sub.id));
     await tester.pump();
     expect(find.text('Tokyo'), findsNothing);
-    expect(find.text('Удалено из подписок: 1'), findsOneWidget);
+    expect(find.text('Удалено из подписок: 1', skipOffstage: false), findsOneWidget);
 
     // «Показать и вернуть» lists it, and brings it back.
     await tester.pump(const Duration(seconds: 9)); // the toasts go
-    await tester.ensureVisible(find.text('Показать и вернуть'));
+    await tester.ensureVisible(find.text('Показать и вернуть', skipOffstage: false));
+    await tester.pump();
     await tester.tap(find.text('Показать и вернуть'));
     await tester.pumpAndSettle();
     expect(find.text('Удалённые серверы'), findsOneWidget);
@@ -327,6 +331,7 @@ void main() {
         // Rotterdam to the middle of the screen, away from the edges that
         // scroll the list.
         await tester.ensureVisible(rowOf('Rotterdam'));
+        await tester.pump();
         final pos = tester.state<ScrollableState>(find.ancestor(of: rowOf('Rotterdam'), matching: find.byType(Scrollable)).first).position;
         pos.jumpTo(max(0, pos.pixels - 250));
         await tester.pump();
@@ -355,7 +360,8 @@ void main() {
 
       // The bar sits where the toolbar was, above the list: scrolled down,
       // it is scrolled back to.
-      await tester.ensureVisible(find.text('Удалить из подписки'));
+      await tester.ensureVisible(find.text('Удалить из подписки', skipOffstage: false));
+      await tester.pump();
       await tester.tap(find.text('Удалить из подписки'));
       await tester.pump();
       await settle(tester);
@@ -425,7 +431,8 @@ void main() {
     await tester.tap(find.descendant(of: rowOf('Riga'), matching: find.byIcon(Icons.star_outline_rounded)));
     await tester.pump(const Duration(milliseconds: 400));
     expect(state.isFavorite(sub, riga), isTrue);
-    expect(find.text('Избранное'), findsOneWidget);
+    // The heading over the list's top, maybe past the screen's edge.
+    expect(find.text('Избранное', skipOffstage: false), findsOneWidget);
     await tester.ensureVisible(rowOf('Riga'));
     await tester.pump();
     await tester.tap(find.descendant(of: rowOf('Riga'), matching: find.byIcon(Icons.star_rounded)));
@@ -441,11 +448,12 @@ void main() {
 
     await tester.longPress(rowOf('Helsinki'));
     await tester.pump();
-    expect(find.text('Выбрано: 1'), findsOneWidget);
+    // The bar in the toolbar's place, above the list scrolled down.
+    expect(find.text('Выбрано: 1', skipOffstage: false), findsOneWidget);
     // Back: the picking ends, the app stays.
     await tester.binding.handlePopRoute();
     await tester.pump();
-    expect(find.textContaining('Выбрано'), findsNothing);
+    expect(find.textContaining('Выбрано', skipOffstage: false), findsNothing);
     expect(find.text('Helsinki'), findsOneWidget);
     expect(state.prefs['server_hint'], isTrue, reason: 'the hint goes once the picking was used');
     expect(tester.takeException(), isNull);

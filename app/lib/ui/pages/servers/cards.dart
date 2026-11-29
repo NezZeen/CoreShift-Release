@@ -714,17 +714,6 @@ class _SwipeHint extends StatelessWidget {
   }
 }
 
-/// The servers' frame: on a computer one surface panel holding the table, on
-/// a phone nothing, as every server is a card of its own.
-class _ListFrame extends StatelessWidget {
-  final bool compact;
-  final Widget child;
-  const _ListFrame({required this.compact, required this.child});
-
-  @override
-  Widget build(BuildContext context) => compact ? child : Panel(padding: const EdgeInsets.all(6), child: child);
-}
-
 /// Whether a subscription needs the user: its refresh failed, or its term
 /// is over.
 bool subTrouble(Subscription sub) => sub.lastError.isNotEmpty || (sub.info.expire != null && sub.info.expire!.isBefore(DateTime.now()));

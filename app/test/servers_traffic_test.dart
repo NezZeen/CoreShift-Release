@@ -79,10 +79,10 @@ void main() {
     await tester.pump();
     expect(state.serverGroup, isTrue);
     for (final c in ['Нидерланды', 'Германия', 'США', 'Польша', 'Латвия']) {
-      expect(find.text(c), findsOneWidget, reason: c);
+      expect(find.text(c, skipOffstage: false), findsOneWidget, reason: c);
     }
     // The ones without a country in the name or the host come last.
-    expect(find.text('Frankfurt'), findsOneWidget);
+    expect(find.text('Frankfurt', skipOffstage: false), findsOneWidget);
 
     // A heading folds its rows away.
     await tester.tap(find.text('Германия'));
@@ -123,8 +123,9 @@ void main() {
     await tester.tap(navTo('Серверы', phone: false));
     await tester.pump();
     await tester.pump(const Duration(seconds: 30));
+    // Rows on the screen: past its edge they wait unbuilt or offstage.
     final before = [
-      for (final n in ['Rotterdam', 'Frankfurt', 'Tokyo']) tester.getTopLeft(find.text(n)).dy,
+      for (final n in ['Rotterdam', 'Frankfurt', 'Falkenstein']) tester.getTopLeft(find.text(n)).dy,
     ];
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);
@@ -134,12 +135,12 @@ void main() {
     await tester.pump();
     expect(find.text('Подключить'), findsNWidgets(2), reason: 'the selected row and the one under the pointer');
     expect([
-      for (final n in ['Rotterdam', 'Frankfurt', 'Tokyo']) tester.getTopLeft(find.text(n)).dy,
+      for (final n in ['Rotterdam', 'Frankfurt', 'Falkenstein']) tester.getTopLeft(find.text(n)).dy,
     ], before);
-    await mouse.moveTo(tester.getCenter(find.text('Tokyo')));
+    await mouse.moveTo(tester.getCenter(find.text('Falkenstein')));
     await tester.pump();
     expect([
-      for (final n in ['Rotterdam', 'Frankfurt', 'Tokyo']) tester.getTopLeft(find.text(n)).dy,
+      for (final n in ['Rotterdam', 'Frankfurt', 'Falkenstein']) tester.getTopLeft(find.text(n)).dy,
     ], before);
   });
 
@@ -152,17 +153,17 @@ void main() {
 
     // The star moves the server up, to the favourites.
     final (sub, helsinki) = node(state, 'Helsinki');
-    await tester.ensureVisible(find.text('Helsinki'));
+    await tester.ensureVisible(find.text('Helsinki', skipOffstage: false));
     await tester.pump();
     final row = find.ancestor(of: find.text('Helsinki'), matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_NodeRow'));
     await tester.tap(find.descendant(of: row, matching: find.byTooltip('В избранное')));
     await tester.pump(const Duration(milliseconds: 400));
     expect(state.isFavorite(sub, helsinki), isTrue);
-    expect(find.text('Избранное'), findsOneWidget);
-    expect(find.byIcon(Icons.star_rounded), findsWidgets);
+    expect(find.text('Избранное', skipOffstage: false), findsOneWidget);
+    expect(find.byIcon(Icons.star_rounded, skipOffstage: false), findsWidgets);
 
     final (_, stockholm) = node(state, 'Stockholm');
-    await tester.ensureVisible(find.text('Stockholm'));
+    await tester.ensureVisible(find.text('Stockholm', skipOffstage: false));
     await tester.pump();
     await tester.drag(find.text('Stockholm'), const Offset(300, 0));
     // The swipe finishes its slide, then the server connects.
@@ -239,7 +240,8 @@ void main() {
       expect(state.stats.length, 30);
       // One line on the home page; the week's bars behind «Подробнее».
       expect(find.text('Трафик'), findsOneWidget);
-      await tester.ensureVisible(find.text('Подробнее'));
+      await tester.ensureVisible(find.text('Подробнее', skipOffstage: false));
+      await tester.pump();
       await tester.tap(find.text('Подробнее'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
