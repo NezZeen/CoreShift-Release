@@ -48,14 +48,16 @@ void main() {
   }
 
   List<String> onScreen(WidgetTester tester, List<String> names) {
-    final ys = {for (final n in names) n: tester.getTopLeft(find.text(n).first).dy};
+    final ys = {for (final n in names) n: tester.getTopLeft(find.text(n, skipOffstage: false).first).dy};
     return [...names]..sort((a, b) => ys[a]!.compareTo(ys[b]!));
   }
 
-  Finder rowOf(String name) => find.ancestor(of: find.text(name), matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_NodeRow')).first;
+  Finder rowOf(String name) => find
+      .ancestor(of: find.text(name, skipOffstage: false), matching: find.byWidgetPredicate((w) => w.runtimeType.toString() == '_NodeRow', skipOffstage: false))
+      .first;
 
   /// The toolbar's button: «Скорость» on the desktop.
-  Finder speedButton({required bool phone}) => find.widgetWithText(Btn, 'Скорость');
+  Finder speedButton({required bool phone}) => find.widgetWithText(Btn, 'Скорость', skipOffstage: false);
 
   /// Starts the speed test: the desktop's «Скорость», a phone's «Проверить»
   /// and then «Скорость» in its menu.
@@ -187,7 +189,7 @@ void main() {
     final state = await pumpApp(tester);
     await openServers(tester, phone: false);
     // The rows are 44 px: Tokyo is below the window's edge until scrolled to.
-    await tester.ensureVisible(find.text('Tokyo'));
+    await tester.ensureVisible(find.text('Tokyo', skipOffstage: false));
     await tester.pump();
     await tester.tap(find.text('Tokyo'), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
@@ -207,7 +209,7 @@ void main() {
     await tester.pump();
     await tester.tap(speedButton(phone: false));
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.ensureVisible(find.text('Tokyo'));
+    await tester.ensureVisible(find.text('Tokyo', skipOffstage: false));
     await tester.pump();
     await tester.tap(find.text('Tokyo'), buttons: kSecondaryButton);
     await tester.pumpAndSettle();
@@ -277,8 +279,9 @@ void main() {
     await tester.pump();
     await tester.longPress(rowOf('Helsinki'));
     await tester.pump();
-    expect(find.text('Выбрано: 1'), findsOneWidget);
-    await tester.ensureVisible(find.byTooltip('Проверить скорость скачивания выбранных серверов'));
+    // The bar in the toolbar's place, above the list scrolled down.
+    expect(find.text('Выбрано: 1', skipOffstage: false), findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('Проверить скорость скачивания выбранных серверов', skipOffstage: false));
     await tester.pump();
     await tester.tap(find.byTooltip('Проверить скорость скачивания выбранных серверов'));
     await tester.pumpAndSettle();
@@ -379,7 +382,8 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(find.text('Проверка скорости'), findsOneWidget);
-      await tester.ensureVisible(find.text('Проверка скорости'));
+      await tester.ensureVisible(find.text('Проверка скорости', skipOffstage: false));
+      await tester.pump();
       expect(state.speedVolumeMB, 10);
       expect(find.text('5 МБ'), findsOneWidget);
       expect(find.text('10 МБ'), findsOneWidget);

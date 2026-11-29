@@ -57,9 +57,10 @@ void main() {
   }
 
   /// The number shown before a server's row, found by the server itself.
-  Finder numberOf(Subscription sub, NodeView n) => find.byKey(ValueKey('server-number/${sub.id}/${n.fingerprint}'));
+  Finder numberOf(Subscription sub, NodeView n) => find.byKey(ValueKey('server-number/${sub.id}/${n.fingerprint}'), skipOffstage: false);
 
-  Finder allNumbers() => find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('server-number/'));
+  Finder allNumbers() =>
+      find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('server-number/'), skipOffstage: false);
 
   /// A phone's sort chip opens the sort menu, which holds the switch «Номера».
   Future<void> openSortMenu(WidgetTester tester) => tap(tester, find.byTooltip('Порядок серверов'));
@@ -125,7 +126,8 @@ void main() {
 
         // One subscription's servers: each keeps its place in it.
         final sub = state.subscriptions.first;
-        await tap(tester, find.text(sub.displayName).first);
+        // Its card, above the list: scrolled past, it is off the screen.
+        await tap(tester, find.text(sub.displayName, skipOffstage: false).first);
         for (final (i, n) in sub.nodes.indexed) {
           expect(tester.widget<Text>(numberOf(sub, n)).data, '${i + 1}', reason: '${n.name} keeps its place');
         }

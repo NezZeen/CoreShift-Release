@@ -38,6 +38,12 @@ class _Picking extends ChangeNotifier {
 
   GlobalKey rowKey(Subscription sub, NodeView n) => _keys.putIfAbsent(_rowId(sub, n), GlobalKey.new);
 
+  /// How many rows the list shows, and where [n] is among them (-1: not
+  /// shown). Only the rows near the screen are built: the list scrolls to
+  /// a far one by its place.
+  int get count => _rows.length;
+  int indexOf(Subscription sub, NodeView n) => _rows.indexWhere((r) => r.$1.id == sub.id && r.$2.fingerprint == n.fingerprint);
+
   bool isPicked(Subscription sub, NodeView n) => picked.contains(keyOf(sub, n));
 
   /// The connection runs on it: it stays.

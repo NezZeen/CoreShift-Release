@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 
 import '../../api/models.dart';
@@ -112,6 +113,7 @@ class _ServersPageState extends State<ServersPage> {
     HardwareKeyboard.instance.removeHandler(_picking.onKey);
     _picking.dispose();
     _search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -141,11 +143,28 @@ class _ServersPageState extends State<ServersPage> {
       setState(() => collapsed.removeAll(homes));
       s.setPref('servers_folded', collapsed.toList());
     }
+    _scrollTo(sub, n);
+  }
+
+  /// The page's scroll.
+  final _scroll = ScrollController();
+
+  /// Scrolls to the row of [n]. Only the rows near the screen are built: one
+  /// far from it is first come near by its place among the rows, then
+  /// brought into view.
+  void _scrollTo(Subscription sub, NodeView n, [int tries = 6]) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final row = _picking.rowKey(sub, n).currentContext;
       if (row != null && row.mounted) {
         Scrollable.ensureVisible(row, alignment: .35, duration: const Duration(milliseconds: 300), curve: Curves.easeOutCubic);
+        return;
       }
+      final i = _picking.indexOf(sub, n);
+      if (tries == 0 || i < 0 || !_scroll.hasClients) return;
+      final pos = _scroll.position;
+      pos.jumpTo((pos.maxScrollExtent * i / max(1, _picking.count - 1)).clamp(pos.minScrollExtent, pos.maxScrollExtent));
+      _scrollTo(sub, n, tries - 1);
     });
   }
 
@@ -320,106 +339,155 @@ class _ServersPageState extends State<ServersPage> {
     required List<_Section> sections,
     required int hidden,
   }) {
+    final header = PageHeader(
+      tr('servers.title'),
+      subtitle: tr(touchScreen ? 'servers.subtitle.touch' : 'servers.subtitle'),
+      actions: [
+        if (subs.any((x) => !x.isLocal))
+          Btn(
+            label: compact ? null : tr('servers.refresh_all'),
+            icon: Icons.refresh,
+            tooltip: compact ? tr('servers.refresh_subs') : null,
+            loading: s.refreshing.isNotEmpty,
+            onPressed: s.refreshAll,
+          ),
+        // Without subscriptions the page's own button is the one.
+        if (subs.isNotEmpty)
+          if (compact)
+            _RoundAdd(onTap: () => showAddSubscription(context, s))
+          else
+            Btn(label: tr('servers.add'), icon: Icons.add, kind: BtnKind.primary, onPressed: () => showAddSubscription(context, s)),
+      ],
+    );
     // The servers are dragged by a mouse too, not only wheeled or scrolled
-    // by the bar.
+    // by the bar. The page is PageFrame made of slivers: only the rows on
+    // the screen, and some past its edges, are built and laid out.
     return ScrollConfiguration(
       behavior: const DragScrollBehavior(),
-      child: PageFrame(
-        children: [
-          PageHeader(
-            tr('servers.title'),
-            subtitle: tr(touchScreen ? 'servers.subtitle.touch' : 'servers.subtitle'),
-            actions: [
-              if (subs.any((x) => !x.isLocal))
-                Btn(
-                  label: compact ? null : tr('servers.refresh_all'),
-                  icon: Icons.refresh,
-                  tooltip: compact ? tr('servers.refresh_subs') : null,
-                  loading: s.refreshing.isNotEmpty,
-                  onPressed: s.refreshAll,
-                ),
-              // Without subscriptions the page's own button is the one.
-              if (subs.isNotEmpty)
-                if (compact)
-                  _RoundAdd(onTap: () => showAddSubscription(context, s))
-                else
-                  Btn(label: tr('servers.add'), icon: Icons.add, kind: BtnKind.primary, onPressed: () => showAddSubscription(context, s)),
-            ],
-          ),
-          if (subs.isEmpty)
-            _EmptySubs(onAdd: () => showAddSubscription(context, s))
-          else
-            LayoutBuilder(
+      child: Scrollbar(
+        controller: _scroll,
+        child: CustomScrollView(
+          controller: _scroll,
+          // Rows built past the screen's edges, ready when scrolled to or
+          // passed by a drag that picks; of a list of hundreds, only those
+          // around what is shown.
+          scrollCacheExtent: const ScrollCacheExtent.pixels(1500),
+          slivers: [
+            SliverLayoutBuilder(
               builder: (context, c) {
-                Widget card(Subscription sub) =>
-                    _SubCard(state: s, sub: sub, selected: subFilter == sub.id, onTap: () => setState(() => subFilter = subFilter == sub.id ? null : sub.id));
-                final list = _serverList(context, compact: compact, search: search, chips: chips, ping: ping, rows: rows, sections: sections, hidden: hidden);
-                // A wide window: the subscriptions as a column beside the
-                // servers, like folders beside their files.
-                if (!compact && c.maxWidth >= 940) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(
-                        width: 330,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final (i, sub) in subs.indexed) ...[if (i > 0) const SizedBox(height: 12), card(sub)],
-                            if (subs.length > 1) ...[
-                              const SizedBox(height: 10),
-                              Text(
-                                subFilter == null ? tr('servers.hint.filter') : tr('servers.hint.filter_off'),
-                                style: TextStyle(fontSize: 11.5, color: context.pal.dim),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 20),
-                      Expanded(child: list),
-                    ],
-                  );
-                }
-                // A phone: the subscriptions side by side, swiped through,
-                // so the servers start high on the screen.
-                if (compact) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (subs.length == 1)
-                        card(subs.single)
+                // As PageFrame: its padding, and at most 1180 points wide in
+                // the middle.
+                final pad = compact ? const EdgeInsets.fromLTRB(16, 16, 16, 28) : const EdgeInsets.fromLTRB(32, 28, 32, 40);
+                final side = max(0.0, (c.crossAxisExtent - pad.horizontal - 1180) / 2);
+                final width = c.crossAxisExtent - pad.horizontal - 2 * side;
+                return SliverPadding(
+                  padding: pad.add(EdgeInsets.symmetric(horizontal: side)) as EdgeInsets,
+                  sliver: SliverMainAxisGroup(
+                    slivers: [
+                      SliverToBoxAdapter(child: header),
+                      if (subs.isEmpty)
+                        SliverToBoxAdapter(child: _EmptySubs(onAdd: () => showAddSubscription(context, s)))
                       else
-                        _SubCarousel(
-                          // The ones in trouble first: one out of sight
-                          // past the edge would go unnoticed.
-                          subs: [...subs.where(subTrouble), ...subs.where((x) => !subTrouble(x))],
-                          width: min(300, c.maxWidth - 44),
-                          card: card,
+                        _subsAndServers(
+                          context,
+                          width: width,
+                          compact: compact,
+                          subs: subs,
+                          list: _serverList(
+                            context,
+                            compact: compact,
+                            search: search,
+                            chips: chips,
+                            ping: ping,
+                            rows: rows,
+                            sections: sections,
+                            hidden: hidden,
+                          ),
                         ),
-                      const SizedBox(height: 14),
-                      list,
                     ],
-                  );
-                }
-                final cols = (c.maxWidth / 272).floor().clamp(1, 4);
-                final w = (c.maxWidth - 12 * (cols - 1)) / cols;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [for (final sub in subs) SizedBox(width: w, child: card(sub))],
-                    ),
-                    const SizedBox(height: 18),
-                    list,
-                  ],
+                  ),
                 );
               },
             ),
-        ],
+          ],
+        ),
       ),
+    );
+  }
+
+  /// The subscriptions' cards and, beside them or above them, the servers
+  /// ([list], a sliver).
+  Widget _subsAndServers(BuildContext context, {required double width, required bool compact, required List<Subscription> subs, required Widget list}) {
+    Widget card(Subscription sub) =>
+        _SubCard(state: s, sub: sub, selected: subFilter == sub.id, onTap: () => setState(() => subFilter = subFilter == sub.id ? null : sub.id));
+    // A wide window: the subscriptions as a column beside the servers, like
+    // folders beside their files.
+    if (!compact && width >= 940) {
+      return SliverCrossAxisGroup(
+        slivers: [
+          SliverConstrainedCrossAxis(
+            maxExtent: 330,
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, sub) in subs.indexed) ...[if (i > 0) const SizedBox(height: 12), card(sub)],
+                  if (subs.length > 1) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      subFilter == null ? tr('servers.hint.filter') : tr('servers.hint.filter_off'),
+                      style: TextStyle(fontSize: 11.5, color: context.pal.dim),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SliverConstrainedCrossAxis(maxExtent: 20, sliver: SliverToBoxAdapter(child: SizedBox.shrink())),
+          SliverCrossAxisExpanded(flex: 1, sliver: list),
+        ],
+      );
+    }
+    final Widget top;
+    if (compact) {
+      // A phone: the subscriptions side by side, swiped through, so the
+      // servers start high on the screen.
+      top = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (subs.length == 1)
+            card(subs.single)
+          else
+            _SubCarousel(
+              // The ones in trouble first: one out of sight past the edge
+              // would go unnoticed.
+              subs: [...subs.where(subTrouble), ...subs.where((x) => !subTrouble(x))],
+              width: min(300, width - 44),
+              card: card,
+            ),
+          const SizedBox(height: 14),
+        ],
+      );
+    } else {
+      final cols = (width / 272).floor().clamp(1, 4);
+      final w = (width - 12 * (cols - 1)) / cols;
+      top = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [for (final sub in subs) SizedBox(width: w, child: card(sub))],
+          ),
+          const SizedBox(height: 18),
+        ],
+      );
+    }
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(child: top),
+        list,
+      ],
     );
   }
 
@@ -554,57 +622,67 @@ class _ServersPageState extends State<ServersPage> {
         },
       );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // While servers are picked their bar takes the toolbar's place, at
-        // its height: the rows under the finger must not move.
-        Stack(
-          children: [
-            Visibility(visible: !_picking.active, maintainSize: true, maintainAnimation: true, maintainState: true, child: toolbar),
-            if (_picking.active)
-              Positioned.fill(
-                child: _PickBar(picking: _picking, compact: compact),
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // While servers are picked their bar takes the toolbar's place,
+              // at its height: the rows under the finger must not move.
+              Stack(
+                children: [
+                  Visibility(visible: !_picking.active, maintainSize: true, maintainAnimation: true, maintainState: true, child: toolbar),
+                  if (_picking.active)
+                    Positioned.fill(
+                      child: _PickBar(picking: _picking, compact: compact),
+                    ),
+                ],
               ),
-          ],
+              if (testing) ...[const SizedBox(height: 10), _SpeedBar(state: s)],
+              if (compact && rows.isNotEmpty && _hintOnce()) _SwipeHint(onClose: () => s.setPref(serverHintPref, true)),
+              // Kept while picking, only idle: gone, it would move the rows
+              // under the finger.
+              if (current != null) ...[
+                const SizedBox(height: 12),
+                IgnorePointer(
+                  ignoring: _picking.active,
+                  child: _CurrentBar(
+                    state: s,
+                    sub: current.$1,
+                    node: current.$2,
+                    showSub: s.subscriptions.length > 1,
+                    onShow: () => _reveal(current.$1, current.$2),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+            ],
+          ),
         ),
-        if (testing) ...[const SizedBox(height: 10), _SpeedBar(state: s)],
-        if (compact && rows.isNotEmpty && _hintOnce()) _SwipeHint(onClose: () => s.setPref(serverHintPref, true)),
-        // Kept while picking, only idle: gone, it would move the rows under
-        // the finger.
-        if (current != null) ...[
-          const SizedBox(height: 12),
-          IgnorePointer(
-            ignoring: _picking.active,
-            child: _CurrentBar(state: s, sub: current.$1, node: current.$2, showSub: s.subscriptions.length > 1, onShow: () => _reveal(current.$1, current.$2)),
-          ),
-        ],
-        const SizedBox(height: 12),
-        // Its own layer: the spinner of the ping button, the toasts or a hover
-        // elsewhere redraw the toolbar, not the hundreds of rows.
-        RepaintBoundary(
-          child: _ListFrame(
-            compact: compact,
-            child: _NodeTable(
-              state: s,
-              sections: sections,
-              // A search shows what it found, folded or not.
-              collapsed: query.isEmpty ? collapsed : const {},
-              onToggle: _toggle,
-              picking: _picking,
-              // A server's place in its subscription. Where several
-              // subscriptions make one list, sorted or by country, the
-              // numbers repeated («1» at two servers) and read as a rank.
-              numbers: s.subscriptions.length == 1 || subFilter != null || (s.serverSort == 'sub' && !s.serverGroup),
-              resetLabel: query.isNotEmpty ? tr('servers.search.reset') : tr('servers.filter.reset'),
-              onReset: query.isNotEmpty ? _clearSearch : (subFilter != null ? () => setState(() => subFilter = null) : null),
-            ),
-          ),
+        // Each row is a layer of its own (the list's): the spinner of the
+        // ping button, the toasts or a hover elsewhere redraw the toolbar,
+        // not the rows.
+        _NodeTable(
+          state: s,
+          sections: sections,
+          // A search shows what it found, folded or not.
+          collapsed: query.isEmpty ? collapsed : const {},
+          onToggle: _toggle,
+          picking: _picking,
+          // A server's place in its subscription. Where several
+          // subscriptions make one list, sorted or by country, the numbers
+          // repeated («1» at two servers) and read as a rank.
+          numbers: s.subscriptions.length == 1 || subFilter != null || (s.serverSort == 'sub' && !s.serverGroup),
+          resetLabel: query.isNotEmpty ? tr('servers.search.reset') : tr('servers.filter.reset'),
+          onReset: query.isNotEmpty ? _clearSearch : (subFilter != null ? () => setState(() => subFilter = null) : null),
         ),
         if (hidden > 0)
-          _HiddenFooter(
-            count: hidden,
-            onShow: () => showHiddenServers(context, s, scope: subFilter),
+          SliverToBoxAdapter(
+            child: _HiddenFooter(
+              count: hidden,
+              onShow: () => showHiddenServers(context, s, scope: subFilter),
+            ),
           ),
       ],
     );
