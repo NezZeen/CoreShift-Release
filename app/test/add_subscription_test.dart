@@ -41,7 +41,7 @@ void main() {
     state.latencyAutoTested = true;
     await tester.pumpWidget(CoreShiftApp(state: state));
     await tester.pump();
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Серверы')));
+    await tester.tap(find.byTooltip('Серверы'));
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.add).first);
     await tester.pumpAndSettle();

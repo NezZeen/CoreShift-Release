@@ -193,7 +193,7 @@ void main() {
     debugTouchScreen = true;
     addTearDown(() => debugTouchScreen = null);
     await pump(tester, const Size(800, 1280), lang: Lang.en);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byKey(const ValueKey('pill-nav')), findsOneWidget);
     expect(find.text('Click to connect'), findsNothing);
     await finish(tester);
   });

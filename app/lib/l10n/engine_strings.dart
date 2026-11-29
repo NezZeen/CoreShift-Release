@@ -89,7 +89,8 @@ const engineRu = <String, String>{
   'core.health_failed': 'проверка связи не прошла {n} {n|раз|раза|раз} подряд: {err}',
   'core.deaf': 'ядро перестало принимать соединения; последняя проверка: {err}',
   'core.reality_next': 'если сервер на Xray 26.9 или новее, REALITY он пускает только через ядро Xray, а {core} так не умеет: CoreShift переходит на Xray',
-  'core.reality_off': 'если сервер на Xray 26.9 или новее, REALITY он пускает только через ядро Xray, а {core} так не умеет: включите Xray в «Ядрах» и поставьте его первым',
+  'core.reality_off':
+      'если сервер на Xray 26.9 или новее, REALITY он пускает только через ядро Xray, а {core} так не умеет: включите Xray в «Ядрах» и поставьте его первым',
   'cores.update_refused': '{core} {version} не принял конфигурацию ваших серверов, оставлена прежняя версия: {err}',
   'reach.server_up': 'сервер {addr} отвечает напрямую, но соединение через него не проходит',
   'reach.offline': 'не отвечают ни сервер, ни известные узлы: {errs}',
@@ -350,7 +351,8 @@ const engineEn = <String, String>{
   'core.health_failed': 'the connection check failed {n} {n|time|times} in a row: {err}',
   'core.deaf': 'the core stopped taking connections; last check: {err}',
   'core.reality_next': 'if the server runs Xray 26.9 or later, it lets REALITY in through the Xray core only, and {core} cannot: CoreShift moves to Xray',
-  'core.reality_off': 'if the server runs Xray 26.9 or later, it lets REALITY in through the Xray core only, and {core} cannot: turn Xray on in «Cores» and put it first',
+  'core.reality_off':
+      'if the server runs Xray 26.9 or later, it lets REALITY in through the Xray core only, and {core} cannot: turn Xray on in «Cores» and put it first',
   'cores.update_refused': '{core} {version} refused the config of your servers; the previous version was kept: {err}',
   'reach.server_up': 'server {addr} answers directly, but nothing gets through it',
   'reach.offline': 'neither the server nor well-known hosts answer: {errs}',

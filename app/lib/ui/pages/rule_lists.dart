@@ -247,7 +247,10 @@ class _RuleListPanelState extends State<RuleListPanel> {
               child: TextField(
                 controller: _add,
                 onSubmitted: (_) => _addEntries(),
-                onChanged: (_) => setState(() => _error = null),
+                onChanged: (_) => setState(() {
+                  _error = null;
+                  _note = null;
+                }),
                 style: const TextStyle(fontSize: 14, fontFamily: monoFont, fontFamilyFallback: monoFallback),
                 decoration: InputDecoration(hintText: widget.hint),
               ),
@@ -267,10 +270,23 @@ class _RuleListPanelState extends State<RuleListPanel> {
             ),
           ],
         ),
+        if (_note != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _note!,
+              key: const ValueKey('list-taken'),
+              style: TextStyle(color: p.ink(okColor), fontSize: 12),
+            ),
+          ),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(_error!, style: const TextStyle(color: errColor, fontSize: 12)),
+            child: Text(
+              _error!,
+              key: const ValueKey('list-error'),
+              style: const TextStyle(color: errColor, fontSize: 12),
+            ),
           ),
         if (widget.quick) ...[
           const SizedBox(height: 12),
@@ -294,9 +310,12 @@ class _RuleListPanelState extends State<RuleListPanel> {
                       children: [
                         Icon(_svcOn(sp) ? Icons.check : Icons.add, size: 14, color: _svcOn(sp) ? p.text : p.muted),
                         const SizedBox(width: 5),
-                        Text(
-                          sp.label,
-                          style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: _svcOn(sp) ? p.text : p.muted),
+                        Flexible(
+                          child: Text(
+                            sp.label,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: _svcOn(sp) ? p.text : p.muted),
+                          ),
                         ),
                       ],
                     ),
@@ -314,9 +333,19 @@ class _RuleListPanelState extends State<RuleListPanel> {
             ),
           )
         else ...[
-          // Names in other scripts are kept in punycode, shown as typed.
-          for (final d in domains) row(domainToUnicode(d), () => _save(domains.where((x) => x != d).toList(), ips)),
-          for (final a in ips) row(a, () => _save(domains, ips.where((x) => x != a).toList()), ip: true),
+          // Names in other scripts are kept in punycode, shown as typed. A
+          // list pasted from elsewhere can hold thousands: the first are shown.
+          for (final d in domains.take(_shown)) row(domainToUnicode(d), () => _save(domains.where((x) => x != d).toList(), ips)),
+          for (final a in ips.take(max(0, _shown - domains.length))) row(a, () => _save(domains, ips.where((x) => x != a).toList()), ip: true),
+          if (domains.length + ips.length > _shown)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const ValueKey('list-more'),
+                onPressed: () => setState(() => _shown += 500),
+                child: Text(tr('rules.list.more', {'n': min(domains.length + ips.length - _shown, 500), 'all': domains.length + ips.length - _shown})),
+              ),
+            ),
         ],
       ],
     );

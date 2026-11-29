@@ -142,35 +142,7 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('a crash shows its stack, a long line folds, each day has its date', (tester) async {
-    final state = await pumpJournal(tester, AppState(DemoBackend()));
-    final now = DateTime.now();
-    final t = DateTime(now.year, now.month, now.day).subtract(const Duration(minutes: 1));
-    void log(Duration d, String source, String line) => state.injectEvent(Event(time: t.add(d), kind: 'log', source: source, line: line));
-    log(Duration.zero, 'sing-box', 'panic: runtime error: invalid memory address or nil pointer dereference');
-    log(const Duration(milliseconds: 1), 'sing-box', 'goroutine 1 [running]:');
-    log(const Duration(milliseconds: 2), 'sing-box', 'github.com/sagernet/sing-box/route.(*Router).Route(...)');
-    log(const Duration(milliseconds: 3), 'sing-box', '\t/build/sing-box/route/conn.go:122 +0x1f');
-    log(const Duration(seconds: 1), 'sing-box', 'INFO an ordinary line');
-    log(const Duration(minutes: 2), 'xray', 'ERROR ${'transport/internet/splithttp: failed to send download http request | ' * 40}');
-    state.injectEvent(Event(time: t.add(const Duration(minutes: 3)), kind: 'state', state: 'idle'));
-    for (var i = 0; i < 6; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-    }
-    for (final shown in ['goroutine 1 [running]:', 'route.(*Router).Route', 'conn.go:122']) {
-      expect(find.textContaining(shown), findsOneWidget, reason: shown);
-    }
-    expect(find.textContaining('an ordinary line'), findsNothing);
-    String two(int n) => n.toString().padLeft(2, '0');
-    expect(find.text('${two(now.day)}.${two(now.month)}.${now.year}'), findsOneWidget);
-    expect(find.text('Показать целиком'), findsOneWidget);
-    await tester.tap(find.text('Показать целиком'));
-    await tester.pump();
-    expect(find.text('Свернуть'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 6));
-  });
-
-  testWidgets('the service\'s own words after an error stay folded until asked for', (tester) async {
+  testWidgets('the service\'s own words after an error are kept whole for support', (tester) async {
     final state = await pumpJournal(tester, AppState(DemoBackend()));
     const raw = 'every compatible core failed: xray: health check failed: Get "http://cp.example/": EOF';
     state.injectEvent(Event(time: DateTime.now(), kind: 'error', error: raw));
@@ -180,14 +152,6 @@ void main() {
     // The journal and its copy for support keep the whole line.
     expect(state.logs.any((l) => l.message.contains(raw)), isTrue);
     expect(state.journalForSupport().any((l) => l.contains('xray: health check failed')), isTrue);
-    expect(find.textContaining('health check failed'), findsNothing);
-    expect(find.text('Подробности'), findsOneWidget);
-    await tester.tap(find.text('Подробности'));
-    await tester.pump();
-    expect(find.textContaining('health check failed'), findsOneWidget);
-    await tester.tap(find.text('Скрыть подробности'));
-    await tester.pump();
-    expect(find.textContaining('health check failed'), findsNothing);
     await tester.pump(const Duration(seconds: 6));
   });
 

@@ -409,7 +409,12 @@ class _RoutingPageState extends State<RoutingPage> {
           ],
         ),
         _notice(context, tun),
-        if (full) ...[_modePanel(context, selected), const SizedBox(height: 14)],
+        if (full) ...[
+          _modePanel(context, selected),
+          const SizedBox(height: 14),
+          if (s.selectedNothing) _emptyWarning(context),
+          if (selected && s.directEntries > 0) _keptNote(context),
+        ],
         if (apps != null) ...[apps, const SizedBox(height: 14)],
         if (tabs.length > 1) ...[
           Seg<String>(value: tab, options: [for (final k in tabs) (k, tabLabel(k))], onChanged: (v) => setState(() => _tab = v)),
