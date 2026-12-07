@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
+	"time"
 )
 
 // WriteAtomic replaces path with data so that readers, and a crash at any
@@ -43,10 +45,32 @@ func WriteAtomic(path string, data []byte, perm fs.FileMode) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Rename(name, path); err != nil {
+	if err := retry(func() error { return os.Rename(name, path) }); err != nil {
 		return err
 	}
 	ok = true
 	syncDir(dir)
 	return nil
+}
+
+// Remove removes path; one that is not there is no error. On Windows a file
+// another goroutine or process has open for reading cannot be removed or
+// replaced for that moment (a sharing violation): Remove, like the rename
+// in WriteAtomic, tries again for up to half a second instead of leaving
+// the file behind.
+func Remove(path string) error {
+	err := retry(func() error { return os.Remove(path) })
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+func retry(op func() error) error {
+	err := op()
+	for i := 1; err != nil && runtime.GOOS == "windows" && !errors.Is(err, fs.ErrNotExist) && i <= 10; i++ {
+		time.Sleep(time.Duration(i) * 10 * time.Millisecond)
+		err = op()
+	}
+	return err
 }

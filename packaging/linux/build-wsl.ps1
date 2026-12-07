@@ -9,8 +9,9 @@
 # the build tools of packaging/linux/README.md; packaging\release.ps1 calls
 # this script for the Linux part of a release. Cores come from
 # engine\testdata\bin\linux-amd64 when it holds them, else from
-# /root/coreshift-cores/linux-amd64 in the distribution (downloaded there
-# the first time; delete the folder to take newer ones).
+# /root/coreshift-cores/linux-amd64 in the distribution, downloaded there
+# the first time and again when it is over a week old: a cache filled once
+# kept shipping the cores of its day release after release.
 param(
     [Parameter(Mandatory = $true)][string]$Ref,
     [string]$Distro = 'Ubuntu-24.04',
@@ -76,7 +77,8 @@ git config --global --get-all safe.directory | grep -qx '$(WslPath $gitDir)' ||
 git -c advice.detachedHead=false clone -q --branch '$Ref' '$(WslPath $gitDir)' "`$work"
 cd "`$work"
 cores='$coresDir'
-if [ ! -x "`$cores/xray" ] || [ ! -x "`$cores/sing-box" ] || [ ! -x "`$cores/mihomo" ]; then
+if [ ! -x "`$cores/xray" ] || [ ! -x "`$cores/sing-box" ] || [ ! -x "`$cores/mihomo" ] ||
+	[ -n "`$(find "`$cores" -maxdepth 1 -name xray -mtime +6)" ]; then
 	(cd engine && go run ./cmd/coreshiftd cores fetch -dir "`$cores")
 fi
 packaging/linux/build.sh --cores "`$cores" --out "`$work/dist"
