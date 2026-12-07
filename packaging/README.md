@@ -217,7 +217,7 @@ powershell -ExecutionPolicy Bypass -File packaging\android\build.ps1
 
     ```
     go get github.com/xtls/xray-core/main@<коммит тега>
-    CGO_ENABLED=1 CC=<NDK>\toolchains\llvm\prebuilt\windows-x86_64\bin\armv7a-linux-androideabi24-clang.cmd GOOS=android GOARCH=arm GOARM=7 go build -trimpath -buildvcs=false -ldflags "-s -w -buildid=" -o libxray.so github.com/xtls/xray-core/main
+    CGO_ENABLED=1 CC=<NDK>\toolchains\llvm\prebuilt\windows-x86_64\bin\armv7a-linux-androideabi24-clang.cmd GOOS=android GOARCH=arm GOARM=7 go build -trimpath -buildvcs=false -ldflags "-s -w -buildid= -checklinkname=0" -o libxray.so github.com/xtls/xray-core/main
     ```
 
     Тег vX.Y.Z не совпадает с путём модуля Xray, поэтому `go get` берёт коммит этого тега.

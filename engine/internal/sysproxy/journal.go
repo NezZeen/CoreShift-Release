@@ -76,9 +76,9 @@ func saveJournal(path string, j Journal) error {
 	return fsutil.WriteAtomic(path, b, 0o600)
 }
 
+// removeJournal goes through fsutil.Remove: a guard reading the journal
+// at that moment must not make the removal fail and leave the guard
+// watching a journal that should be gone.
 func removeJournal(path string) error {
-	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return nil
+	return fsutil.Remove(path)
 }

@@ -253,12 +253,31 @@ func (h *harness) netName() string {
 	return n
 }
 
+// serviceDataDir is a data folder for a service under test. Not
+// t.TempDir: rule-set downloads the service started may still be writing
+// into it when the test ends, and t.TempDir's cleanup then fails the test
+// ("directory not empty"). This one is removed once they are done, within
+// a second, or left to the system's temporary folder.
+func serviceDataDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "coreshift-service-test-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for i := 0; i < 20 && os.RemoveAll(dir) != nil; i++ {
+			time.Sleep(50 * time.Millisecond)
+		}
+	})
+	return dir
+}
+
 func newHarness(t *testing.T, mutate func(*Config)) *harness {
 	t.Helper()
 	log := &callLog{}
 	h := &harness{log: log, tun: &fakeTUN{log: log}, guard: &fakeGuard{log: log}, listen: freePort(t), routeGW: netip.MustParseAddr("192.0.2.1")}
 	cfg := Config{
-		DataDir:  t.TempDir(),
+		DataDir:  serviceDataDir(t),
 		Binaries: installCores(t),
 		Listen:   h.listen,
 		Options: Options{

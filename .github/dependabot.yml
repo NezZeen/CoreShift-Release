@@ -14,6 +14,14 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # window_manager 0.6 is a rewrite on nativeapi with another API, and
+      # 0.7 and tray_manager 0.9 need Flutter 3.50: moving to them is work
+      # of its own, not a version bump that can pass the tests.
+      - dependency-name: window_manager
+        versions: [">=0.6.0"]
+      - dependency-name: tray_manager
+        versions: [">=0.9.0"]
 
   - package-ecosystem: github-actions
     directory: /
