@@ -39,7 +39,7 @@ SECRETS = {
     "OpenAI key": rb"\bsk-(?:proj-)?[A-Za-z0-9]{32,}",
     "AWS key": rb"AKIA[0-9A-Z]{16}",
     "private key": rb"-----BEGIN [A-Z ]*PRIVATE KEY-----",
-    "user folder": rb"(?i)C:[\\/]{1,2}Users[\\/]{1,2}(?!(?:Public|Default|runneradmin|user|me|you|name)[\/]|<)[A-Za-z0-9_.-]+[\\/]",
+    "user folder": rb"(?i)C:[\\/]{1,2}Users[\\/]{1,2}(?!(?:Public|Default|runneradmin|user|me|you|name)[\\/]|<)[A-Za-z0-9_.-]+[\\/]",
 }
 IP = re.compile(rb"(?<![\d.])(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})(?![\d.])")
 TLDS = (
