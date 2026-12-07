@@ -72,10 +72,12 @@ func (x xray) Render(n *node.Node, o Options) ([]byte, error) {
 	}
 	if o.Fragment && helloOverTCP(n) && AtLeast(o.Version, xrayFinalMaskSince) {
 		// The proxy's own TCP mask cuts the TLS ClientHello into records
-		// sent a moment apart.
+		// sent a moment apart. "length" and "delay" as single ranges: Xray
+		// 26.3.27 knows only these, and later ones still take them beside
+		// their "lengths" and "delays" lists.
 		out["streamSettings"].(obj)["finalmask"] = obj{"tcp": []any{obj{
 			"type":     "fragment",
-			"settings": obj{"packets": "tlshello", "lengths": []any{"100-200"}, "delays": []any{"10-20"}},
+			"settings": obj{"packets": "tlshello", "length": "100-200", "delay": "10-20"},
 		}}}
 	} else if o.Fragment && helloOverTCP(n) {
 		// An Xray before finalmask, or one whose version is not known: the

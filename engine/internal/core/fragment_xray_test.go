@@ -24,7 +24,7 @@ func TestXrayFragmentForm(t *testing.T) {
 	n := fixtures(t)["vless-reality-vision"]
 	cfg := decodeJSON(t, render(t, xray{}, n, Options{Fragment: true, Version: "26.11.9"}))
 	if f := dig(cfg, "outbounds", 0, "streamSettings", "finalmask", "tcp", 0); dig(f, "type") != "fragment" ||
-		dig(f, "settings", "packets") != "tlshello" || dig(f, "settings", "lengths", 0) != "100-200" {
+		dig(f, "settings", "packets") != "tlshello" || dig(f, "settings", "length") != "100-200" || dig(f, "settings", "delay") != "10-20" {
 		t.Errorf("finalmask = %v", f)
 	}
 	if d := dig(cfg, "outbounds", 0, "streamSettings", "sockopt"); d != nil {
