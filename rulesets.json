@@ -1,9 +1,9 @@
 {
-  "fetched": "2026-12-21T05:37:03Z",
+  "fetched": "2026-12-21T15:14:10Z",
   "sets": {
     "geosite-category-ads-all": {
-      "sha256": "35e8cb9df93e70dadcc399c0897b54f3d287d3b201dc9697f426489b9fb3678a",
-      "size": 1771003
+      "sha256": "7326f95160be83dde8e5a7d9acb7728f82f153941531895f5c4010fc10c8eed1",
+      "size": 1771976
     },
     "geosite-ru-blocked": {
       "sha256": "641b13db6067f62641cbc282b4879b02ce221667ff6c895243902474a9627ae3",
