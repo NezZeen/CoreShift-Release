@@ -103,8 +103,25 @@ func ByKind(k Kind) (Adapter, bool) {
 
 // Compatible returns the kinds from priority (in that order) able to run n.
 // This is the auto-swap chain for n.
+//
+// A node with an outbound of the user's own for a core (node.Node.Override)
+// is run by that core alone: another would ignore it and connect somewhere
+// else than the user wrote.
 func Compatible(n *node.Node, priority []Kind) []Kind {
 	var out []Kind
+	if len(n.Override) > 0 {
+		for _, k := range priority {
+			if _, ok := n.Override[string(k)]; !ok {
+				continue
+			}
+			if a, ok := ByKind(k); ok && a.Supports(n) == nil {
+				out = append(out, k)
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
+	}
 	for _, k := range priority {
 		if a, ok := ByKind(k); ok && a.Supports(n) == nil {
 			out = append(out, k)

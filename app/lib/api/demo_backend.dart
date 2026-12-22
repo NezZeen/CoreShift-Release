@@ -723,6 +723,187 @@ class DemoBackend implements Backend {
     };
   }
 
+  // ------------------------------------------------- the JSON of a server
+
+  /// The user's own JSON of servers' outbounds, by subscription: kept apart
+  /// from the nodes, as the daemon keeps them (store.Override). An edit has
+  /// the server's [name], its [core], the user's text and the base text the
+  /// edit was made against. Whether it conflicts with the panel, or lost its
+  /// server, is worked out from the nodes every time, as the daemon does.
+  final Map<String, List<Json>> _edits = {};
+
+  static const _jsonCores = ['xray', 'sing-box'];
+
+  Json? _nodeNamed(Json sub, String name) => (sub['nodes'] as List).cast<Json>().where((n) => n['name'] == name).firstOrNull;
+
+  /// What the core makes of a node: its outbound, as text.
+  String _outboundText(String core, Json n) {
+    final tr = (n['transport'] as String).split(RegExp(r'[ /]')).first;
+    final out = core == 'xray'
+        ? {
+            'tag': 'proxy',
+            'protocol': n['protocol'],
+            'settings': {
+              'vnext': [
+                {
+                  'address': n['server'],
+                  'port': n['port'],
+                  'users': [
+                    {'id': '00000000-0000-4000-8000-000000000000', 'encryption': 'none'},
+                  ],
+                },
+              ],
+            },
+            'streamSettings': {'network': tr == 'tcp' ? 'raw' : tr, 'security': n['security'] == '' ? 'none' : n['security']},
+          }
+        : {
+            'tag': 'proxy',
+            'type': n['protocol'],
+            'server': n['server'],
+            'server_port': n['port'],
+            'uuid': '00000000-0000-4000-8000-000000000000',
+            'tls': {'enabled': n['security'] != '', 'server_name': n['server']},
+          };
+    return const JsonEncoder.withIndent('  ').convert(out);
+  }
+
+  /// The whole config of the core, as GET .../config shows it: the engine's
+  /// inbound with its key hidden.
+  String _fullText(String core, String outbound) {
+    final out = jsonDecode(outbound);
+    final cfg = core == 'xray'
+        ? {
+            'inbounds': [
+              {
+                'listen': '127.0.0.1',
+                'port': 17890,
+                'protocol': 'shadowsocks',
+                'settings': {'method': '2022-blake3-aes-256-gcm', 'network': 'tcp,udp', 'password': '********'},
+                'tag': 'ss-in',
+              },
+            ],
+            'log': {'access': 'none', 'loglevel': 'warning'},
+            'outbounds': [
+              out,
+              {'protocol': 'freedom', 'tag': 'direct'},
+            ],
+          }
+        : {
+            'inbounds': [
+              {'listen': '127.0.0.1', 'listen_port': 17890, 'method': '2022-blake3-aes-256-gcm', 'password': '********', 'tag': 'ss-in', 'type': 'shadowsocks'},
+            ],
+            'log': {'level': 'warn', 'timestamp': true},
+            'outbounds': [
+              out,
+              {'tag': 'direct', 'type': 'direct'},
+            ],
+            'route': {'final': 'proxy'},
+          };
+    return const JsonEncoder.withIndent('  ').convert(cfg);
+  }
+
+  ApiError _jsonProblem(int line, String text, {String kind = 'syntax'}) => ApiError(400, text, body: {'error': text, 'line': line, 'kind': kind});
+
+  /// The checks of PUT and POST .../check: syntax and object, the tag, then
+  /// what a core would say of the protocol. Returns the parsed outbound.
+  Json _checkOutbound(String core, Object? raw) {
+    final text = raw is String ? raw : jsonEncode(raw);
+    Object? v;
+    try {
+      v = jsonDecode(text);
+    } on FormatException catch (e) {
+      final at = (e.offset ?? text.length).clamp(0, text.length);
+      throw _jsonProblem(1 + '\n'.allMatches(text.substring(0, at)).length, 'invalid JSON');
+    }
+    if (v is! Map) throw _jsonProblem(1, 'the outbound must be one JSON object in braces');
+    if (v['tag'] != 'proxy') throw _jsonProblem(1, '"tag" must stay "proxy"');
+    final kind = core == 'xray' ? v['protocol'] : v['type'];
+    const known = ['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria', 'hysteria2', 'tuic', 'anytls', 'wireguard', 'direct'];
+    if (!known.contains(kind)) throw _jsonProblem(0, '$core: unknown protocol "$kind"', kind: 'core');
+    return v.cast<String, dynamic>();
+  }
+
+  /// The edit of [name] for [core] in subscription [sub], if any.
+  Json? _edit(String sub, String name, String core) => (_edits[sub] ?? const []).where((e) => e['name'] == name && e['core'] == core).firstOrNull;
+
+  Json _serverConfig(String subId, Json node, String core) {
+    final base = _outboundText(core, node);
+    final e = _edit(subId, node['name'], core);
+    final mine = e == null ? base : const JsonEncoder.withIndent('  ').convert(jsonDecode(e['outbound'] as String));
+    return {
+      'core': core,
+      'outbound': mine,
+      'subscription_outbound': base,
+      'full': _fullText(core, mine),
+      'edited': e != null,
+      'conflict': e != null && e['base'] != base,
+      'installed': true,
+      'pinned': e != null,
+    };
+  }
+
+  Future<dynamic> _serverJson(String method, List<String> seg, Map<String, String> q, Json b) async {
+    final subId = seg[2];
+    final sub = _subBy(subId);
+    if (sub['locked'] == true) throw const ApiError(403, _lockedText);
+    final fp = seg[3];
+    final name = (b['name'] ?? q['name'] ?? '') as String;
+    final node = (sub['nodes'] as List).cast<Json>().where((n) => n['fingerprint'] == fp && (name.isEmpty || n['name'] == name)).firstOrNull;
+    if (node == null) throw const ApiError(404, 'no such server in this subscription');
+    final core = (b['core'] ?? q['core'] ?? '') as String;
+    if (!_jsonCores.contains(core)) throw const ApiError(400, 'only the servers of Xray and sing-box can be edited as JSON');
+    final tail = seg.length > 5 ? seg[5] : '';
+    final edits = _edits[subId] ??= [];
+    if (method == 'GET') {
+      if (!(node['cores'] as List).contains(core) && _edit(subId, node['name'], core) == null) {
+        return {'core': core, 'unsupported': '$core: this server is not supported', 'installed': true};
+      }
+      return _serverConfig(subId, node, core);
+    }
+    if (method == 'POST' && tail == 'check') {
+      _checkOutbound(core, b['outbound']);
+      return {'ok': true};
+    }
+    if (method == 'POST' && tail == 'resolve') {
+      final e = _edit(subId, node['name'], core);
+      if (e == null) throw const ApiError(404, 'this server has no changes of its own for that core');
+      if (b['action'] == 'keep') {
+        e['base'] = _outboundText(core, node);
+      } else if (b['action'] == 'subscription') {
+        edits.remove(e);
+      } else {
+        throw const ApiError(400, '"action" is "keep" or "subscription"');
+      }
+    } else if (method == 'PUT') {
+      final v = _checkOutbound(core, b['outbound']);
+      final base = _outboundText(core, node);
+      edits.removeWhere((e) => e['name'] == node['name'] && e['core'] == core);
+      final same = jsonEncode(jsonDecode(base)) == jsonEncode(v);
+      if (!same) edits.add({'name': node['name'], 'core': core, 'outbound': jsonEncode(v), 'base': base});
+    } else if (method == 'DELETE') {
+      final e = _edit(subId, node['name'], core);
+      if (e == null) throw const ApiError(404, 'this server has no changes of its own for that core');
+      edits.remove(e);
+    } else {
+      throw ApiError(404, 'no route $method');
+    }
+    _emit({'kind': 'store', 'reason': 'subscription-updated', 'subscription': subId});
+    return _serverConfig(subId, node, core);
+  }
+
+  /// A test's way to make the panel change a server: its address is another
+  /// now, so the edits made against the old one conflict.
+  void panelChangesServer(String subId, String name) {
+    final n = _nodeNamed(_subBy(subId), name)!;
+    n['server'] = '${n['server']}.moved';
+  }
+
+  /// A test's way to make the panel stop sending a server.
+  void panelDropsServer(String subId, String name) {
+    final s = _subBy(subId);
+    (s['nodes'] as List).removeWhere((n) => n['name'] == name);
+  }
+
   Json _subBy(String id) => _subs.firstWhere((s) => s['id'] == id, orElse: () => throw const ApiError(404, 'no such subscription'));
 
   /// The servers removed from the list, by subscription: kept apart from
@@ -735,6 +916,12 @@ class DemoBackend implements Backend {
   /// removed from the list.
   Json _view(Json s) => {
     ...s,
+    // The edits whose server the panel no longer sends.
+    if (s['locked'] != true)
+      'lost_edits': [
+        for (final e in _edits[s['id']] ?? const <Json>[])
+          if (_nodeNamed(s, e['name']) == null) {'name': e['name'], 'fingerprint': '', 'core': e['core']},
+      ],
     // As the service answers for a locked subscription: no link, and no
     // address, port or transport of a server.
     if (s['locked'] == true) ...{'url': '', 'insecure': false, 'user_agent': ''},
@@ -744,9 +931,28 @@ class DemoBackend implements Backend {
           ...n,
           if (s['locked'] == true) ...{'server': '', 'port': 0, 'transport': '', 'security': ''},
           if (_isHidden(s['id'], n)) 'hidden': true,
+          if (s['locked'] != true) ..._editedOf(s['id'], n),
         },
     ],
   };
+
+  /// What a node says of the edits of its JSON: the cores, and whether the
+  /// panel changed it since. The server runs only on the cores edited.
+  Json _editedOf(String sub, Json n) {
+    final mine = [
+      for (final e in _edits[sub] ?? const <Json>[])
+        if (e['name'] == n['name']) e,
+    ];
+    if (mine.isEmpty) return const {};
+    return {
+      'edited': [for (final e in mine) e['core']],
+      'cores': [
+        for (final k in n['cores'] as List)
+          if (mine.any((e) => e['core'] == k)) k,
+      ],
+      if (mine.any((e) => e['base'] != _outboundText(e['core'], n))) 'conflict': true,
+    };
+  }
 
   static const _lockedText = "the provider keeps this subscription's settings hidden: its link and servers cannot be shown, copied, exported or edited";
 
@@ -990,7 +1196,19 @@ class DemoBackend implements Backend {
     final route = '$method /${seg.skip(1).map((s) => s.length == 6 && seg[1] == 'subscriptions' && s != 'refresh' && s != 'hidden' ? '{id}' : s).join('/')}';
     String id() => seg[2];
 
+    if (seg.length >= 5 && seg[1] == 'servers' && seg[4] == 'config') return _serverJson(method, seg, Uri.parse(path).queryParameters, b);
+
     switch (route) {
+      case 'DELETE /subscriptions/{id}/overrides':
+        final q = Uri.parse(path).queryParameters;
+        final s = _subBy(id());
+        if (s['locked'] == true) throw const ApiError(403, _lockedText);
+        final list = _edits[id()] ?? [];
+        final before = list.length;
+        list.removeWhere((e) => e['name'] == q['name'] && e['core'] == q['core']);
+        if (list.length == before) throw const ApiError(404, 'this server has no changes of its own for that core');
+        _emit({'kind': 'store', 'reason': 'subscription-updated', 'subscription': id()});
+        return _view(s);
       case 'GET /status':
         return _statusJson();
       case 'GET /info':
@@ -1216,6 +1434,7 @@ class DemoBackend implements Backend {
       case 'DELETE /subscriptions/{id}':
         _subs.remove(_subBy(id()));
         _hidden.remove(id());
+        _edits.remove(id());
         if (_selection?['subscription'] == id()) _selection = null;
         _emit({'kind': 'store', 'reason': 'subscription-removed', 'subscription': id()});
         return null;

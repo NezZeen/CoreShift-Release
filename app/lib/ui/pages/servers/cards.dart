@@ -240,6 +240,8 @@ class _SubCard extends StatelessWidget {
             // phone cannot open, with the way to try again.
             _StaleNote(state: state, sub: sub, refreshing: refreshing),
           if (sub.locked) _LockedNote(),
+          // Edits of JSON whose server the panel no longer sends.
+          for (final e in sub.lostEdits) _LostEditNote(state: state, sub: sub, edit: e),
           if (sub.auto.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4, right: 8),
@@ -304,6 +306,44 @@ class _SubCard extends StatelessWidget {
                 ],
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// «Сервера больше нет в подписке»: the user's own JSON of a server that the
+/// panel stopped sending, with the way to delete it. It comes back by itself
+/// if the server does.
+class _LostEditNote extends StatelessWidget {
+  final AppState state;
+  final Subscription sub;
+  final LostEdit edit;
+  const _LostEditNote({required this.state, required this.sub, required this.edit});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Padding(
+      key: ValueKey('lost-edit/${edit.name}/${edit.core}'),
+      padding: const EdgeInsets.only(top: 4, right: 8),
+      child: Row(
+        children: [
+          Icon(Icons.edit_off_outlined, size: 14, color: p.warnInk),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              tr('servers.json.lost', {'name': cleanNodeName(edit.name), 'core': coreStyle(edit.core).name}),
+              style: TextStyle(fontSize: 12, color: p.muted),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          TextButton(
+            onPressed: () => state.dropLostEdit(sub, edit),
+            style: TextButton.styleFrom(foregroundColor: p.errInk, minimumSize: const Size(0, 30), padding: const EdgeInsets.symmetric(horizontal: 8)),
+            child: Text(tr('servers.json.lost.delete'), style: const TextStyle(fontSize: 12.5)),
+          ),
         ],
       ),
     );

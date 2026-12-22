@@ -5,7 +5,7 @@ part of '../servers_page.dart';
 const serverHintPref = 'server_hint';
 
 /// What can be done with one server from the desktop's right click.
-enum _NodeAction { connect, favorite, speed, hide }
+enum _NodeAction { connect, favorite, speed, json, hide }
 
 /// The servers in the order [sort] names: "ping" puts the fastest first,
 /// then those not tested yet and those that did not answer; "speed" the
@@ -118,6 +118,9 @@ List<PopupMenuEntry<_NodeAction>> _serverMenuItems(AppState s, Subscription sub,
         enabled: n.cores.isNotEmpty && !s.testingSpeed && !s.testingLatency,
         note: s.testingSpeed ? tr('servers.menu.speed_running') : null,
       ),
+    // The JSON of a locked subscription's server is the provider's secret
+    // (the service refuses it too).
+    if (!sub.locked) item(_NodeAction.json, Icons.data_object, tr('servers.menu.json'), note: n.edited.isEmpty ? null : tr('servers.json.edited')),
     const PopupMenuDivider(height: 9),
     item(_NodeAction.hide, Icons.delete_outline, tr('servers.remove'), color: errColor, enabled: !inUse, note: inUse ? tr('servers.menu.remove_in_use') : null),
   ];
@@ -131,6 +134,8 @@ void _runServerAction(AppState s, Subscription sub, NodeView n, _NodeAction a, [
       s.toggleFavorite(sub, n);
     case _NodeAction.speed:
       if (context != null && context.mounted) _startSpeedTest(context, s, [(sub, n)]);
+    case _NodeAction.json:
+      if (context != null && context.mounted && !sub.locked) showServerJson(context, s, sub, n);
     case _NodeAction.hide:
       if (!_inUse(s, sub, n)) s.hideNode(sub, n, label: cleanNodeName(n.name));
   }

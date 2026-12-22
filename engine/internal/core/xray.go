@@ -92,6 +92,11 @@ func (x xray) Render(n *node.Node, o Options) ([]byte, error) {
 			"streamSettings": obj{"sockopt": obj{"tcpNoDelay": true}},
 		})
 	}
+	if user, ok, err := overrideOf(n, Xray); err != nil {
+		return nil, err
+	} else if ok {
+		cfg["outbounds"].([]any)[0] = withOverride(user, mustBase(Xray, n), out)
+	}
 	return json.MarshalIndent(cfg, "", "  ")
 }
 

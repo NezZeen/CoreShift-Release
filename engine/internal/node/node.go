@@ -62,6 +62,13 @@ type Node struct {
 	Hysteria2   *Hysteria2Options   `json:"hysteria2,omitempty"`
 	TUIC        *TUICOptions        `json:"tuic,omitempty"`
 	WireGuard   *WireGuardOptions   `json:"wireguard,omitempty"`
+
+	// Override is the user's own outbound for a core ("xray", "sing-box"),
+	// which that core's config carries instead of the one made from the
+	// fields above (core.Render). The store keeps and attaches it
+	// (store.Override); it is not part of the node: never saved with it,
+	// nor in its fingerprint.
+	Override map[string]json.RawMessage `json:"-"`
 }
 
 type Transport struct {

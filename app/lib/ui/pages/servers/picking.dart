@@ -167,6 +167,21 @@ class _Picking extends ChangeNotifier {
     _startSpeedTest(page.context, s, rows);
   }
 
+  /// «JSON»: one picked server's JSON, which a locked subscription's server
+  /// does not give.
+  bool get canOpenJson {
+    final rows = pickedRows;
+    return rows.length == 1 && !rows.single.$1.locked;
+  }
+
+  void openJson() {
+    final rows = pickedRows;
+    if (rows.length != 1 || rows.single.$1.locked) return;
+    final (sub, n) = rows.single;
+    cancel();
+    showServerJson(page.context, s, sub, n);
+  }
+
   /// «Удалить из подписки»: the picked servers leave their lists at once,
   /// with one toast to bring them back.
   Future<void> delete() async {
@@ -318,6 +333,14 @@ class _PickBar extends StatelessWidget {
             tooltip: tr('servers.pick.speed_tip'),
             onPressed: n == 0 || picking.s.testingSpeed || picking.s.testingLatency ? null : picking.testSpeed,
           );
+    // The phone's way to the JSON of one server: hold a row, then this.
+    final json = Btn(
+      label: compact ? null : tr('servers.json.button'),
+      icon: Icons.data_object,
+      small: true,
+      tooltip: tr('servers.pick.json_tip'),
+      onPressed: picking.canOpenJson ? picking.openJson : null,
+    );
     final box = BoxDecoration(
       color: accent.withValues(alpha: .08),
       borderRadius: BorderRadius.circular(12),
@@ -341,6 +364,8 @@ class _PickBar extends StatelessWidget {
                   Btn(icon: Icons.download_rounded, small: true, tooltip: speed.tooltip, onPressed: speed.onPressed),
                   const SizedBox(width: 4),
                 ],
+                json,
+                const SizedBox(width: 4),
                 all,
               ],
             ),
@@ -365,6 +390,8 @@ class _PickBar extends StatelessWidget {
             all,
             const SizedBox(width: 8),
             if (speed != null) ...[speed, const SizedBox(width: 8)],
+            json,
+            const SizedBox(width: 8),
             delete,
           ],
         ),

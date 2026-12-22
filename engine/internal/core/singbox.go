@@ -68,6 +68,16 @@ func (s singBox) Render(n *node.Node, o Options) ([]byte, error) {
 		}
 		cfg["outbounds"] = []any{out, direct}
 	}
+	if user, ok, err := overrideOf(n, SingBox); err != nil {
+		return nil, err
+	} else if ok {
+		key := "outbounds"
+		if n.Protocol == node.WireGuard {
+			key = "endpoints"
+		}
+		list := cfg[key].([]any)
+		list[0] = withOverride(user, mustBase(SingBox, n), list[0].(obj))
+	}
 	return json.MarshalIndent(cfg, "", "  ")
 }
 

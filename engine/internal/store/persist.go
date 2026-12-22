@@ -26,6 +26,7 @@ func (s *Store) modify(c Change, f func(*fileData) error) error {
 	var b []byte
 	if err == nil {
 		for i := range s.data.Subscriptions {
+			reconcile(&s.data.Subscriptions[i])
 			s.data.Subscriptions[i].Fingerprints()
 		}
 		b, err = s.encode()

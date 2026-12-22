@@ -19,6 +19,7 @@ import '../qr.dart';
 import '../support.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'server_json.dart';
 
 part 'servers/cards.dart';
 part 'servers/nodes.dart';

@@ -105,6 +105,7 @@ func (s *Store) addToPaste(id string, add Subscription) (Subscription, error) {
 			sub.Skipped = slices.Clip(sub.Skipped[:subscription.MaxSkipped+1])
 		}
 		sub.UpdatedAt, sub.CheckedAt, sub.LastError = add.UpdatedAt, add.CheckedAt, ""
+		reconcile(&sub)
 		d.Subscriptions[i] = sub
 		return nil
 	})

@@ -29,7 +29,11 @@ class ApiError implements Exception {
   /// its Russian. Empty for any other error.
   final String code;
   final Map<String, dynamic> args;
-  const ApiError(this.status, this.message, {this.code = '', this.args = const {}});
+
+  /// The whole body of the answer, for what an endpoint adds to the error
+  /// (the line of a syntax error in a server's JSON).
+  final Map<String, dynamic> body;
+  const ApiError(this.status, this.message, {this.code = '', this.args = const {}, this.body = const {}});
 
   @override
   String toString() => message;

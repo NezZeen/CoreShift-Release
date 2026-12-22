@@ -69,6 +69,7 @@ func (a *api) routeStore(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/subscriptions/{id}/refresh", a.withStore(a.refreshSubscription))
 	mux.HandleFunc("POST /v1/subscriptions/{id}/move", a.withStore(a.moveSubscription))
 	mux.HandleFunc("POST /v1/subscriptions/{id}/hidden", a.withStore(a.hideNodes))
+	a.routeServerConfig(mux)
 	mux.HandleFunc("GET /v1/selection", a.withStore(a.getSelection))
 	mux.HandleFunc("PUT /v1/selection", a.withStore(a.putSelection))
 	mux.HandleFunc("POST /v1/latency", a.withStore(a.testLatency))
@@ -252,6 +253,9 @@ type subscriptionView struct {
 	CheckedAt  time.Time `json:"checked_at,omitzero"`
 	NextUpdate time.Time `json:"next_update,omitzero"`
 	LastError  string    `json:"last_error,omitempty"`
+	// LostEdits are the servers' own JSON whose server the subscription no
+	// longer has; the app offers to delete them.
+	LostEdits []lostEdit `json:"lost_edits,omitempty"`
 }
 
 type nodeView struct {
@@ -287,6 +291,11 @@ type nodeView struct {
 	// Hidden: the user removed the server from the list (Subscription.Hidden);
 	// it is listed so that it can be brought back.
 	Hidden bool `json:"hidden,omitempty"`
+	// Edited lists the cores whose JSON for this server the user changed;
+	// the server then runs on them alone. Conflict: the subscription changed
+	// the server after such an edit (api_servercfg.go).
+	Edited   []string `json:"edited,omitempty"`
+	Conflict bool     `json:"conflict,omitempty"`
 }
 
 // nodeView describes n, whose fingerprint is fp.
@@ -306,6 +315,8 @@ func (a *api) nodeView(subID string, n *node.Node, fp string, locked bool) nodeV
 	}
 	if locked {
 		v.Transport, v.Security, v.Server, v.Port = "", "", "", 0
+	} else {
+		v.Edited = editedCores(n)
 	}
 	if l, ok := a.svc.Latency(subID, v.Fingerprint); ok {
 		v.LatencyMS, v.LatencyError, v.LatencyCore, v.LatencyMethod = l.LatencyMS, l.Error, l.Core, l.Method
@@ -348,6 +359,21 @@ func (a *api) subscriptionView(sub *store.Subscription, set store.Settings) subs
 	for i := range sub.Nodes {
 		v.Nodes[i] = a.nodeView(sub.ID, &sub.Nodes[i], fps[i], locked)
 		v.Nodes[i].Hidden = sub.IsHidden(fps[i])
+	}
+	if !locked {
+		for _, o := range sub.Overrides {
+			if o.Gone {
+				v.LostEdits = append(v.LostEdits, lostEdit{Name: o.Name, Fingerprint: o.Fingerprint, Core: o.Core})
+				continue
+			}
+			if o.Conflict {
+				for i := range sub.Nodes {
+					if sub.Nodes[i].Name == o.Name && fps[i] == o.Fingerprint {
+						v.Nodes[i].Conflict = true
+					}
+				}
+			}
+		}
 	}
 	return v
 }

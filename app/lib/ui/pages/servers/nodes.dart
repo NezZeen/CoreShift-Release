@@ -322,6 +322,45 @@ class _SectionHeading extends StatelessWidget {
   }
 }
 
+/// «изменён вручную» beside a server's name; a warning colour while the panel
+/// has changed the server since, and the user is to choose.
+class _EditedTag extends StatelessWidget {
+  final bool conflict;
+  const _EditedTag({required this.conflict});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    final c = conflict ? p.warnInk : p.accentInk;
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: Tooltip(
+        message: conflict ? tr('servers.json.conflict.tip') : tr('servers.json.edited.tip'),
+        child: Container(
+          key: const ValueKey('edited-tag'),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          decoration: BoxDecoration(
+            color: c.withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: c.withValues(alpha: .4)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(conflict ? Icons.sync_problem : Icons.edit_outlined, size: 10.5, color: c),
+              const SizedBox(width: 3),
+              Text(
+                conflict ? tr('servers.json.conflict.short') : tr('servers.json.edited'),
+                style: TextStyle(fontSize: 10.5, color: c, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _NodeRow extends StatefulWidget {
   final AppState state;
   final Subscription sub;
@@ -522,6 +561,12 @@ class _NodeRowState extends State<_NodeRow> {
                     ),
                   if (widget.sub.locked) const TextSpan(text: ' '),
                   TextSpan(text: cleanNodeName(n.name)),
+                  // Its JSON was changed by hand: it runs on that core alone.
+                  if (n.edited.isNotEmpty)
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: _EditedTag(conflict: n.conflict),
+                    ),
                 ],
               ),
               style: TextStyle(fontWeight: narrow ? FontWeight.w600 : (sel && !picking ? FontWeight.w700 : FontWeight.w500), fontSize: narrow ? 14 : null),

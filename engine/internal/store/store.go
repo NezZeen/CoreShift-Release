@@ -83,6 +83,9 @@ type Subscription struct {
 	Sealed       bool `json:"sealed,omitempty"`
 	HideSettings bool `json:"hide_settings,omitempty"`
 
+	// Overrides are the user's own JSON for servers' outbounds (override.go).
+	Overrides []Override `json:"overrides,omitempty"`
+
 	// fps caches the fingerprints of Nodes, which are never changed in
 	// place, only replaced: fpOf is the node list they were computed for.
 	fps  []string
@@ -237,6 +240,7 @@ func Open(path string, opts Options) (*Store, error) {
 	}
 	loaded.Version = fileVersion
 	for i := range loaded.Subscriptions {
+		reconcile(&loaded.Subscriptions[i])
 		loaded.Subscriptions[i].Fingerprints()
 	}
 	s.data = loaded

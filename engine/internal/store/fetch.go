@@ -40,6 +40,7 @@ func (s *Store) Refresh(ctx context.Context, id string) (Subscription, error) {
 		cur.Info, cur.Format, cur.Nodes, cur.Skipped, cur.Auto = sub.Info, sub.Format, sub.Nodes, sub.Skipped, sub.Auto
 		cur.UpdatedAt, cur.CheckedAt, cur.LastError = sub.UpdatedAt, sub.CheckedAt, ""
 		cur.Sealed, cur.HideSettings = cur.Sealed || sub.Sealed, sub.HideSettings
+		reconcile(cur)
 		repointSelection(d, cur)
 		sub = *cur
 		return nil

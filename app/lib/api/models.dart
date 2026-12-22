@@ -312,6 +312,12 @@ class NodeView {
   /// The user removed the server from the list (Subscription.hiddenNodes).
   final bool hidden;
 
+  /// The cores whose JSON for this server the user changed («изменён
+  /// вручную»): the server runs on them alone. [conflict]: the panel
+  /// changed the server after such an edit, and the user is to choose.
+  final List<String> edited;
+  final bool conflict;
+
   const NodeView({
     required this.fingerprint,
     required this.name,
@@ -324,6 +330,8 @@ class NodeView {
     this.latency,
     this.speed,
     this.hidden = false,
+    this.edited = const [],
+    this.conflict = false,
   });
 
   factory NodeView.fromJson(Json j) => NodeView(
@@ -347,6 +355,70 @@ class NodeView {
         : null,
     speed: NodeSpeed.fromNode(j),
     hidden: j['hidden'] == true,
+    edited: _strings(j['edited']),
+    conflict: j['conflict'] == true,
+  );
+}
+
+/// An edit of a server's JSON whose server the panel no longer sends
+/// («сервера больше нет в подписке»); the user may delete it.
+class LostEdit {
+  final String name;
+  final String fingerprint;
+  final String core;
+  const LostEdit({required this.name, required this.fingerprint, required this.core});
+
+  factory LostEdit.fromJson(Json j) => LostEdit(name: j['name'] ?? '', fingerprint: j['fingerprint'] ?? '', core: j['core'] ?? '');
+}
+
+/// One core's JSON of a server (GET /v1/servers/{sub}/{fp}/config): the
+/// outbound the user may edit, and the whole config, read only.
+class ServerConfig {
+  final String core;
+
+  /// What the editor starts with: the user's own JSON, else the panel's.
+  final String outbound;
+
+  /// What the panel gives (the text «Сбросить к подписке» goes back to).
+  final String subscription;
+
+  /// The whole config the core runs, the engine's own inbound hidden.
+  final String full;
+  final String fullError;
+  final bool edited;
+  final bool conflict;
+
+  /// Why the core cannot run the server; empty when it can.
+  final String unsupported;
+  final bool installed;
+
+  /// The server runs on this core alone, because of its edit.
+  final bool pinned;
+
+  const ServerConfig({
+    required this.core,
+    this.outbound = '',
+    this.subscription = '',
+    this.full = '',
+    this.fullError = '',
+    this.edited = false,
+    this.conflict = false,
+    this.unsupported = '',
+    this.installed = true,
+    this.pinned = false,
+  });
+
+  factory ServerConfig.fromJson(Json j) => ServerConfig(
+    core: j['core'] ?? '',
+    outbound: j['outbound'] ?? '',
+    subscription: j['subscription_outbound'] ?? '',
+    full: j['full'] ?? '',
+    fullError: j['full_error'] ?? '',
+    edited: j['edited'] == true,
+    conflict: j['conflict'] == true,
+    unsupported: j['unsupported'] ?? '',
+    installed: j['installed'] != false,
+    pinned: j['pinned'] == true,
   );
 }
 
@@ -483,6 +555,9 @@ class Subscription {
   /// app has no buttons for that either.
   final bool locked;
 
+  /// Edits of servers' JSON whose server the panel no longer sends.
+  final List<LostEdit> lostEdits;
+
   const Subscription({
     required this.id,
     required this.name,
@@ -501,6 +576,7 @@ class Subscription {
     this.nextUpdate,
     this.lastError = '',
     this.locked = false,
+    this.lostEdits = const [],
   });
 
   factory Subscription.fromJson(Json j) {
@@ -536,6 +612,7 @@ class Subscription {
     nextUpdate: _time(j['next_update']),
     lastError: j['last_error'] ?? '',
     locked: j['locked'] == true,
+    lostEdits: [for (final e in (j['lost_edits'] as List?) ?? const []) LostEdit.fromJson((e as Map).cast())],
   );
 
   /// A pasted list: no link, nothing to refresh. A locked subscription has

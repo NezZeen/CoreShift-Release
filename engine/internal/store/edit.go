@@ -69,6 +69,7 @@ func (s *Store) Edit(ctx context.Context, id string, e Edit) (Subscription, erro
 			slices.ContainsFunc(d.Subscriptions, func(o Subscription) bool { return o.URL == sub.URL }) {
 			return ErrExists
 		}
+		reconcile(&sub)
 		d.Subscriptions[i] = sub
 		repointSelection(d, &sub)
 		return nil
