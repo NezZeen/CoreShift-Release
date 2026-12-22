@@ -237,8 +237,8 @@ const homeRu = <String, String>{
   'disclaimer.title': 'Отказ от ответственности',
   'disclaimer.from.decline': 'отказ от условий',
   'disclaimer.point.free':
-      'CoreShift — бесплатная программа с открытым исходным кодом. Она не продаётся, '
-      'и использовать её можно только в некоммерческих целях: для себя, для учёбы и исследований.',
+      'CoreShift — бесплатная программа с открытым исходным кодом под лицензией GNU GPL 3.0. '
+      'Исходный код открыт всем: его можно изучать, менять и распространять на условиях этой лицензии.',
   'disclaimer.point.no_service':
       'CoreShift не предоставляет серверы, подписки и VPN-услуги и не связан с теми, кто их продаёт. '
       'За работу серверов, их содержимое и условия отвечает ваш провайдер.',
@@ -485,8 +485,8 @@ const homeEn = <String, String>{
   'disclaimer.from.decline': 'declining the terms',
   'disclaimer.title': 'Disclaimer',
   'disclaimer.point.free':
-      'CoreShift is free, open-source software. It is not for sale, '
-      'and may be used only for non-commercial purposes: for yourself, for study and for research.',
+      'CoreShift is free, open-source software under the GNU GPL 3.0 license. '
+      'Its source code is open to everyone: you may study, change and share it under the terms of that license.',
   'disclaimer.point.no_service':
       'CoreShift does not provide servers, subscriptions or VPN services and is not affiliated with those who sell them. '
       'Your provider is responsible for how the servers work, what they carry and their terms.',

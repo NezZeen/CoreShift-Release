@@ -58,7 +58,11 @@ func buildRoute(o Options) obj {
 	}
 	rules = append(rules, obj{"ip_cidr": lanRanges, "outbound": tagDirect})
 	if o.DNS.BlockDoT {
-		rules = append(rules, obj{"port": 853, "action": "reject"})
+		// DNS over TLS only: TCP. UDP 853 is DNS over QUIC (RFC 9250),
+		// another protocol that merely shares the number; refusing it
+		// too left every DoQ server unreachable through the tunnel, for
+		// programs and for a user's own DoQ resolver alike.
+		rules = append(rules, obj{"port": 853, "network": "tcp", "action": "reject"})
 	}
 	if o.DNS.BlockBrowserDoH {
 		rules = append(rules, obj{"domain_suffix": browserDoHDomains, "outbound": tagProxy})

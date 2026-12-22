@@ -108,6 +108,8 @@ try {
     Check 'flutter build'
 } finally { Pop-Location }
 Copy-Item "$root\app\build\windows\x64\runner\Release\*" $stage -Recurse
+# The GPL goes with the program it covers.
+Copy-Item "$root\LICENSE" "$stage\LICENSE.txt"
 
 Step "cores from $Cores"
 Copy-Item $Cores "$stage\cores" -Recurse

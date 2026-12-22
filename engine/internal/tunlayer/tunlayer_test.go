@@ -165,8 +165,16 @@ func TestBuildLeakProtection(t *testing.T) {
 		t.Errorf("firefox canary rule = %v", canary)
 	}
 	routeRules := list(sub(cfg, "route"), "rules")
-	if find(routeRules, map[string]any{"port": float64(853), "action": "reject"}) == nil {
-		t.Error("DoT reject rule missing")
+	// DNS over TLS is TCP 853; DNS over QUIC is UDP 853 and must pass
+	// (the rule used to refuse every connection to the port, DoQ too).
+	if find(routeRules, map[string]any{"port": float64(853), "network": "tcp", "action": "reject"}) == nil {
+		t.Error("DoT reject rule (TCP only) missing")
+	}
+	for _, r := range routeRules {
+		m := r.(map[string]any)
+		if m["action"] == "reject" && m["port"] == float64(853) && m["network"] != "tcp" {
+			t.Errorf("a reject rule for port 853 that also takes UDP (DNS over QUIC): %v", m)
+		}
 	}
 	// Browsers set to use only their own DoH must keep working, through
 	// the tunnel.

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Вопрос / Question
+    url: https://t.me/CoreShift_app
+    about: Как настроить, где взять подписку и другие вопросы — в чате в Telegram. Questions go to the Telegram chat.
+  - name: Уязвимость / Vulnerability
+    url: https://github.com/NezZeen/CoreShift-Release/security/advisories/new
+    about: Не публикуйте уязвимость открыто — сообщите приватно. Report vulnerabilities privately.

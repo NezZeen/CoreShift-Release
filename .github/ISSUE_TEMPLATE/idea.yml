@@ -1,0 +1,24 @@
+name: Идея / Idea
+description: Предложить новую возможность или улучшение. Suggest a feature or an improvement.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Что хочется / What you want
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Зачем / Why
+      description: Какую задачу это решит. What problem it solves.
+  - type: dropdown
+    id: systems
+    attributes:
+      label: Системы / Systems
+      multiple: true
+      options:
+        - Windows
+        - Linux
+        - Android

@@ -104,15 +104,34 @@ func (x xray) Render(n *node.Node, o Options) ([]byte, error) {
 // outbound's finalmask; its freedom "fragment" is deprecated since.
 const xrayFinalMaskSince = "26.3.27"
 
+// xrayFlatSince is the oldest Xray known to take an outbound's server and
+// user flat in "settings"; 26.12.22 takes nothing else for VLESS, VMess,
+// Trojan and Shadowsocks.
+const xrayFlatSince = "26.11.9"
+
 func xrayOutbound(n *node.Node, o Options) (obj, error) {
 	n = keepHostName(n, o)
 	addr, sni := target(n, o)
-	server := func(extra obj) []any {
+	// flat: the server and its user straight in "settings". Xray 26.12.22
+	// refuses the old "vnext"/"servers" lists; 26.11.9 already takes the flat
+	// form, so only an Xray known to be older gets the lists.
+	flat := o.Version == "" || AtLeast(o.Version, xrayFlatSince)
+	server := func(listKey string, user obj, userInList bool) obj {
 		s := obj{"address": addr, "port": n.Port}
-		for k, v := range extra {
-			s[k] = v
+		if flat {
+			for k, v := range user {
+				s[k] = v
+			}
+			return s
 		}
-		return []any{s}
+		if userInList {
+			s["users"] = []any{user}
+		} else {
+			for k, v := range user {
+				s[k] = v
+			}
+		}
+		return obj{listKey: []any{s}}
 	}
 	var settings obj
 	switch n.Protocol {
@@ -125,17 +144,17 @@ func xrayOutbound(n *node.Node, o Options) (obj, error) {
 		if n.Flow != "" {
 			user["flow"] = n.Flow
 		}
-		settings = obj{"vnext": server(obj{"users": []any{user}})}
+		settings = server("vnext", user, true)
 	case node.VMess:
 		cipher := n.Cipher
 		if cipher == "" {
 			cipher = "auto"
 		}
-		settings = obj{"vnext": server(obj{"users": []any{obj{"id": n.UUID, "security": cipher}}})}
+		settings = server("vnext", obj{"id": n.UUID, "security": cipher}, true)
 	case node.Trojan:
-		settings = obj{"servers": server(obj{"password": n.Password})}
+		settings = server("servers", obj{"password": n.Password}, false)
 	case node.Shadowsocks:
-		settings = obj{"servers": server(obj{"method": n.Cipher, "password": n.Password})}
+		settings = server("servers", obj{"method": n.Cipher, "password": n.Password}, false)
 	case node.WireGuard:
 		w := n.WireGuard
 		if w == nil {

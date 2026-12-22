@@ -11,7 +11,7 @@ Name:           coreshift
 Version:        %{pkgversion}
 Release:        %{pkgrelease}
 Summary:        VPN client for subscriptions with automatic core switching
-License:        Proprietary
+License:        GPL-3.0-or-later
 URL:            https://github.com/NezZeen/CoreShift-Release
 
 # Prebuilt Go and Flutter binaries: no debug packages, no stripping or

@@ -278,7 +278,9 @@ type DNSOptions struct {
 	// broke browsers set to use nothing else, like Firefox's maximum
 	// protection.) The name is kept from then, as is the setting's.
 	BlockBrowserDoH bool
-	// BlockDoT rejects port 853, e.g. Android Private DNS in automatic mode.
+	// BlockDoT rejects TCP port 853 (DNS over TLS), e.g. Android Private
+	// DNS in automatic mode. DNS over QUIC, which is UDP 853, is not
+	// touched.
 	BlockDoT bool
 }
 

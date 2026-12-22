@@ -13,14 +13,55 @@
 [![Telegram chat](https://img.shields.io/badge/Telegram-chat-26A5E4?logo=telegram&logoColor=white)](https://t.me/CoreShift_app)
 
 </div>
-
 A VPN client for subscriptions on Windows, Linux and Android. It keeps the connection up by itself: it watches the core, the server and the network and fixes what broke, without the user's help.
 
 Inside are three proxy cores — **Xray, sing-box and mihomo**. If the current core crashes, rejects its config or stops passing traffic, CoreShift switches to the next one, while the tunnel and DNS stay as they are and apps keep their connections.
 
-Builds for Windows, Linux and Android are on the [Releases](https://github.com/NezZeen/CoreShift-Release/releases) page. One Android APK fits every phone: 64- and 32-bit, Android 7 and newer. Chat: [t.me/CoreShift_app](https://t.me/CoreShift_app) (in Russian).
+<p align="center">
+  <img src="docs/screenshots/desktop-home-en.png" alt="CoreShift on desktop: Home" width="62%">
+  &nbsp;
+  <img src="docs/screenshots/phone-home-en.png" alt="CoreShift on a phone: Home" width="23%">
+</p>
 
-If GitHub doesn't open for you, the same files are on the GitLab mirror: [CoreShift-Setup.exe](https://gitlab.com/NezZeen/coreshift/-/releases/permalink/latest/downloads/CoreShift-Setup.exe) for Windows, [CoreShift.apk](https://gitlab.com/NezZeen/coreshift/-/releases/permalink/latest/downloads/CoreShift.apk) for Android, every release at [gitlab.com/NezZeen/coreshift](https://gitlab.com/NezZeen/coreshift/-/releases).
+<details>
+<summary>More screenshots</summary>
+<br>
+
+| Servers | Rules | Light theme |
+| --- | --- | --- |
+| <img src="docs/screenshots/desktop-servers-en.png" alt="Servers"> | <img src="docs/screenshots/desktop-rules.png" alt="Rules"> | <img src="docs/screenshots/desktop-home-light.png" alt="Light theme"> |
+
+| Phone: servers | Phone: rules |
+| --- | --- |
+| <img src="docs/screenshots/phone-servers.png" alt="Servers on a phone" width="260"> | <img src="docs/screenshots/phone-rules.png" alt="Rules on a phone" width="260"> |
+
+The screenshots are taken in demo mode: the servers and addresses in them are not real.
+
+</details>
+
+## Download
+
+| System | File | What for |
+| --- | --- | --- |
+| Windows 10 and 11 | [CoreShift-Setup.exe](https://github.com/NezZeen/CoreShift-Release/releases/latest/download/CoreShift-Setup.exe) | Installer: the app, the service and the cores. |
+| Android 7 and newer | [CoreShift.apk](https://github.com/NezZeen/CoreShift-Release/releases/latest/download/CoreShift.apk) | Fits every phone. If you're not sure which one to take, take this one. |
+| | [CoreShift-arm64.apk](https://github.com/NezZeen/CoreShift-Release/releases/latest/download/CoreShift-arm64.apk) | Half the size, for modern 64-bit phones. |
+| | [CoreShift-armv7.apk](https://github.com/NezZeen/CoreShift-Release/releases/latest/download/CoreShift-armv7.apk) | For old 32-bit phones. |
+| Ubuntu, Debian, Mint | [CoreShift-amd64.deb](https://github.com/NezZeen/CoreShift-Release/releases/latest/download/CoreShift-amd64.deb) | `sudo apt install ./CoreShift-amd64.deb` |
+| Fedora, openSUSE | [CoreShift-x86_64.rpm](https://github.com/NezZeen/CoreShift-Release/releases/latest/download/CoreShift-x86_64.rpm) | `sudo dnf install ./CoreShift-x86_64.rpm` or `sudo zypper in ./CoreShift-x86_64.rpm` |
+| Arch, Manjaro | [CoreShift-x86_64.pkg.tar.zst](https://github.com/NezZeen/CoreShift-Release/releases/latest/download/CoreShift-x86_64.pkg.tar.zst) | `sudo pacman -U CoreShift-x86_64.pkg.tar.zst` |
+| Other Linux, Alpine (service only) | [CoreShift-linux-amd64.tar.gz](https://github.com/NezZeen/CoreShift-Release/releases/latest/download/CoreShift-linux-amd64.tar.gz) | Unpack and run `sudo ./install.sh`. |
+
+Every release with its changes is on the [Releases](https://github.com/NezZeen/CoreShift-Release/releases) page (the notes are in Russian). If GitHub doesn't open for you, the same files are on the mirror: [gitlab.com/NezZeen/coreshift](https://gitlab.com/NezZeen/coreshift/-/releases).
+
+## Quick start
+
+1. Download and install CoreShift for your system.
+2. On the first start, read and accept the terms.
+3. Add a subscription: press «Add to CoreShift» on your provider's subscription page, paste the link from the clipboard, or scan a QR code.
+4. Press «Connect». Pick a server on the Servers tab or leave «Fastest».
+
+Your VPN provider sells the subscription: CoreShift is only the program that connects to it.
 
 ## What the client does
 
@@ -30,6 +71,7 @@ If GitHub doesn't open for you, the same files are on the GitLab mirror: [CoreSh
 - **Adding.** With the «Добавить в CoreShift» button on a panel's subscription page (a `coreshift://add/<link>` link), from the clipboard (links meant for Happ, v2rayNG, v2RayTun, Hiddify, Clash and sing-box work too), from a QR code, or by hand. CoreShift asks before adding and never shows the key from the link. The system opens CoreShift only for `coreshift://`; other clients' schemes are left to them.
 - **Subscription updates** at the interval the panel suggests, or your own. Traffic and expiry are shown in the same units as the panel; a few days before expiry and at 90% traffic a warning with a «Renew» button and a notification appear.
 - **Choosing a server.** Pings to every server and «Fastest» in one tap. A server that doesn't answer a plain ping is tested with a real request through a core.
+- **A server's JSON.** The config of a server for Xray and sing-box can be viewed and edited; the edit survives subscription updates, and when the subscription's version changes CoreShift asks which one to keep.
 - **«Another server».** When a server stops answering, CoreShift moves to a working server of the subscription and says which one failed.
 
 ### A connection that holds
@@ -71,97 +113,68 @@ If GitHub doesn't open for you, the same files are on the GitLab mirror: [CoreSh
 - **CoreShift** looks for a new version once a day in the public [NezZeen/CoreShift-Release](https://github.com/NezZeen/CoreShift-Release), or on the mirror [gitlab.com/NezZeen/coreshift](https://gitlab.com/NezZeen/coreshift) when GitHub can't be reached. The manifest is signed with Ed25519 and checked against built-in keys, the installer against its SHA-256. On Windows the update is installed while the VPN is off and doesn't drop the connection; on Android the system installs it when you confirm; on Linux the app announces the new version and the package manager installs it.
 - **Cores** update themselves from their projects' releases. A new core is test-started first; if it doesn't start, the old one stays.
 
-## How it's built
+## For providers
 
-| Folder | What's there |
-| --- | --- |
-| `engine/` | The Go engine. On desktop it runs as the system service `coreshiftd`, on Android as a library inside the app (`engine/mobile`, gomobile). |
-| `app/` | The Flutter interface for Windows, Linux and Android (and a web demo). On desktop it talks to the service over a local HTTP API, on Android it calls the engine directly. |
-| `packaging/` | Building and releasing: the Windows installer (Inno Setup), the APK, Linux packages, signed update manifests, publishing. See [packaging/README.md](packaging/README.md) and [packaging/linux/README.md](packaging/linux/README.md) (in Russian). |
-| `docs/` | Results of feature and security reviews. |
-| `prototype/` | The original HTML mock-up of the interface, rewritten in Flutter in the app. |
+CoreShift works with subscriptions from the usual panels (Remnawave, Marzban, 3x-ui and others) with nothing to set up on the server. To make it easier for your users:
 
-### Engine (`engine/internal`)
+- **An «Add to CoreShift» button.** A `coreshift://add/<subscription link>` link opens CoreShift and adds the subscription once the user confirms.
+- **User-Agent.** CoreShift requests a subscription with `User-Agent: CoreShift/<version>`, for example `CoreShift/0.13.0`. A panel can use it to give CoreShift the format you want: a base64 list, Xray JSON or a Clash config.
+- **Subscription headers.** `Subscription-Userinfo`, `Profile-Title`, `Profile-Update-Interval`, `Profile-Web-Page-Url`, `Support-Url` (the «Support» button), `Announce` and `Announce-Url` are supported.
+- **Hidden settings** *(experimental)*. A `Hide-Settings: 1` header or a `#hide-settings: 1` line in the subscription body hides the subscription link and the server addresses from the user, and the server JSON is not available.
+- **Encrypted links and subscriptions** *(experimental, not yet tried with a real panel)*. A `coreshift://crypt/…` link and a subscription body encrypted with [age](https://age-encryption.org) open only in CoreShift. The public keys are in [packaging/link-recipients.txt](packaging/link-recipients.txt): the `age1…` key goes into a Remnawave response rule (`responseModifications.encryption`). This protects against casual forwarding, not against a determined attacker: the decryption key is in every copy of the program. Details, and the `coreshift-crypt` service that hands out such links, are in [docs/crypt-links.md](docs/crypt-links.md).
 
-| Package | Job |
-| --- | --- |
-| `service` | The heart of the service: connection state, reconnecting, «No network», choosing and switching servers, the journal, the local API and the event stream for the interface. |
-| `supervisor` | Runs the cores as separate processes, checks their health and switches to the next one on failure. |
-| `core` | Configs for Xray, sing-box and mihomo from one server description. |
-| `tunlayer` | The persistent TUN + DNS layer on sing-box (fake-ip), kept apart from the swappable core. |
-| `dnsguard` | Points the system's DNS into the tunnel and rolls changes back from a journal. |
-| `dnswake` | Renews the tunnel's DNS connections after the device sleeps (Android). |
-| `subscription`, `node` | Parsing subscriptions of every format and describing servers. |
-| `store` | Settings and subscriptions on disk, written atomically. |
-| `ruleset` | The built-in site databases for the rules and their checks on update. |
-| `ping` | Server pings and the default-route check («is there a network»). |
-| `doh` | DNS over HTTPS for server names the provider's DNS can't resolve. |
-| `apps`, `proc` | The list of running programs for the rules, and process control. |
-| `coreupdate` | Core updates from their GitHub releases. |
-| `selfupdate` | CoreShift's self-update: finding the release, checking the signature and SHA-256, downloading. |
-| `fsutil` | Shared file helpers. |
+## Questions
 
-Commands: `engine/cmd/coreshiftd` — the service and its subcommands (installing the service, checking for updates, connecting without the interface); `engine/cmd/coreshift-release` — preparing and signing release files, refreshing the built-in rule databases.
+<details>
+<summary><b>Windows says «Windows protected your PC»</b></summary>
 
-### Interface (`app/lib`)
+The installer is not signed with a paid Microsoft certificate, so SmartScreen doesn't know it. Press «More info» → «Run anyway». CoreShift checks its own updates: the manifest is signed and the installer is matched against its SHA-256.
+</details>
 
-| Folder | What's there |
-| --- | --- |
-| `api/` | The service API client, models, the service authenticity check (`proof.dart`), the demo backend. |
-| `state/` | App state, turning service errors into readable text, parsing import links, the leak check, hiding data in the journal. |
-| `ui/` | Pages (home, servers, rules, journal, settings, cores), shared widgets, theme, QR. |
-| `platform/` | Platform differences: tray and window on desktop, the Windows service, the Linux desktop, API access. |
+<details>
+<summary><b>Android won't install the APK</b></summary>
 
-### Key decisions
+Allow installing unknown apps for the browser or file manager you open the file with. If Play Protect warns about an unknown app, choose «Install anyway». After that CoreShift updates itself.
+</details>
 
-- **The core is swappable, the tunnel is persistent.** Cores run as separate processes with a SOCKS inbound (with a username and password per start). A separate layer holds TUN and DNS, so switching cores doesn't touch the system's routes or DNS.
-- **Separated privileges.** On Windows the service runs as SYSTEM and the interface without privileges; on Linux the service is root in a systemd sandbox; on Android it's a `VpnService`.
-- **A protected local API.** The service listens on `127.0.0.1` on a random port and accepts only requests with the token from `api.json` and the right `Host`; the app trusts the service only once it proves it knows the token (HMAC). On Windows only members of the «CoreShift Users» group may use the service, on Linux the `coreshift` group. Request size, timeouts and the number of event streams are limited.
-- **Updates are checked by signature**; the signing key never enters the repository.
+<details>
+<summary><b>Which APK should I pick?</b></summary>
+
+`CoreShift.apk` fits every phone. `arm64` and `armv7` are smaller builds for 64-bit and 32-bit processors. A wrong pick does no harm: Android simply won't install an APK that doesn't fit.
+</details>
+
+<details>
+<summary><b>GitHub doesn't open</b></summary>
+
+Every release is mirrored at [gitlab.com/NezZeen/coreshift](https://gitlab.com/NezZeen/coreshift/-/releases). An installed CoreShift looks for updates there itself when GitHub can't be reached.
+</details>
+
+<details>
+<summary><b>How to report a problem</b></summary>
+
+On the Journal tab press the copy button: the journal is copied together with the versions and the mode (on desktop it is also saved as a file in Downloads), with subscription links and UUIDs hidden. Send it to the [chat](https://t.me/CoreShift_app) or attach it to an [issue](https://github.com/NezZeen/CoreShift-Release/issues). Don't post your subscription link or server addresses: anyone can connect to your VPN with them.
+</details>
+
+<details>
+<summary><b>Does CoreShift collect data?</b></summary>
+
+No. CoreShift collects no statistics and sends nothing about you anywhere. On its own it contacts only GitHub and GitLab (updates of the program, the cores and the site databases), the services that show your IP and country on Home, the connectivity check addresses, DNS servers (DoH) when your provider's DNS can't find a server's name, and, when you press the button, speedtest.net. The subscription is requested from your provider.
+</details>
 
 ## Development
 
-You need Go, Flutter and Git. Building for Windows also needs Visual Studio (C++) and Inno Setup 6; for Android, the Android SDK with NDK 28.2 and `gomobile`; for Linux, WSL with Ubuntu 24.04.
+You need Go, Flutter and Git. How the code is laid out, checked and built is in [docs/architecture.md](docs/architecture.md) (in Russian), releases and updates in [packaging/README.md](packaging/README.md). Bugs and ideas go to [Issues](https://github.com/NezZeen/CoreShift-Release/issues), vulnerabilities as described in [SECURITY.md](SECURITY.md).
 
-Engine:
+## License
 
-```
-cd engine
-go vet ./...
-go test ./...
-GOOS=linux go build ./... && GOOS=linux go vet ./...
-GOOS=android GOARCH=arm64 go vet ./mobile
-```
+CoreShift is licensed under the [GNU GPL 3.0 or later](LICENSE): you may use, study, change and share it for free, and modified versions must be released under the same license with their source code.
 
-Interface:
-
-```
-cd app
-flutter analyze
-flutter test
-flutter run -d windows --dart-define=DEMO=true   # with the demo backend, no service needed
-```
-
-Dart code is formatted with `dart format --line-length 160`. The cores (xray, sing-box, mihomo) are not kept in git: the build takes them from `engine/testdata/bin`.
-
-## Building and releasing
-
-The version is the `VERSION` file; the build number is the commit count (users only see the version).
-
-```
-powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1               # Windows installer
-powershell -ExecutionPolicy Bypass -File packaging\android\build.ps1               # APK for phones (arm64; -Abi armeabi-v7a, -Abi universal)
-powershell -ExecutionPolicy Bypass -File packaging\android\build.ps1 -Abi x86_64   # APK for the emulator
-powershell -ExecutionPolicy Bypass -File packaging\linux\build-wsl.ps1 -Ref main   # .deb, .rpm, Arch, .tar.gz (in WSL)
-```
-
-A full release: `packaging\release.ps1 -Version X` builds every platform and signs the manifests, `packaging\publish.ps1 -Version X` publishes the release to [NezZeen/CoreShift-Release](https://github.com/NezZeen/CoreShift-Release). Details are in [packaging/README.md](packaging/README.md).
+The cores are included unchanged and come under their own licenses: [Xray](https://github.com/XTLS/Xray-core) — MPL 2.0, [sing-box](https://github.com/SagerNet/sing-box) and [mihomo](https://github.com/MetaCubeX/mihomo) — GPL 3.0. Their source code is in those projects' repositories.
 
 ## Disclaimer
 
-- CoreShift is free, open-source software for non-commercial use only: personal use, learning and research. Selling it or using it commercially is not allowed.
-- CoreShift does not provide servers, subscriptions or VPN services and is not affiliated with anyone who sells them. Your provider is responsible for its servers, their content and its terms.
-- You decide how to use the software and are responsible for complying with the laws of your country.
-- The software is provided "as is", without warranty of any kind. The author is not liable for any damage, data loss or other consequences of its use.
+- CoreShift does not provide servers, subscriptions or VPN services and is not affiliated with those who sell them. Your provider is responsible for how the servers work, what they carry and their terms.
+- You decide how to use the program, and you are responsible for complying with the laws of your country.
+- The program is distributed «as is», without any warranty. The author is not liable for damage, loss of data or any other consequences of its use.
 
-On first launch CoreShift shows these terms and works only once they are accepted; they can be read again in the settings.
+On the first start CoreShift shows these terms and works only once you accept them; you can read them again in the settings.

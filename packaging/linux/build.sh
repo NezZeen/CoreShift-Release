@@ -143,6 +143,8 @@ find "$cores" -maxdepth 1 -type f \( -iname 'LICENSE*' -o -iname '*.md' \) ! -in
 	exit 1
 }
 install -m 755 "$here/coreshift-setup.sh" "$bundle/coreshift-setup.sh"
+# The GPL goes with the program it covers.
+install -m 644 "$root/LICENSE" "$bundle/LICENSE"
 
 # render fills in where the files are for the service and the menu entry.
 render() { sed -e "s|@BINDIR@|$1|g" -e "s|@LIBDIR@|$2|g" "$3"; }
@@ -243,7 +245,7 @@ if want arch; then
 			echo "packager = CoreShift build.sh"
 			echo "size = $((size_kb * 1024))"
 			echo "arch = $pac_arch"
-			echo "license = LicenseRef-Proprietary"
+			echo "license = GPL-3.0-or-later"
 			for dep in gtk3 libglvnd libx11 libxi systemd; do echo "depend = $dep"; done
 			echo "optdepend = polkit: start the service from the app"
 			echo "optdepend = libnotify: notifications"

@@ -182,6 +182,10 @@ func (p *platform) AutoDetectInterfaceControl(int) error        { return nil }
 
 func (p *platform) UsePlatformInterface() bool { return true }
 
+// UnderAppStore is true only for Apple App Store builds, where sing-box
+// leaves out the TUN loopback addresses; Android is never one.
+func (p *platform) UnderAppStore() bool { return false }
+
 func (p *platform) OpenInterface(options *tun.Options, _ option.TunPlatformOptions) (tun.Tun, error) {
 	cfg := &TunConfig{
 		MTU:            int32(options.MTU),

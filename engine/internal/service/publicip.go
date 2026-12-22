@@ -25,9 +25,12 @@ type IPInfo struct {
 
 // ipLookups answer with the caller's address: Cloudflare's trace with the
 // country as well, then a plain one in case Cloudflare is out of reach.
+// Each is named by its host, never by a bare IP: a server that sends some
+// sites out another way (WARP for Cloudflare's domains, say) picks that by
+// the name, and a lookup by IP slipped past such a rule and showed the
+// server's own address instead of the one sites see.
 var ipLookups = []string{
 	"https://www.cloudflare.com/cdn-cgi/trace",
-	"https://1.1.1.1/cdn-cgi/trace",
 	"https://api.ipify.org",
 }
 

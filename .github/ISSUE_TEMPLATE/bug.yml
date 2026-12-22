@@ -1,0 +1,64 @@
+name: Ошибка / Bug
+description: CoreShift работает не так, как должен. Something doesn't work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > [!WARNING]
+        > **Не вставляйте ссылку на подписку, ключи, UUID и адреса серверов** — issue видят все, и по ним можно подключиться к вашему VPN. Журнал копируйте кнопкой во вкладке «Журнал»: она всё это скрывает.
+        > **Don't paste your subscription link, keys, UUIDs or server addresses** — issues are public. Copy the journal with the button on the Journal tab: it hides them.
+  - type: input
+    id: version
+    attributes:
+      label: Версия CoreShift / Version
+      description: Настройки → «О приложении». Settings → About.
+      placeholder: "0.13.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: Система / System
+      options:
+        - Windows
+        - Linux
+        - Android
+    validations:
+      required: true
+  - type: input
+    id: system_version
+    attributes:
+      label: Версия системы / System version
+      placeholder: "Windows 11 24H2, Ubuntu 24.04, Android 14"
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Режим / Mode
+      options:
+        - Все приложения через VPN (TUN) / All apps through the VPN
+        - Прокси (системный или вручную) / Proxy
+        - Не знаю / Not sure
+  - type: dropdown
+    id: core
+    attributes:
+      label: Ядро / Core
+      description: Видно на главной. Shown on Home.
+      options:
+        - Xray
+        - sing-box
+        - mihomo
+        - Не знаю / Not sure
+  - type: textarea
+    id: what
+    attributes:
+      label: Что случилось / What happened
+      description: Что вы делали, что ожидали и что произошло вместо этого. What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: journal
+    attributes:
+      label: Журнал / Journal
+      description: Вставьте журнал, скопированный кнопкой в приложении, или приложите файл. Paste the journal copied with the app's button, or attach the file.
+      render: text

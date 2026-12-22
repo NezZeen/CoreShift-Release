@@ -120,7 +120,7 @@ const settingsRu = <String, String>{
   'settings.guard.dot.title': 'Блокировать DNS-over-TLS (порт 853)',
   'settings.guard.dot.desc.android':
       'Android в режиме «Частный DNS: автоматически» перейдёт на обычный DNS. Если «Частный DNS» задан вручную, сайты перестанут открываться',
-  'settings.guard.dot.desc': 'Программы с собственным DNS-over-TLS перейдут на DNS через туннель',
+  'settings.guard.dot.desc': 'Программы с собственным DNS-over-TLS (TCP, порт 853) перейдут на DNS через туннель. DNS-over-QUIC (UDP) это не затрагивает',
   'settings.guard.strict.title': 'Строгий DNS в Windows',
   'settings.guard.strict.desc': 'Запретить Windows опрашивать DNS других сетевых адаптеров в обход туннеля',
   'settings.guard.title': 'Защита от утечек DNS',
@@ -148,7 +148,7 @@ const settingsRu = <String, String>{
       'Раз в день CoreShift проверяет новую версию и ставит её сам, когда VPN выключен. '
       'Если VPN включён, установка подождёт.',
   'settings.disclaimer.title': 'Отказ от ответственности',
-  'settings.disclaimer.desc': 'Некоммерческая программа «как есть»: серверы и подписки предоставляет ваш провайдер',
+  'settings.disclaimer.desc': 'Свободная программа (GPL 3.0) «как есть»: серверы и подписки предоставляет ваш провайдер',
   'settings.disclaimer.read': 'Прочитать',
 
   // Settings page: the cores card.
@@ -425,7 +425,7 @@ const settingsEn = <String, String>{
   'settings.guard.dot.title': 'Block DNS-over-TLS (port 853)',
   'settings.guard.dot.desc.android':
       'Android in “Private DNS: automatic” mode will fall back to plain DNS. If “Private DNS” is set by hand, sites will stop opening',
-  'settings.guard.dot.desc': 'Programs with their own DNS-over-TLS will switch to DNS through the tunnel',
+  'settings.guard.dot.desc': 'Programs with their own DNS-over-TLS (TCP, port 853) will switch to DNS through the tunnel. DNS-over-QUIC (UDP) is not affected',
   'settings.guard.strict.title': 'Strict DNS in Windows',
   'settings.guard.strict.desc': 'Stop Windows from asking the DNS of other network adapters around the tunnel',
   'settings.guard.title': 'DNS leak protection',
@@ -453,7 +453,7 @@ const settingsEn = <String, String>{
       'Once a day CoreShift checks for a new version and installs it by itself while the VPN is off. '
       'If the VPN is on, the install waits.',
   'settings.disclaimer.title': 'Disclaimer',
-  'settings.disclaimer.desc': 'A non-commercial program “as is”: servers and subscriptions are provided by your provider',
+  'settings.disclaimer.desc': 'Free software (GPL 3.0) “as is”: servers and subscriptions are provided by your provider',
   'settings.disclaimer.read': 'Read',
 
   // Settings page: the cores card.

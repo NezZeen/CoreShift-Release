@@ -121,7 +121,7 @@ func TestXrayRender(t *testing.T) {
 	fx := fixtures(t)
 	cfg := decodeJSON(t, render(t, xray{}, fx["vless-reality-vision"], Options{}))
 	out := dig(cfg, "outbounds", 0)
-	if dig(out, "protocol") != "vless" || dig(out, "settings", "vnext", 0, "users", 0, "flow") != "xtls-rprx-vision" {
+	if dig(out, "protocol") != "vless" || dig(out, "settings", "flow") != "xtls-rprx-vision" {
 		t.Errorf("vless outbound = %v", out)
 	}
 	if dig(out, "streamSettings", "security") != "reality" || dig(out, "streamSettings", "realitySettings", "serverName") != "www.example.com" {
@@ -312,7 +312,7 @@ func TestServerAddrKeepsHostnameAsSNI(t *testing.T) {
 	n.TLS.ServerName = ""               // so SNI must fall back to it
 	o := Options{ServerAddr: "198.51.100.7"}
 	x := decodeJSON(t, render(t, xray{}, n, o))
-	if dig(x, "outbounds", 0, "settings", "vnext", 0, "address") != "198.51.100.7" ||
+	if dig(x, "outbounds", 0, "settings", "address") != "198.51.100.7" ||
 		dig(x, "outbounds", 0, "streamSettings", "tlsSettings", "serverName") != "edge.example.com" {
 		t.Errorf("xray = %v", dig(x, "outbounds", 0))
 	}
@@ -451,5 +451,25 @@ func TestWithFragment(t *testing.T) {
 	n := parse("anytls://pw@203.0.113.5:443?sni=a.example.com")
 	if got := WithFragment(&n, []Kind{Mihomo}); !slices.Equal(got, []Kind{Mihomo}) {
 		t.Errorf("mihomo alone: %v", got)
+	}
+}
+
+// TestXrayServerListsOnlyForOldXray: Xray 26.12.22 refuses "vnext" and
+// "servers"; an Xray known to be older than the flat form keeps the lists.
+func TestXrayServerListsOnlyForOldXray(t *testing.T) {
+	n := &node.Node{Protocol: node.VMess, Server: "192.0.2.5", Port: 443, UUID: "11111111-2222-3333-4444-555555555555"}
+	for _, tc := range []struct {
+		version string
+		flat    bool
+	}{{"", true}, {"26.11.9", true}, {"26.12.22", true}, {"26.10.29", false}, {"26.3.27", false}} {
+		out, err := xrayOutbound(n, Options{Version: tc.version}.withDefaults())
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := out["settings"].(obj)
+		_, lists := s["vnext"]
+		if tc.flat == lists || (tc.flat && s["address"] != "192.0.2.5") {
+			t.Errorf("version %q: settings = %v, want flat %v", tc.version, s, tc.flat)
+		}
 	}
 }

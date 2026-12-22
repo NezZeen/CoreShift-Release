@@ -80,6 +80,7 @@ adfox.ru
 adguard-dns.com
 adguard.com
 again.info
+age-encryption.org
 alive.store
 amazon.com
 android.app
@@ -127,6 +128,7 @@ c.org
 c.store
 c.top
 c.transport.host
+c2sp.org
 cachefly.cachefly.net
 captive.apple.com
 cdn.jsdelivr.net
@@ -161,6 +163,7 @@ cp.cloudflare.com
 crashlytics.com
 ctile.is
 cur.info
+d.info
 d.org
 dart.dev
 dart.library.io
@@ -229,6 +232,7 @@ fonts.gstatic.com
 frame.top
 free.freeipapi.com
 freeipapi.com
+fsf.org
 fyne.io
 g.co
 g.org
@@ -311,6 +315,7 @@ ipwho.is
 j.network
 java.io
 java.net
+jsontokenkind.space
 k8s.io
 l.silent.store
 lang.ru
@@ -388,6 +393,7 @@ req.link
 req.url.host
 rows.info
 rr1---sn-n8v7znsz.googlevideo.com
+rule.network
 rules.own.info
 rutracker.org
 s.cfg.store
@@ -472,6 +478,7 @@ tdesktop.com
 telegram.me
 telegram.org
 test-ipv6.com
+textalignvertical.top
 this.info
 this.org
 this.top
@@ -512,6 +519,7 @@ wikipedia.org
 withgoogle.com
 www.blogger.com
 www.cloudflare.com
+www.gnu.org
 www.google.com
 www.google.ru
 www.gstatic.com

@@ -324,8 +324,11 @@ func TestKeyedGate(t *testing.T) {
 	}
 	defer pc.Close()
 	pc.SetDeadline(time.Now().Add(5 * time.Second))
-	for i := range 3 {
+	for i, size := range []int{0, 0, 0, 100, 1200, 1400} {
 		msg := fmt.Sprintf("ping %d", i)
+		if size > 0 {
+			msg = fmt.Sprintf("%0*d", size, i)
+		}
 		if _, err := pc.WriteTo([]byte(msg), net.UDPAddrFromAddrPort(echo)); err != nil {
 			t.Fatal(err)
 		}
