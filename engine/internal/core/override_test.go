@@ -104,7 +104,7 @@ func TestOverrideKeepsConnectionOptions(t *testing.T) {
 		}
 	}
 	// An address the user changed is theirs.
-	m["settings"].(obj)["servers"].([]any)[0].(obj)["address"] = "203.0.113.99"
+	m["settings"].(obj)["address"] = "203.0.113.99"
 	edited, _ = json.Marshal(m)
 	n.Override["xray"] = edited
 	cfg, _ = xray{}.Render(&n, Options{ServerAddr: "198.51.100.7"})
