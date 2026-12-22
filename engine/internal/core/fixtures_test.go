@@ -78,6 +78,14 @@ func fixtures(t *testing.T) map[string]node.Node {
 		n.Name = name
 		out[name] = n
 	}
+	return out
+}
+
+// fixturesWithEdits is the fixtures and, besides them, servers carrying the user's
+// own edit of their JSON, for the tests that have the cores check configs.
+func fixturesWithEdits(t *testing.T) map[string]node.Node {
+	t.Helper()
+	out := fixtures(t)
 	// The user's own edits of a server's JSON (part B of the JSON editor): the
 	// generated outbound with a change of a field, for each core that takes
 	// edits. The cores must accept the config that carries it.

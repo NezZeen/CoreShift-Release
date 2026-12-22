@@ -28,7 +28,7 @@ func TestCoresAcceptConfigs(t *testing.T) {
 		SingBox: os.Getenv("SINGBOX_BIN"),
 		Mihomo:  os.Getenv("MIHOMO_BIN"),
 	}
-	fx := fixtures(t)
+	fx := fixturesWithEdits(t)
 	names := make([]string, 0, len(fx))
 	for name := range fx {
 		names = append(names, name)

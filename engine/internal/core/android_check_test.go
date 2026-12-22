@@ -76,7 +76,7 @@ func TestAndroidCoresAcceptConfigs(t *testing.T) {
 	var checks []check
 	var script bytes.Buffer
 	cases := filepath.Join(local, "cases")
-	fx := fixtures(t)
+	fx := fixturesWithEdits(t)
 	names := make([]string, 0, len(fx))
 	for name := range fx {
 		names = append(names, name)

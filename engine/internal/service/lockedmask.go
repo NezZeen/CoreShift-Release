@@ -139,7 +139,7 @@ func (s *Service) maskPattern() *regexp.Regexp {
 		return nil
 	}
 	sort.Slice(terms, func(i, j int) bool { return len(terms[i]) > len(terms[j]) })
-	return regexp.MustCompile(`(?i)` + strings.Join(terms, "|"))
+	return regexp.MustCompile(`(?i)(?:` + strings.Join(terms, "|") + `)(?::\d{1,5})?`)
 }
 
 // hideLocked is text without the addresses of locked subscriptions.

@@ -33,7 +33,7 @@ func TestLockedAddressesAreHiddenInEverythingHandedOut(t *testing.T) {
 	// The failure of a connection to a server that cannot be reached.
 	h.svc.fail(errors.New("dial tcp " + lockedHost + ":443: connect: connection refused (sni " + lockedSNI + ")"))
 	st := h.svc.Status()
-	noSecrets(t, "status error", st.Error, bad...)
+	noSecrets(t, "status error", st.Error, append(bad, "<hidden>:443", ":443")...)
 	if !strings.Contains(st.Error, "connection refused") {
 		t.Errorf("the reason went with the address: %q", st.Error)
 	}
