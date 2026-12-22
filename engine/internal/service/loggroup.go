@@ -36,7 +36,7 @@ var (
 	connRE   = regexp.MustCompile(`\[\s*\d+\s+[0-9.]+[a-z0-9.]*\s*\]`)
 	// Addresses, alone, with a port or several in brackets: "[a,b,c]";
 	// a name with a port, "cp.cloudflare.com:80", Xray's "tcp:" before it.
-	listRE     = regexp.MustCompile(`\[[0-9a-fA-F:.,\s]{3,}\]`)
+	listRE     = regexp.MustCompile(`\[[0-9a-fA-F:.,\s]{3,}\](?::\d+)?`)
 	addrRE     = regexp.MustCompile(`\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b`)
 	hostPortRE = regexp.MustCompile(`\b(?:[A-Za-z0-9-]+\.)+[A-Za-z][A-Za-z0-9-]*:\d+\b`)
 	spaces     = regexp.MustCompile(`\s+`)

@@ -29,13 +29,14 @@ func (s *Service) serverAddr(ctx context.Context, host string) (netip.Addr, erro
 	if err != nil {
 		return netip.Addr{}, &resolveError{host: host, err: err}
 	}
+	// Before the checks below, which say the address in their errors.
+	s.noteResolved(host, a)
 	// A name that resolves into the tunnel's own ranges (a stale fake-IP
 	// answer, or a hostile record) would send the server's traffic back into
 	// the tunnel that carries it: say so rather than loop.
 	if serverroute.InTunnelRange(a) {
 		return netip.Addr{}, &resolveError{host: host, err: fmt.Errorf("%w: the name resolves to %s, an address of the tunnel itself", errTunnelRange, a)}
 	}
-	s.noteResolved(host, a)
 	return a, nil
 }
 

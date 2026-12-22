@@ -1,6 +1,8 @@
 package service
 
 import (
+	"context"
+	"net/netip"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -101,4 +103,56 @@ func TestHideLockedLeavesOpenSubscriptionsAlone(t *testing.T) {
 	if h.svc.hideLocked("plain text of a journal") != "plain text of a journal" {
 		t.Error("an ordinary line changed")
 	}
+}
+
+// An IPv6 server is said in brackets with its port («dial tcp [::1]:47391»)
+// and «::1» is shorter than any text the mask keeps: neither the brackets,
+// nor the port, nor a short address may stay.
+func TestHideLockedIPv6Servers(t *testing.T) {
+	h, srv, _ := addLocked(t)
+	body := "#hide-settings: 1\\ntrojan://pw@[::1]:47391?sni=v6a.example.com#A\\ntrojan://pw@[2001:db8::5]:47392?sni=v6b.example.com#B"
+	code, added := rawCall(t, srv, "POST", "/v1/subscriptions", `{"content":"`+body+`"}`)
+	if code != http.StatusCreated {
+		t.Fatalf("add: %d %s", code, added)
+	}
+	for _, line := range []string{
+		"dial tcp [::1]:47391: connectex: No connection could be made",
+		"tunneling request to tcp:www.example.com:80 via [::1]:47391",
+		"dialing TCP to tcp:[2001:db8::5]:47392",
+		"error: [2001:db8::5]:47392 connect error: dial tcp [2001:db8::5]:47392: i/o timeout",
+		"the server 2001:db8::5 does not answer",
+		"connect ::1 refused",
+	} {
+		got := h.svc.hideLocked(line)
+		noSecrets(t, "line", got, "::1", "2001:db8", "47391", "47392", "[", "]")
+		if !strings.Contains(got, lockedHidden) {
+			t.Errorf("nothing hidden in %q: %q", line, got)
+		}
+	}
+	// Another address that only holds «::1» is not cut in two.
+	if got := h.svc.hideLocked("link-local fe80::1 is the gateway"); !strings.Contains(got, "fe80::1") {
+		t.Errorf("an unrelated address was cut: %q", got)
+	}
+	if got := h.svc.hideLocked("via [::1]:47391"); strings.Contains(got, "47391") {
+		t.Errorf("port stayed: %q", got)
+	}
+}
+
+// A name that resolves into the tunnel's own range fails with the address in
+// the error: it is a resolved address of a locked server like any other.
+func TestResolvedAddressInTunnelRangeErrorIsHidden(t *testing.T) {
+	h, srv, _ := addLocked(t)
+	code, added := rawCall(t, srv, "POST", "/v1/subscriptions", `{"content":"#hide-settings: 1\ntrojan://pw@far.example.com:47393?sni=sni.example.com#F"}`)
+	if code != http.StatusCreated {
+		t.Fatalf("add: %d %s", code, added)
+	}
+	h.svc.cfg.lookup = func(context.Context, string, netip.AddrPort) (netip.Addr, error) {
+		return netip.MustParseAddr("198.18.0.109"), nil
+	}
+	_, err := h.svc.serverAddr(context.Background(), "far.example.com")
+	if err == nil {
+		t.Fatal("no error for an address of the tunnel")
+	}
+	got := h.svc.hideLocked(err.Error())
+	noSecrets(t, "the error", got, "198.18.0.109", "far.example.com")
 }

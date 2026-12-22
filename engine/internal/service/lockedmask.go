@@ -32,7 +32,8 @@ type lockedMask struct {
 	gen   uint64 // bumped when the subscriptions or the resolved addresses change
 	built uint64
 	ready bool
-	re    *regexp.Regexp
+	re    *regexp.Regexp // names, IPv4 addresses and long texts
+	re6   *regexp.Regexp // IPv6 addresses, which are short and carry colons themselves
 	known map[string]bool // addresses a locked server's name resolved to
 }
 
@@ -97,10 +98,10 @@ func nodeTerms(n *node.Node) []string {
 // maskPattern builds the pattern from the locked subscriptions, leaving out
 // what a subscription that is not locked has too: the user sees that in the
 // app anyway.
-func (s *Service) maskPattern() *regexp.Regexp {
+func (s *Service) maskPattern() (re, re6 *regexp.Regexp) {
 	st := s.Store()
 	if st == nil {
-		return nil
+		return nil, nil
 	}
 	open := map[string]bool{}
 	hide := map[string]bool{}
@@ -126,8 +127,17 @@ func (s *Service) maskPattern() *regexp.Regexp {
 		hide[a] = true
 	}
 	s.mask.mu.Unlock()
-	var terms []string
+	var terms, terms6 []string
 	for t := range hide {
+		t = strings.Trim(t, "[]")
+		if a, err := netip.ParseAddr(t); err == nil && a.Is6() {
+			// «[::1]:443» in a line: the brackets and the port go with it,
+			// and «::1» is too short for the rule below.
+			if !open[t] {
+				terms6 = append(terms6, regexp.QuoteMeta(t))
+			}
+			continue
+		}
 		// A short or generic text would hide ordinary words; a quote or a
 		// backslash would break a JSON text.
 		if open[t] || len(t) < 4 || t == "/" || strings.ContainsAny(t, "\"\\") {
@@ -135,11 +145,18 @@ func (s *Service) maskPattern() *regexp.Regexp {
 		}
 		terms = append(terms, regexp.QuoteMeta(t))
 	}
-	if len(terms) == 0 {
-		return nil
+	if len(terms) > 0 {
+		sort.Slice(terms, func(i, j int) bool { return len(terms[i]) > len(terms[j]) })
+		re = regexp.MustCompile(`(?i)(?:` + strings.Join(terms, "|") + `)(?::\d{1,5})?`)
 	}
-	sort.Slice(terms, func(i, j int) bool { return len(terms[i]) > len(terms[j]) })
-	return regexp.MustCompile(`(?i)(?:` + strings.Join(terms, "|") + `)(?::\d{1,5})?`)
+	if len(terms6) > 0 {
+		sort.Slice(terms6, func(i, j int) bool { return len(terms6[i]) > len(terms6[j]) })
+		alt := strings.Join(terms6, "|")
+		// In brackets, with the port; bare, only when no hex digit or colon
+		// touches it (so that «::1» is not cut out of «fe80::1»).
+		re6 = regexp.MustCompile(`(?i)\[(?:` + alt + `)\](?::\d{1,5})?|(^|[^0-9a-f:.])(?:` + alt + `)($|[^0-9a-f:])`)
+	}
+	return re, re6
 }
 
 // hideLocked is text without the addresses of locked subscriptions.
@@ -152,18 +169,21 @@ func (s *Service) hideLocked(text string) string {
 	gen := s.mask.gen
 	s.mask.mu.Unlock()
 	if stale {
-		re := s.maskPattern()
+		re, re6 := s.maskPattern()
 		s.mask.mu.Lock()
-		s.mask.re, s.mask.built, s.mask.ready = re, gen, true
+		s.mask.re, s.mask.re6, s.mask.built, s.mask.ready = re, re6, gen, true
 		s.mask.mu.Unlock()
 	}
 	s.mask.mu.Lock()
-	re := s.mask.re
+	re, re6 := s.mask.re, s.mask.re6
 	s.mask.mu.Unlock()
-	if re == nil {
-		return text
+	if re6 != nil {
+		text = re6.ReplaceAllString(text, "${1}"+lockedHidden+"${2}")
 	}
-	return re.ReplaceAllString(text, lockedHidden)
+	if re != nil {
+		text = re.ReplaceAllString(text, lockedHidden)
+	}
+	return text
 }
 
 // hideArgs is the texts of args without them.

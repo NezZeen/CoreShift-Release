@@ -509,3 +509,17 @@ func BenchmarkLogFlood(b *testing.B) {
 
 // durationText is a period for the log: "30 с", "2 мин".
 func durationText(d time.Duration) string { return durationMsg(d).String() }
+
+// An IPv6 server's port goes with its address into the shape of a line: the
+// grouped line is shown after the mask of locked subscriptions has looked at
+// the original, and a port left in the shape names the server.
+func TestLogShapeTakesThePortOfAnIPv6Address(t *testing.T) {
+	for _, line := range []string{
+		"ERROR [123 1ms] connection: open connection to [2001:db8::5]:47391 using outbound/shadowsocks[proxy]: dial tcp [2001:db8::5]:47391: i/o timeout",
+		"WARN [TCP] dial proxy (match Match/) 127.0.0.1:5000 --> [::1]:47391 error: [::1]:47391 connect error: dial tcp [::1]:47391: refused",
+	} {
+		if got := logShape(line); strings.Contains(got, "47391") {
+			t.Errorf("a port stayed in %q", got)
+		}
+	}
+}
