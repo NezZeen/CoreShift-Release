@@ -85,6 +85,15 @@ packaging/linux/build.sh --cores "`$cores" --out "`$work/dist"
 cp "`$work"/dist/coreshift[-_]* '$(WslPath $OutDir)/'
 rm -rf "`$work"
 "@
+# CoreShift's key for encrypted links goes to the build in the environment
+# (WSLENV), never into a file or the repository.
+. "$PSScriptRoot\..\linkkey.ps1"
+$linkIds = LinkKeyIdentities
+$oldWslEnv = $env:WSLENV
+if ($linkIds) {
+    $env:CORESHIFT_LINK_IDENTITIES = $linkIds
+    $env:WSLENV = if ($oldWslEnv) { "$oldWslEnv`:CORESHIFT_LINK_IDENTITIES" } else { 'CORESHIFT_LINK_IDENTITIES' }
+}
 $tmp = Join-Path $env:TEMP "coreshift-build-linux-$PID.sh"
 [IO.File]::WriteAllText($tmp, $script.Replace("`r`n", "`n"), (New-Object Text.UTF8Encoding $false))
 try {
@@ -96,5 +105,8 @@ try {
     $code = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     if ($code -ne 0) { throw "the Linux build in WSL $Distro failed (exit code $code)" }
-} finally { Remove-Item $tmp -ErrorAction SilentlyContinue }
+} finally {
+    Remove-Item $tmp -ErrorAction SilentlyContinue
+    if ($linkIds) { $env:WSLENV = $oldWslEnv; Remove-Item Env:\CORESHIFT_LINK_IDENTITIES -ErrorAction SilentlyContinue }
+}
 Get-ChildItem $OutDir -Filter 'coreshift*' | ForEach-Object { Write-Host "  $($_.FullName)" }

@@ -1,0 +1,7 @@
+# CoreShift's public keys for encrypted links and subscriptions (age).
+#
+# Not made yet: the owner runs, once,
+#   coreshift-release linkkey init -recipients packaging/link-recipients.txt
+# which makes the secret key in %USERPROFILE%\.coreshift\link-identity.txt (never
+# committed) and writes the public recipients here (age1... and age1pq1...).
+# This file is public; committing it is fine.

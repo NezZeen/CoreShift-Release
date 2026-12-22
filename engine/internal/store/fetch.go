@@ -39,6 +39,7 @@ func (s *Store) Refresh(ctx context.Context, id string) (Subscription, error) {
 		// Keep edits made while fetching; take only what the fetch produced.
 		cur.Info, cur.Format, cur.Nodes, cur.Skipped, cur.Auto = sub.Info, sub.Format, sub.Nodes, sub.Skipped, sub.Auto
 		cur.UpdatedAt, cur.CheckedAt, cur.LastError = sub.UpdatedAt, sub.CheckedAt, ""
+		cur.Sealed, cur.HideSettings = cur.Sealed || sub.Sealed, sub.HideSettings
 		repointSelection(d, cur)
 		sub = *cur
 		return nil
@@ -83,7 +84,12 @@ func (s *Store) load(ctx context.Context, sub *Subscription, content string) err
 	var f subscription.Fetched
 	var err error
 	if content != "" {
-		f.Result, err = subscription.Parse([]byte(content))
+		plain, sealed, oerr := subscription.Open([]byte(content))
+		if oerr != nil {
+			return oerr
+		}
+		f.Sealed, f.HideSettings = sealed, subscription.HidesSettings(nil, plain)
+		f.Result, err = subscription.Parse(plain)
 	} else {
 		f, err = s.fetchLocked(ctx, sub)
 		if err != nil && len(f.Nodes) == 0 {
@@ -100,6 +106,7 @@ func (s *Store) load(ctx context.Context, sub *Subscription, content string) err
 		return err
 	}
 	sub.Info = infoOf(f.Info)
+	sub.Sealed, sub.HideSettings = sub.Sealed || f.Sealed, f.HideSettings
 	sub.Format, sub.Nodes, sub.Skipped, sub.Auto = string(f.Format), f.Nodes, nil, f.Auto
 	for _, sk := range f.Skipped {
 		sub.Skipped = append(sub.Skipped, sk.String())

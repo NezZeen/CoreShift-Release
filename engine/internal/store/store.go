@@ -75,6 +75,14 @@ type Subscription struct {
 	CheckedAt time.Time `json:"checked_at,omitzero"`
 	LastError string    `json:"last_error,omitempty"`
 
+	// Sealed: the provider locked the subscription for good: it was added
+	// by a coreshift://crypt/ link or its body came encrypted to CoreShift's
+	// key. HideSettings: its last response asked, as Happ's hide-settings
+	// does, for the settings to stay hidden; every refresh decides it anew.
+	// Either way the subscription is Locked (IsLocked, locked.go).
+	Sealed       bool `json:"sealed,omitempty"`
+	HideSettings bool `json:"hide_settings,omitempty"`
+
 	// fps caches the fingerprints of Nodes, which are never changed in
 	// place, only replaced: fpOf is the node list they were computed for.
 	fps  []string

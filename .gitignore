@@ -25,3 +25,7 @@
 
 # The service built by `go build` in its own folder.
 /engine/cmd/coreshiftd/coreshiftd
+
+# CoreShift's secret keys for encrypted links: kept in %USERPROFILE%\.coreshift,
+# put into builds by packaging/linkkey.ps1, never in the repository.
+link-identity*.txt

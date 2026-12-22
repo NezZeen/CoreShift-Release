@@ -125,6 +125,7 @@ func (s *Service) LeakTest(ctx context.Context) (LeakResult, error) {
 	s.mu.Lock()
 	server := s.lastNode.Server
 	s.mu.Unlock()
+	locked := s.lastNodeLocked()
 
 	// Both addresses come from elsewhere; they are looked up meanwhile.
 	var wg sync.WaitGroup
@@ -162,6 +163,9 @@ func (s *Service) LeakTest(ctx context.Context) (LeakResult, error) {
 		return LeakResult{}, err
 	}
 	res.Server, res.ServerIP, res.Home = st.Node, serverIP, home
+	if locked {
+		res.ServerIP = ""
+	}
 	j := s.leakJudge()
 	j.apply(&res)
 	// Only the VPN's address goes to the geolocation services, and only when

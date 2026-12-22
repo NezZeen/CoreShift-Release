@@ -92,9 +92,11 @@ Step "coreshiftd $version build $build ($commit)"
 $tokenGo = "$root\engine\internal\selfupdate\token_gen.go"
 if (Test-Path $tokenGo) { throw "$tokenGo exists: remove it, builds carry no releases token" }
 $pkg = 'coreshift/engine/internal/service'
+. "$PSScriptRoot\..\linkkey.ps1"
+$linkKey = LinkKeyLdflag
 Push-Location "$root\engine"
 try {
-    go build -trimpath -ldflags "-s -w -X $pkg.Version=$version -X $pkg.Build=$build -X $pkg.Commit=$commit" -o "$stage\coreshiftd.exe" ./cmd/coreshiftd
+    go build -trimpath -ldflags "-s -w -X $pkg.Version=$version -X $pkg.Build=$build -X $pkg.Commit=$commit$linkKey" -o "$stage\coreshiftd.exe" ./cmd/coreshiftd
     Check 'go build'
 } finally { Pop-Location }
 

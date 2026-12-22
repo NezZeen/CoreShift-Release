@@ -28,8 +28,8 @@ import (
 //	GET    /v1/subscriptions
 //	POST   /v1/subscriptions                   {"url": …} or {"content": …}, optional "name", "user_agent"
 //	GET    /v1/subscriptions/{id}
-//	GET    /v1/subscriptions/{id}/url          {"url": …}, the whole link, which the others mask
-//	PATCH  /v1/subscriptions/{id}              {"name"?, "url"?, "user_agent"?, "content"?}
+//	GET    /v1/subscriptions/{id}/url          {"url": …}, the whole link, which the others mask; 403 for a locked subscription (api_locked.go)
+//	PATCH  /v1/subscriptions/{id}              {"name"?, "url"?, "user_agent"?, "content"?}; a locked subscription takes only the name
 //	DELETE /v1/subscriptions/{id}
 //	POST   /v1/subscriptions/{id}/refresh
 //	POST   /v1/subscriptions/{id}/move         {"index": n}
@@ -242,7 +242,11 @@ type subscriptionView struct {
 	Skipped   []string   `json:"skipped,omitempty"`
 	// Auto is the fingerprints of the servers the panel set up for automatic
 	// selection: the connection moves down them when a server stops answering.
-	Auto       []string  `json:"auto,omitempty"`
+	Auto []string `json:"auto,omitempty"`
+	// Locked: the provider keeps the settings hidden (api_locked.go); the
+	// link and the servers' parameters are not in this view, and the app
+	// shows no button for what would give them out.
+	Locked     bool      `json:"locked,omitempty"`
 	AddedAt    time.Time `json:"added_at"`
 	UpdatedAt  time.Time `json:"updated_at,omitzero"`
 	CheckedAt  time.Time `json:"checked_at,omitzero"`
@@ -286,7 +290,11 @@ type nodeView struct {
 }
 
 // nodeView describes n, whose fingerprint is fp.
-func (a *api) nodeView(subID string, n *node.Node, fp string) nodeView {
+//
+// locked is a server of a locked subscription: only what the list needs
+// goes out, the name, the protocol, the cores, the ping and the speed, and
+// no address, port or transport (api_locked.go).
+func (a *api) nodeView(subID string, n *node.Node, fp string, locked bool) nodeView {
 	cores := a.svc.Compatible(n)
 	if cores == nil {
 		cores = []core.Kind{}
@@ -296,6 +304,9 @@ func (a *api) nodeView(subID string, n *node.Node, fp string) nodeView {
 		Transport: n.TransportLabel(), Security: n.SecurityLabel(),
 		Server: n.Server, Port: n.Port, Cores: cores,
 	}
+	if locked {
+		v.Transport, v.Security, v.Server, v.Port = "", "", "", 0
+	}
 	if l, ok := a.svc.Latency(subID, v.Fingerprint); ok {
 		v.LatencyMS, v.LatencyError, v.LatencyCore, v.LatencyMethod = l.LatencyMS, l.Error, l.Core, l.Method
 		v.LatencyErrorCode, v.LatencyAt = l.ErrorCode, l.TestedAt
@@ -303,6 +314,14 @@ func (a *api) nodeView(subID string, n *node.Node, fp string) nodeView {
 	if sp, ok := a.svc.NodeSpeed(subID, v.Fingerprint); ok {
 		v.SpeedMbps, v.SpeedBytes, v.SpeedSource, v.SpeedAt = sp.Mbps, sp.Bytes, sp.Source, sp.TestedAt
 		v.SpeedError, v.SpeedErrorCode, v.SpeedErrorArgs = sp.Error, sp.ErrorCode, sp.ErrorArgs
+	}
+	if locked {
+		if v.LatencyError != "" {
+			v.LatencyError = lockedError
+		}
+		if v.SpeedError != "" {
+			v.SpeedError, v.SpeedErrorArgs = lockedError, nil
+		}
 	}
 	return v
 }
@@ -314,9 +333,20 @@ func (a *api) subscriptionView(sub *store.Subscription, set store.Settings) subs
 		AddedAt: sub.AddedAt, UpdatedAt: sub.UpdatedAt, CheckedAt: sub.CheckedAt,
 		NextUpdate: store.NextRefresh(sub, set), LastError: sub.LastError,
 	}
+	locked := sub.IsLocked()
+	if locked {
+		// Neither the link nor what the parser says of the entries it
+		// skipped, nor the last error, which a core or the network may
+		// word with the address.
+		v.URL, v.Insecure, v.Skipped, v.UserAgent = "", false, nil, ""
+		v.Locked = true
+		if v.LastError != "" {
+			v.LastError = lockedError
+		}
+	}
 	fps := sub.Fingerprints()
 	for i := range sub.Nodes {
-		v.Nodes[i] = a.nodeView(sub.ID, &sub.Nodes[i], fps[i])
+		v.Nodes[i] = a.nodeView(sub.ID, &sub.Nodes[i], fps[i], locked)
 		v.Nodes[i].Hidden = sub.IsHidden(fps[i])
 	}
 	return v
@@ -347,6 +377,10 @@ func (a *api) subscriptionURL(w http.ResponseWriter, r *http.Request, st *store.
 	sub, ok := st.Subscription(r.PathValue("id"))
 	if !ok {
 		writeError(w, http.StatusNotFound, store.ErrNotFound)
+		return
+	}
+	if sub.IsLocked() {
+		writeLocked(w)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"url": sub.URL})
@@ -408,6 +442,9 @@ func (a *api) addSubscription(w http.ResponseWriter, r *http.Request, st *store.
 func (a *api) editSubscription(w http.ResponseWriter, r *http.Request, st *store.Store) {
 	var e store.Edit
 	if !decode(w, r, &e) {
+		return
+	}
+	if (e.URL != nil || e.UserAgent != nil || e.Content != nil) && a.refuseLocked(w, st, r.PathValue("id")) {
 		return
 	}
 	ctx, cancel := backgroundCtx(time.Minute)
@@ -488,7 +525,7 @@ func (a *api) selectionView(st *store.Store) selectionView {
 	sel, n, ok := st.Selected()
 	v := selectionView{Selection: sel, Available: ok}
 	if ok {
-		nv := a.nodeView(sel.Subscription, &n, n.Fingerprint())
+		nv := a.nodeView(sel.Subscription, &n, n.Fingerprint(), a.svc.subLocked(sel.Subscription))
 		v.Node = &nv
 	}
 	return v

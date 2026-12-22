@@ -26,7 +26,10 @@ type panel struct {
 	// message is what the panel shows instead of servers ("subscription
 	// expired"); it still sends its headers, unlike a failure.
 	message string
-	calls   []string // user agents, in order
+	// hide and sealed are what the panel's answer says of the subscription
+	// (subscription.Fetched.HideSettings, Sealed).
+	hide, sealed bool
+	calls        []string // user agents, in order
 	legacy  []bool   // whether each call sent the machine-wide HWID
 }
 
@@ -46,7 +49,7 @@ func (p *panel) fetch(_ context.Context, url, ua string, legacyHWID bool) (subsc
 		return subscription.Fetched{}, errors.New("fetch subscription: server returned 404 Not Found")
 	}
 	res, err := subscription.Parse([]byte(body))
-	return subscription.Fetched{Result: res, Info: p.info}, err
+	return subscription.Fetched{Result: res, Info: p.info, HideSettings: p.hide, Sealed: p.sealed}, err
 }
 
 func (p *panel) set(url, body string) {

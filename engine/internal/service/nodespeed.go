@@ -354,6 +354,9 @@ func (s *Service) runNodeSpeed(ctx context.Context, nodes []node.Node, subs, fps
 			break // stopped in the middle of this one: its figure is not whole
 		}
 		res.Subscription, res.Fingerprint, res.TestedAt = subs[i], fps[i], time.Now()
+		if res.Error != "" && s.subLocked(res.Subscription) {
+			res.Error, res.ErrorArgs = lockedError, nil
+		}
 		l.mu.Lock()
 		l.results[res.Subscription+"/"+res.Fingerprint] = res
 		l.done++

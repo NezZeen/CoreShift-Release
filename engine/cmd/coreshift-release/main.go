@@ -17,6 +17,16 @@
 //	    makes the sets CoreShift publishes itself (those made out of
 //	    runetfreedom's list) into DIR, the rulesets branch, with
 //	    rulesets.json; run by .github/workflows/rulesets.yml
+//	coreshift-release linkkey init [-file FILE] [-recipients FILE]
+//	    makes CoreShift's key for encrypted links and subscriptions
+//	    (%USERPROFILE%\.coreshift\link-identity.txt) unless it exists, and
+//	    prints ONLY the public recipients (age1…, age1pq1…); -recipients also
+//	    writes them to a file (packaging/link-recipients.txt, which may be
+//	    committed). The secret identities go into the builds by the
+//	    packaging scripts, never into the repository
+//	coreshift-release crypt-link [-url URL] [-pq] [-recipients FILE]
+//	    prints the coreshift://crypt/… link of a subscription URL (from -url
+//	    or standard input), encrypted to the public recipient
 //
 // Keep the key out of the repository: whoever has it can make every
 // installed CoreShift run their installer as SYSTEM.
@@ -54,6 +64,10 @@ func main() {
 		err = rulesets(os.Args[2:])
 	case "rulesets-publish":
 		err = rulesetsPublish(os.Args[2:])
+	case "linkkey":
+		err = linkkeyCmd(os.Args[2:])
+	case "crypt-link":
+		err = cryptLink(os.Args[2:])
 	default:
 		usage()
 	}
@@ -64,7 +78,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: coreshift-release keygen -out FILE | manifest -installer SETUP.exe -version 1.2.3 -build N [-commit C] -key FILE -out DIR | rulesets [-dir DIR] [-accept] | rulesets-publish -out DIR [-accept]")
+	fmt.Fprintln(os.Stderr, "usage: coreshift-release keygen -out FILE | manifest -installer SETUP.exe -version 1.2.3 -build N [-commit C] -key FILE -out DIR | rulesets [-dir DIR] [-accept] | rulesets-publish -out DIR [-accept] | linkkey init [-file FILE] [-recipients FILE] | crypt-link [-url URL] [-pq] [-recipients FILE]")
 	os.Exit(2)
 }
 

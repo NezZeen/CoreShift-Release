@@ -97,13 +97,15 @@ Step "engine $version build $build ($commit)"
 $tokenGo = "$root\engine\internal\selfupdate\token_gen.go"
 if (Test-Path $tokenGo) { throw "$tokenGo exists: remove it, builds carry no releases token" }
 $pkg = 'coreshift/engine/internal/service'
+. "$PSScriptRoot\..\linkkey.ps1"
+$linkKey = LinkKeyLdflag
 $aar = "$root\app\android\app\libs\coreshift-engine.aar"
 New-Item -ItemType Directory (Split-Path $aar) -Force | Out-Null
 Push-Location "$root\engine"
 try {
     $targets = ($abis | ForEach-Object { "android/$($names[$_].go)" }) -join ','
     gomobile bind "-target=$targets" -androidapi 24 -tags with_gvisor -javapkg dev.coreshift -trimpath `
-        -ldflags "-s -w -X $pkg.Version=$version -X $pkg.Build=$build -X $pkg.Commit=$commit" -o $aar ./mobile
+        -ldflags "-s -w -X $pkg.Version=$version -X $pkg.Build=$build -X $pkg.Commit=$commit$linkKey" -o $aar ./mobile
     Check 'gomobile bind'
 } finally { Pop-Location }
 

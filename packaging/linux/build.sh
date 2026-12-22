@@ -113,9 +113,19 @@ if [ -e "$root/engine/internal/selfupdate/token_gen.go" ]; then
 	exit 1
 fi
 pkg=coreshift/engine/internal/service
+# CoreShift's key for encrypted links comes in the environment
+# (CORESHIFT_LINK_IDENTITIES, comma-separated; build-wsl.ps1 passes it on):
+# it goes into the binary and nowhere else. Without it the build still works
+# and says plainly that it cannot open such links.
+linkkey=
+if [ -n "${CORESHIFT_LINK_IDENTITIES:-}" ]; then
+	linkkey=" -X coreshift/engine/internal/linkkey.identities=$CORESHIFT_LINK_IDENTITIES"
+else
+	echo "warning: no CORESHIFT_LINK_IDENTITIES: this build cannot open coreshift://crypt/ links or encrypted subscriptions" >&2
+fi
 # Static (no cgo): the same daemon runs on glibc and musl (Alpine).
 (cd "$root/engine" && CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath \
-	-ldflags "-s -w -X $pkg.Version=$version -X $pkg.Build=$build -X $pkg.Commit=$commit" \
+	-ldflags "-s -w -X $pkg.Version=$version -X $pkg.Build=$build -X $pkg.Commit=$commit$linkkey" \
 	-o "$work/coreshiftd" ./cmd/coreshiftd)
 
 step 'app'

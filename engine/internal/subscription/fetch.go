@@ -41,6 +41,11 @@ type Info struct {
 type Fetched struct {
 	Result
 	Info Info
+	// Sealed: the body came encrypted to CoreShift's key (sealed.go).
+	Sealed bool
+	// HideSettings: the provider asked that the settings stay hidden
+	// (HidesSettings); asked afresh by every response.
+	HideSettings bool
 }
 
 // Fetch downloads and parses a subscription, identifying this device with
@@ -82,11 +87,16 @@ func FetchAs(ctx context.Context, client *http.Client, rawURL, userAgent string,
 	if len(body) > maxBodySize {
 		return Fetched{}, fmt.Errorf("fetch subscription: response larger than %d MB", maxBodySize>>20)
 	}
+	body, sealed, err := Open(body)
+	if err != nil {
+		return Fetched{Info: parseInfo(resp.Header), Sealed: true}, err
+	}
+	hide := HidesSettings(resp.Header, body)
 	res, err := Parse(body)
 	if err == nil {
 		err = placeholdersOnly(&res)
 	}
-	return Fetched{Result: res, Info: parseInfo(resp.Header)}, err
+	return Fetched{Result: res, Info: parseInfo(resp.Header), Sealed: sealed, HideSettings: hide}, err
 }
 
 // maxRedirects bounds a redirect chain, the same as net/http's default.

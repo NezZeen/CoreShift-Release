@@ -212,6 +212,9 @@ func (s *Service) TestLatency(ctx context.Context, subID string) ([]NodeLatency,
 			return
 		}
 		res.Subscription, res.Fingerprint, res.TestedAt = refs[i].sub, refs[i].fp, time.Now()
+		if res.Error != "" && s.subLocked(res.Subscription) {
+			res.Error = lockedError
+		}
 		out[i] = res
 		l.mu.Lock()
 		l.results[res.Subscription+"/"+res.Fingerprint] = res

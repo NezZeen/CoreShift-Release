@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"coreshift/engine/internal/linkkey"
 	"coreshift/engine/internal/node"
 	"coreshift/engine/internal/subscription"
 )
@@ -27,6 +28,16 @@ func (s *Store) Add(ctx context.Context, req AddRequest) (Subscription, error) {
 	if (req.URL == "") == (strings.TrimSpace(req.Content) == "") {
 		return Subscription{}, errors.New(`need either "url" or "content"`)
 	}
+	sealed := false
+	if linkkey.IsLink(req.URL) {
+		// A coreshift://crypt/ link: the URL stays inside the engine, and
+		// the subscription is locked for good.
+		u, err := linkkey.DecryptLink(req.URL)
+		if err != nil {
+			return Subscription{}, err
+		}
+		req.URL, sealed = u, true
+	}
 	if req.URL != "" {
 		if err := checkURL(req.URL); err != nil {
 			return Subscription{}, err
@@ -37,16 +48,16 @@ func (s *Store) Add(ctx context.Context, req AddRequest) (Subscription, error) {
 			}
 		}
 	}
-	sub := Subscription{ID: newID(), Name: req.Name, URL: req.URL, UserAgent: req.UserAgent, AddedAt: s.opts.now()}
+	sub := Subscription{ID: newID(), Name: req.Name, URL: req.URL, UserAgent: req.UserAgent, AddedAt: s.opts.now(), Sealed: sealed}
 	if sub.URL != "" {
 		sub.HWIDScope = HWIDPanel
 	}
 	if err := s.load(ctx, &sub, req.Content); err != nil {
 		return Subscription{}, err
 	}
-	if unnamedPaste(sub) {
+	if unnamedPaste(sub) && !sub.IsLocked() {
 		for _, o := range s.Subscriptions() {
-			if unnamedPaste(o) {
+			if unnamedPaste(o) && !o.IsLocked() {
 				return s.addToPaste(o.ID, sub)
 			}
 		}
