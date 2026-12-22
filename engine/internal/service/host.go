@@ -35,6 +35,7 @@ func (s *Service) serverAddr(ctx context.Context, host string) (netip.Addr, erro
 	if serverroute.InTunnelRange(a) {
 		return netip.Addr{}, &resolveError{host: host, err: fmt.Errorf("%w: the name resolves to %s, an address of the tunnel itself", errTunnelRange, a)}
 	}
+	s.noteResolved(host, a)
 	return a, nil
 }
 

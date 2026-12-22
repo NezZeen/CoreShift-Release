@@ -111,6 +111,7 @@ type Service struct {
 	cfg     Config
 	sup     *supervisor.Supervisor
 	hub     *hub
+	mask    lockedMask
 	logs    *logGrouper
 	rules   *ruleSets
 	latency latencyState
@@ -417,6 +418,7 @@ func New(cfg Config) (*Service, error) {
 
 	s := &Service{cfg: cfg, hub: newHub(), opts: cfg.Options, status: Status{State: Idle, TUN: cfg.TUN}, socks: core.NewSOCKSAuth(), key: core.NewKey(),
 		awake: make(chan struct{}, 1), netKick: make(chan struct{}, 1)}
+	s.hub.hide = s.hideEvent
 	if s.cfg.dnsProbe == nil {
 		s.cfg.dnsProbe = s.probeDNS
 	}
@@ -569,6 +571,7 @@ func (s *Service) SetOptions(o Options) {
 }
 
 func (s *Service) onStoreChange(c store.Change) {
+	s.touchMask()
 	if c.What == "settings" {
 		s.SetOptions(OptionsFromSettings(s.cfg.Store.Settings()))
 		s.watchVerbose()

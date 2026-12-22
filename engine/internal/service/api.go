@@ -148,7 +148,13 @@ func (a *api) guard(mux *http.ServeMux) http.Handler {
 		}
 		_, pattern := mux.Handler(r)
 		r.Body = http.MaxBytesReader(w, r.Body, bodyLimit(pattern))
-		mux.ServeHTTP(w, r)
+		if pattern == "GET /v1/events" {
+			mux.ServeHTTP(w, r)
+			return
+		}
+		mw := &maskWriter{ResponseWriter: w, svc: a.svc, all: routesHidden[pattern]}
+		defer mw.finish()
+		mux.ServeHTTP(mw, r)
 	})
 }
 

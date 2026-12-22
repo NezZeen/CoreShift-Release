@@ -865,6 +865,7 @@ func (s *Service) fail(err error) {
 }
 
 func (s *Service) setStatus(st Status) {
+	st.Error, st.ErrorArgs = s.hideLocked(st.Error), s.hideArgs(st.ErrorArgs)
 	s.mu.Lock()
 	s.status = st
 	s.mu.Unlock()

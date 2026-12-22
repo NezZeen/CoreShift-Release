@@ -186,6 +186,9 @@ type hub struct {
 	// connection's own events (connected, the network, the session) out
 	// of recent before a UI opened late could see them.
 	logs []Event
+	// hide, when set, takes what a locked subscription hides out of an
+	// event (Service.hideEvent).
+	hide func(Event) Event
 }
 
 const (
@@ -206,6 +209,9 @@ func (h *hub) publish(e Event) {
 	// cores print now and then: a subscription's token, a user's UUID, a
 	// password (redact).
 	e = e.redacted()
+	if h.hide != nil {
+		e = h.hide(e)
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if e.Kind == kindTraffic {
