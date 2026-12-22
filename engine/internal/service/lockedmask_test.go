@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"net/netip"
 	"errors"
 	"net/http"
@@ -155,4 +156,35 @@ func TestResolvedAddressInTunnelRangeErrorIsHidden(t *testing.T) {
 	}
 	got := h.svc.hideLocked(err.Error())
 	noSecrets(t, "the error", got, "198.18.0.109", "far.example.com")
+}
+
+// The certificate a server presents is checked against the SNI, and the
+// error names what the certificate is valid for and the authority it could
+// not trust: the server's own names, which the link need not carry.
+func TestCertificateNamesOfLockedServerErrorsAreHidden(t *testing.T) {
+	h, _, _ := addLocked(t)
+	for _, line := range []string{
+		"tls: failed to verify certificate: x509: certificate is valid for origin.example, www.origin.example, not " + lockedSNI,
+		"connect error: x509: certificate is valid for 198.51.100.77, not " + lockedHost,
+		`x509: certificate signed by unknown authority (possibly because of "x509: ECDSA verification failure" while trying to verify candidate authority certificate "Origin Root CA")`,
+		`{"error":"x509: certificate is valid for origin.example, not x.example"}`,
+		`{"error":"x509: certificate signed by unknown authority (possibly because of \"crypto/rsa: verification error\" while trying to verify candidate authority certificate \"Origin Root CA\")"}`,
+	} {
+		got := h.svc.hideLocked(line)
+		noSecrets(t, "line", got, "origin.example", "198.51.100.77", "Origin Root CA", lockedSNI, lockedHost)
+		if !strings.Contains(got, "x509: certificate") {
+			t.Errorf("the reason went with the names: %q", got)
+		}
+		if strings.HasPrefix(line, "{") && !json.Valid([]byte(got)) {
+			t.Errorf("a JSON text broke: %q", got)
+		}
+	}
+}
+
+func TestCertificateNamesStayWithoutLockedSubscriptions(t *testing.T) {
+	h, _ := newStoreAPI(t, nil)
+	line := "x509: certificate is valid for origin.example, not other.example"
+	if got := h.svc.hideLocked(line); got != line {
+		t.Errorf("an open journal changed: %q", got)
+	}
 }

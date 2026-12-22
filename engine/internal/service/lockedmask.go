@@ -32,8 +32,9 @@ type lockedMask struct {
 	gen   uint64 // bumped when the subscriptions or the resolved addresses change
 	built uint64
 	ready bool
-	re    *regexp.Regexp // names, IPv4 addresses and long texts
-	re6   *regexp.Regexp // IPv6 addresses, which are short and carry colons themselves
+	have  bool            // a locked subscription exists
+	re    *regexp.Regexp  // names, IPv4 addresses and long texts
+	re6   *regexp.Regexp  // IPv6 addresses, which are short and carry colons themselves
 	known map[string]bool // addresses a locked server's name resolved to
 }
 
@@ -98,10 +99,10 @@ func nodeTerms(n *node.Node) []string {
 // maskPattern builds the pattern from the locked subscriptions, leaving out
 // what a subscription that is not locked has too: the user sees that in the
 // app anyway.
-func (s *Service) maskPattern() (re, re6 *regexp.Regexp) {
+func (s *Service) maskPattern() (re, re6 *regexp.Regexp, haveLocked bool) {
 	st := s.Store()
 	if st == nil {
-		return nil, nil
+		return nil, nil, false
 	}
 	open := map[string]bool{}
 	hide := map[string]bool{}
@@ -109,6 +110,7 @@ func (s *Service) maskPattern() (re, re6 *regexp.Regexp) {
 		locked := sub.IsLocked()
 		set := open
 		if locked {
+			haveLocked = true
 			set = hide
 			if u, err := url.Parse(sub.URL); err == nil && u.Host != "" {
 				hide[strings.ToLower(u.Hostname())] = true
@@ -156,8 +158,17 @@ func (s *Service) maskPattern() (re, re6 *regexp.Regexp) {
 		// touches it (so that «::1» is not cut out of «fe80::1»).
 		re6 = regexp.MustCompile(`(?i)\[(?:` + alt + `)\](?::\d{1,5})?|(^|[^0-9a-f:.])(?:` + alt + `)($|[^0-9a-f:])`)
 	}
-	return re, re6
+	return re, re6, haveLocked
 }
+
+// A failed check of a server's certificate names what the certificate is
+// valid for («x509: certificate is valid for origin.example, not sni.example»)
+// and the authority it could not trust: the server's own names, which the
+// link need not carry. They go whenever a locked subscription exists.
+var (
+	certNamesRe = regexp.MustCompile(`(?i)(certificate is valid for )[^"\\\n]+?(, not )`)
+	certCARe    = regexp.MustCompile(`(?i)(candidate authority certificate )\\?"[^"\\]*\\?"`)
+)
 
 // hideLocked is text without the addresses of locked subscriptions.
 func (s *Service) hideLocked(text string) string {
@@ -169,19 +180,23 @@ func (s *Service) hideLocked(text string) string {
 	gen := s.mask.gen
 	s.mask.mu.Unlock()
 	if stale {
-		re, re6 := s.maskPattern()
+		re, re6, have := s.maskPattern()
 		s.mask.mu.Lock()
-		s.mask.re, s.mask.re6, s.mask.built, s.mask.ready = re, re6, gen, true
+		s.mask.re, s.mask.re6, s.mask.have, s.mask.built, s.mask.ready = re, re6, have, gen, true
 		s.mask.mu.Unlock()
 	}
 	s.mask.mu.Lock()
-	re, re6 := s.mask.re, s.mask.re6
+	re, re6, have := s.mask.re, s.mask.re6, s.mask.have
 	s.mask.mu.Unlock()
 	if re6 != nil {
 		text = re6.ReplaceAllString(text, "${1}"+lockedHidden+"${2}")
 	}
 	if re != nil {
 		text = re.ReplaceAllString(text, lockedHidden)
+	}
+	if have {
+		text = certNamesRe.ReplaceAllString(text, "${1}"+lockedHidden+"${2}")
+		text = certCARe.ReplaceAllString(text, "${1}"+lockedHidden)
 	}
 	return text
 }
