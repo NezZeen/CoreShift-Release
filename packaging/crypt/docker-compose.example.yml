@@ -1,0 +1,39 @@
+# Next to the Remnawave panel. Copy as docker-compose.yml of its own folder,
+# make .env next to it (see below), then: docker compose up -d --build
+#
+# .env (not in git, chmod 600):
+#   CRYPT_PANEL_TOKEN=<API token of the panel: Settings -> API tokens>
+#   CRYPT_BOT_TOKEN=<a long random string: openssl rand -hex 24>
+services:
+  coreshift-crypt:
+    build:
+      context: /path/to/CoreShift/engine
+      dockerfile: ../packaging/crypt/Dockerfile
+    image: coreshift-crypt:latest
+    container_name: coreshift-crypt
+    restart: unless-stopped
+    environment:
+      # The panel is reached over the docker network, not through the Internet.
+      CRYPT_PANEL_URL: http://remnawave:3000
+      CRYPT_PANEL_TOKEN: ${CRYPT_PANEL_TOKEN:?set CRYPT_PANEL_TOKEN in .env}
+      # Leave CRYPT_BOT_TOKEN empty to switch /api/encrypt off.
+      CRYPT_BOT_TOKEN: ${CRYPT_BOT_TOKEN:-}
+      # Subscription URLs the API may encrypt (comma separated).
+      CRYPT_SUB_PREFIXES: https://sub.example/
+      CRYPT_LISTEN: ":8080"
+      # The proxy in front sets X-Real-IP (see nginx.example.conf, Caddyfile.example).
+      CRYPT_TRUST_PROXY: "true"
+    # Only the proxy on this host reaches the service.
+    ports:
+      - "127.0.0.1:8087:8080"
+    networks: [remnawave-network]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      # the image has no shell or curl: the check is the binary's own.
+      disable: true
+
+networks:
+  remnawave-network:
+    external: true   # the network of the panel's compose; check its name with `docker network ls`

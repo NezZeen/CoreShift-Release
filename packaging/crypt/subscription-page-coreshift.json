@@ -1,0 +1,221 @@
+{
+  "svgLibrary": {
+    "CoreShiftDownload": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 3v12m0 0l-4-4m4 4l4-4M5 21h14\"/></svg>",
+    "CoreShiftAdd": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg>"
+  },
+  "platforms": {
+    "android": {
+      "displayName": {
+        "en": "Android",
+        "ru": "Android"
+      },
+      "svgIconKey": "CoreShiftDownload",
+      "apps": [
+        {
+          "name": "CoreShift",
+          "svgIconKey": "CoreShiftDownload",
+          "featured": true,
+          "blocks": [
+            {
+              "svgIconKey": "CoreShiftDownload",
+              "svgIconColor": "blue",
+              "title": {
+                "en": "Install CoreShift",
+                "ru": "Установите CoreShift"
+              },
+              "description": {
+                "en": "Download the APK from the releases page and install it.",
+                "ru": "Скачайте APK на странице выпусков и установите его."
+              },
+              "buttons": [
+                {
+                  "type": "external",
+                  "link": "https://github.com/NezZeen/CoreShift-Release/releases/latest",
+                  "svgIconKey": "CoreShiftDownload",
+                  "text": {
+                    "en": "Download (GitHub)",
+                    "ru": "Скачать (GitHub)"
+                  }
+                },
+                {
+                  "type": "external",
+                  "link": "https://gitlab.com/NezZeen/coreshift/-/releases",
+                  "svgIconKey": "CoreShiftDownload",
+                  "text": {
+                    "en": "Download (GitLab)",
+                    "ru": "Скачать (GitLab)"
+                  }
+                }
+              ]
+            },
+            {
+              "svgIconKey": "CoreShiftAdd",
+              "svgIconColor": "teal",
+              "title": {
+                "en": "Add the subscription",
+                "ru": "Добавьте подписку"
+              },
+              "description": {
+                "en": "Press the button: CoreShift opens and the subscription is added.",
+                "ru": "Нажмите кнопку: CoreShift откроется, подписка добавится."
+              },
+              "buttons": [
+                {
+                  "type": "subscriptionLink",
+                  "link": "https://panel.example/cs?u={{SUBSCRIPTION_LINK}}",
+                  "svgIconKey": "CoreShiftAdd",
+                  "text": {
+                    "en": "Add to CoreShift",
+                    "ru": "Добавить в CoreShift"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "windows": {
+      "displayName": {
+        "en": "Windows",
+        "ru": "Windows"
+      },
+      "svgIconKey": "CoreShiftDownload",
+      "apps": [
+        {
+          "name": "CoreShift",
+          "svgIconKey": "CoreShiftDownload",
+          "featured": true,
+          "blocks": [
+            {
+              "svgIconKey": "CoreShiftDownload",
+              "svgIconColor": "blue",
+              "title": {
+                "en": "Install CoreShift",
+                "ru": "Установите CoreShift"
+              },
+              "description": {
+                "en": "Download the installer from the releases page and run it.",
+                "ru": "Скачайте установщик на странице выпусков и запустите его."
+              },
+              "buttons": [
+                {
+                  "type": "external",
+                  "link": "https://github.com/NezZeen/CoreShift-Release/releases/latest",
+                  "svgIconKey": "CoreShiftDownload",
+                  "text": {
+                    "en": "Download (GitHub)",
+                    "ru": "Скачать (GitHub)"
+                  }
+                },
+                {
+                  "type": "external",
+                  "link": "https://gitlab.com/NezZeen/coreshift/-/releases",
+                  "svgIconKey": "CoreShiftDownload",
+                  "text": {
+                    "en": "Download (GitLab)",
+                    "ru": "Скачать (GitLab)"
+                  }
+                }
+              ]
+            },
+            {
+              "svgIconKey": "CoreShiftAdd",
+              "svgIconColor": "teal",
+              "title": {
+                "en": "Add the subscription",
+                "ru": "Добавьте подписку"
+              },
+              "description": {
+                "en": "Press the button: CoreShift opens and the subscription is added.",
+                "ru": "Нажмите кнопку: CoreShift откроется, подписка добавится."
+              },
+              "buttons": [
+                {
+                  "type": "subscriptionLink",
+                  "link": "https://panel.example/cs?u={{SUBSCRIPTION_LINK}}",
+                  "svgIconKey": "CoreShiftAdd",
+                  "text": {
+                    "en": "Add to CoreShift",
+                    "ru": "Добавить в CoreShift"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "linux": {
+      "displayName": {
+        "en": "Linux",
+        "ru": "Linux"
+      },
+      "svgIconKey": "CoreShiftDownload",
+      "apps": [
+        {
+          "name": "CoreShift",
+          "svgIconKey": "CoreShiftDownload",
+          "featured": true,
+          "blocks": [
+            {
+              "svgIconKey": "CoreShiftDownload",
+              "svgIconColor": "blue",
+              "title": {
+                "en": "Install CoreShift",
+                "ru": "Установите CoreShift"
+              },
+              "description": {
+                "en": "Download the package for your system from the releases page.",
+                "ru": "Скачайте пакет для вашей системы на странице выпусков."
+              },
+              "buttons": [
+                {
+                  "type": "external",
+                  "link": "https://github.com/NezZeen/CoreShift-Release/releases/latest",
+                  "svgIconKey": "CoreShiftDownload",
+                  "text": {
+                    "en": "Download (GitHub)",
+                    "ru": "Скачать (GitHub)"
+                  }
+                },
+                {
+                  "type": "external",
+                  "link": "https://gitlab.com/NezZeen/coreshift/-/releases",
+                  "svgIconKey": "CoreShiftDownload",
+                  "text": {
+                    "en": "Download (GitLab)",
+                    "ru": "Скачать (GitLab)"
+                  }
+                }
+              ]
+            },
+            {
+              "svgIconKey": "CoreShiftAdd",
+              "svgIconColor": "teal",
+              "title": {
+                "en": "Add the subscription",
+                "ru": "Добавьте подписку"
+              },
+              "description": {
+                "en": "Press the button: CoreShift opens and the subscription is added.",
+                "ru": "Нажмите кнопку: CoreShift откроется, подписка добавится."
+              },
+              "buttons": [
+                {
+                  "type": "subscriptionLink",
+                  "link": "https://panel.example/cs?u={{SUBSCRIPTION_LINK}}",
+                  "svgIconKey": "CoreShiftAdd",
+                  "text": {
+                    "en": "Add to CoreShift",
+                    "ru": "Добавить в CoreShift"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

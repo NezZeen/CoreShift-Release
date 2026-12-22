@@ -1,0 +1,28 @@
+# Next to the other blocks of panel.example in the Caddyfile.
+panel.example {
+	@crypt path /cs /cs/*
+	handle @crypt {
+		reverse_proxy 127.0.0.1:8087 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	# Only for the bot: closed by address, the token is checked by the service too.
+	@encrypt {
+		path /api/encrypt
+		remote_ip 192.0.2.10
+	}
+	handle @encrypt {
+		request_body {
+			max_size 8KB
+		}
+		reverse_proxy 127.0.0.1:8087 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+	handle /api/encrypt {
+		respond 403
+	}
+
+	# ... the rest of the panel's blocks
+}
