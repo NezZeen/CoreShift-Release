@@ -124,6 +124,7 @@ c.info
 c.link
 c.m.in
 c.most.store
+c.network
 c.org
 c.store
 c.top
@@ -372,6 +373,7 @@ p.total.store
 pagead2.googlesyndication.com
 pl.outside.store
 play.googleapis.com
+pr.network
 proguard-rules.pro
 proton.me
 proxied.store
@@ -383,6 +385,7 @@ r.exit.org
 r.h.offline.store
 r.host
 r.info
+r.network
 r.top
 r3---sn-n8v7knez.gvt1.com
 raw.githubusercontent.com
