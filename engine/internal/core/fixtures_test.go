@@ -4,6 +4,7 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"net/url"
 	"testing"
 
@@ -76,6 +77,33 @@ func fixtures(t *testing.T) map[string]node.Node {
 		}
 		n.Name = name
 		out[name] = n
+	}
+	// The user's own edits of a server's JSON (part B of the JSON editor): the
+	// generated outbound with a change of a field, for each core that takes
+	// edits. The cores must accept the config that carries it.
+	for _, base := range []string{"vless-reality-vision", "trojan-tcp", "vless-ws-tls-ed"} {
+		n := out[base]
+		n.Override = map[string]json.RawMessage{}
+		for _, k := range []Kind{Xray, SingBox} {
+			raw, err := Outbound(k, &n)
+			if err != nil {
+				t.Fatalf("fixture %s: %v", base, err)
+			}
+			var m map[string]any
+			if err := json.Unmarshal(raw, &m); err != nil {
+				t.Fatalf("fixture %s: %v", base, err)
+			}
+			if k == Xray {
+				m["mux"] = map[string]any{"enabled": false}
+			} else {
+				m["tcp_fast_open"] = true
+				m["server_port"] = 8443
+			}
+			edited, _ := json.Marshal(m)
+			n.Override[string(k)] = edited
+		}
+		n.Name = base + "-edited"
+		out[n.Name] = n
 	}
 	return out
 }
