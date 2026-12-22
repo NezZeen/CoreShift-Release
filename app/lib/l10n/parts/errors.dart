@@ -31,6 +31,11 @@ const errorsRu = <String, String>{
   'err.subAlready': 'Эта подписка уже добавлена.',
   'err.badSubUrl': 'Неверная ссылка на подписку: она должна начинаться с https://',
   'err.subEmpty': 'Подписка пустая: панель не прислала ни одного сервера.',
+  'err.crypt.noKey': 'Эта сборка CoreShift не умеет открывать зашифрованные ссылки и подписки: в ней нет нужного ключа. Установите обычную версию CoreShift или возьмите у провайдера обычную ссылку.',
+  'err.crypt.wrongKey':
+      'Подписка зашифрована ключом, которого нет в этой сборке CoreShift. Обновите приложение или попросите у провайдера ссылку для CoreShift.',
+  'err.crypt.damaged': 'Зашифрованная ссылка или подписка повреждена или сделана не для CoreShift. Скопируйте её у провайдера ещё раз.',
+  'err.locked': 'Провайдер скрыл настройки этой подписки: ссылку и параметры серверов нельзя показать, скопировать, выгрузить или изменить. Можно переименовать, обновить и удалить подписку.',
   'err.noUsableNodes': 'В подписке нет серверов, которые понимает CoreShift.',
   'err.noNodeSelected': 'Сначала выберите сервер.',
   'err.nodeGone': 'Выбранный сервер пропал из подписки — выберите другой.',
@@ -278,6 +283,11 @@ const errorsEn = <String, String>{
   'err.subAlready': 'This subscription is already added.',
   'err.badSubUrl': 'Invalid subscription link: it must start with https://',
   'err.subEmpty': 'The subscription is empty: the panel sent no servers.',
+  'err.crypt.noKey': 'This build of CoreShift cannot open encrypted links and subscriptions: it has no key for them. Install the regular CoreShift or ask your provider for a regular link.',
+  'err.crypt.wrongKey':
+      'The subscription is encrypted with a key that this build of CoreShift does not have. Update the app or ask your provider for a CoreShift link.',
+  'err.crypt.damaged': 'The encrypted link or subscription is damaged or was not made for CoreShift. Copy it from your provider again.',
+  'err.locked': 'The provider keeps this subscription’s settings hidden: its link and the servers’ parameters cannot be shown, copied, exported or edited. You can rename, refresh and delete the subscription.',
   'err.noUsableNodes': 'The subscription has no servers CoreShift understands.',
   'err.noNodeSelected': 'Select a server first.',
   'err.nodeGone': 'The selected server is gone from the subscription. Select another one.',

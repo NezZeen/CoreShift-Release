@@ -26,7 +26,9 @@ extension AppStateImports on AppState {
       if (!quiet) toast(link.error, ToastKind.err);
       return;
     }
-    if (link.url.isNotEmpty) {
+    // A coreshift://crypt/ link hides its address from the app: the service
+    // tells a subscription added twice (409).
+    if (link.url.isNotEmpty && !link.sealed) {
       // The list has the links without their tokens, and two links of one
       // panel can look alike that way (a short path, the same last four
       // characters): a look-alike is compared whole before saying so.

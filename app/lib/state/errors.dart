@@ -93,6 +93,14 @@ _Known? _human(String e) {
   final panelMsg = RegExp(r'the panel sent a message instead of servers: (.+)$', caseSensitive: false).firstMatch(e);
   if (panelMsg != null) return _say(tr('err.panelMessage', {'msg': panelMsg.group(1)}));
 
+  // Encrypted links and subscriptions (engine/internal/linkkey).
+  if (has('cannot open encrypted links') || has('key built into coreshift is damaged')) return _say(tr('err.crypt.noKey'));
+  if (has('encrypted with a key that this build')) return _say(tr('err.crypt.wrongKey'));
+  if (has('encrypted data is damaged') || has('encrypted subscription could not be read') || has('decrypted data is larger')) {
+    return _say(tr('err.crypt.damaged'));
+  }
+  if (has("keeps this subscription's settings hidden")) return _say(tr('err.locked'));
+
   final status = RegExp(r'server returned (\d{3})').firstMatch(e);
   if (status != null) {
     final code = int.parse(status.group(1)!);

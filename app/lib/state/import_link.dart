@@ -22,9 +22,17 @@ class ImportLink {
 
   const ImportLink({this.url = '', this.content = '', this.name = '', this.error = ''});
 
+  /// A coreshift://crypt/… link: the subscription URL, encrypted so that
+  /// only the service can read it (and that never reaches the interface).
+  /// [url] holds the link itself.
+  bool get sealed => isSealedLink(url);
+
   /// What is added, for comparing with what the user already has.
   String get source => url.isNotEmpty ? url : content;
 }
+
+/// Whether [s] is a coreshift://crypt/… link.
+bool isSealedLink(String s) => RegExp(r'^coreshift://crypt/\S+$', caseSensitive: false).hasMatch(s.trim());
 
 /// Server link schemes that can be pasted as a list.
 const _serverSchemes = {'vless', 'vmess', 'trojan', 'ss', 'hy2', 'hysteria2', 'tuic', 'anytls', 'wireguard', 'wg', 'socks', 'socks5'};
@@ -93,6 +101,21 @@ ImportLink? _appLink(String link, String scheme) {
 
   if (scheme == 'happ' && action.startsWith('crypt')) {
     return ImportLink(error: tr('state.import.happCrypt'));
+  }
+
+  if (scheme == 'coreshift' && action == 'crypt') {
+    // coreshift://crypt/<data>[#name]: the data is base64url and stays as
+    // it is; the service decrypts it.
+    var data = rest.startsWith('/') ? rest.substring(1) : rest;
+    var name = '';
+    final hash = data.indexOf('#');
+    if (hash >= 0) {
+      name = _decode(data.substring(hash + 1)).trim();
+      data = data.substring(0, hash);
+    }
+    data = data.trim();
+    if (!RegExp(r'^[A-Za-z0-9_\-]+=*$').hasMatch(data)) return null;
+    return ImportLink(url: 'coreshift://crypt/$data', name: name);
   }
 
   var name = '';

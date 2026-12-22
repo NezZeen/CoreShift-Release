@@ -501,7 +501,7 @@ class _NodeRowState extends State<_NodeRow> {
         triggerMode: compact ? TooltipTriggerMode.manual : null,
         message:
             '${country == null ? '' : '${countryName(country)}\n'}'
-            '${n.server}:${n.port}\n'
+            '${widget.sub.locked ? tr('servers.locked.label') : '${n.server}:${n.port}'}\n'
             '${n.cores.isEmpty ? tr('servers.node.no_core') : tr('servers.node.cores', {'cores': n.cores.map((k) => coreStyle(k).name).join(', ')})}',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -510,8 +510,20 @@ class _NodeRowState extends State<_NodeRow> {
             // differ at their ends («Германия | Premium #3»). A name of one
             // word keeps one line and ends in «…»: on two it broke in the
             // middle, «Singapor / e».
-            Text(
-              cleanNodeName(n.name),
+            Text.rich(
+              TextSpan(
+                children: [
+                  // A server of a locked subscription: its settings are
+                  // hidden by the provider (the tooltip says so).
+                  if (widget.sub.locked)
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Icon(Icons.lock_outline, size: 13, color: p.dim),
+                    ),
+                  if (widget.sub.locked) const TextSpan(text: ' '),
+                  TextSpan(text: cleanNodeName(n.name)),
+                ],
+              ),
               style: TextStyle(fontWeight: narrow ? FontWeight.w600 : (sel && !picking ? FontWeight.w700 : FontWeight.w500), fontSize: narrow ? 14 : null),
               maxLines: narrow && cleanNodeName(n.name).trim().contains(' ') ? 2 : 1,
               overflow: TextOverflow.ellipsis,

@@ -3,7 +3,7 @@ part of '../servers_page.dart';
 // ------------------------------------------------------------------ dialogs
 
 /// What the add dialog's field holds.
-enum AddSource { empty, link, servers, content, unknown }
+enum AddSource { empty, link, servers, content, unknown, otherAppEncrypted }
 
 /// The schemes of the server links the service reads
 /// (engine/internal/subscription/links.go).
@@ -19,7 +19,9 @@ int serverLinkCount(String text) => _serverLinkRe.allMatches(text).length;
 AddSource addSourceKind(String text) {
   final t = text.trim();
   if (t.isEmpty) return AddSource.empty;
-  if (RegExp(r'^https?://\S+$', caseSensitive: false).hasMatch(t)) return AddSource.link;
+  if (RegExp(r'^https?://\S+$', caseSensitive: false).hasMatch(t) || isSealedLink(t)) return AddSource.link;
+  // Happ's encrypted link, which only Happ opens.
+  if (!t.contains('\n') && (parseImportLink(t)?.error.isNotEmpty ?? false)) return AddSource.otherAppEncrypted;
   if (serverLinkCount(t) > 0) return AddSource.servers;
   if (t.startsWith('{') || t.startsWith('[')) return AddSource.content;
   if (t.startsWith('proxies:') || t.contains('\nproxies:')) return AddSource.content;
@@ -60,7 +62,7 @@ class _AddDialogState extends State<_AddDialog> {
     final d = await Clipboard.getData(Clipboard.kTextPlain);
     final t = d?.text?.trim() ?? '';
     if (!mounted || source.text.isNotEmpty) return;
-    if (RegExp(r'^(https?|vless|vmess|trojan|ss|hy2|hysteria2|tuic|anytls|wireguard)://\S+', caseSensitive: false).hasMatch(t)) {
+    if (RegExp(r'^((https?|vless|vmess|trojan|ss|hy2|hysteria2|tuic|anytls|wireguard)://|coreshift://crypt/)\S+', caseSensitive: false).hasMatch(t)) {
       source.text = t;
       source.selection = TextSelection(baseOffset: 0, extentOffset: t.length);
     }
@@ -82,6 +84,7 @@ class _AddDialogState extends State<_AddDialog> {
       AddSource.servers => (tr('servers.add.detected_servers', {'n': serverLinkCount(t)}), false),
       AddSource.content => (tr('servers.add.detected_content'), false),
       AddSource.unknown => (tr('servers.add.not_link'), true),
+      AddSource.otherAppEncrypted => (tr('state.import.happCrypt'), true),
     };
   }
 

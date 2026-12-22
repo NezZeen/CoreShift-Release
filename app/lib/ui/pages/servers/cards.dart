@@ -220,12 +220,13 @@ class _SubCard extends StatelessWidget {
               child: Text.rich(
                 TextSpan(
                   children: [
-                    if (!compact || sub.isLocal)
+                    // A locked subscription has no address to show.
+                    if (!sub.locked && (!compact || sub.isLocal))
                       TextSpan(
                         text: sub.isLocal ? tr('servers.sub.pasted') : sub.host,
                         style: const TextStyle(fontFamily: monoFont, fontFamilyFallback: monoFallback),
                       ),
-                    if (!compact && !sub.isLocal) const TextSpan(text: '  ·  '),
+                    if (!compact && !sub.isLocal && !sub.locked) const TextSpan(text: '  ·  '),
                     if (!sub.isLocal) TextSpan(text: tr('servers.sub.updated', {'ago': formatAgo(sub.updatedAt)})),
                   ],
                 ),
@@ -238,6 +239,7 @@ class _SubCard extends StatelessWidget {
             // The last refresh failed: said on the card, not in a tooltip a
             // phone cannot open, with the way to try again.
             _StaleNote(state: state, sub: sub, refreshing: refreshing),
+          if (sub.locked) _LockedNote(),
           if (sub.auto.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4, right: 8),
@@ -302,6 +304,34 @@ class _SubCard extends StatelessWidget {
                 ],
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// «Настройки скрыты провайдером» with a lock: under a locked subscription's
+/// name, where its address would be.
+class _LockedNote extends StatelessWidget {
+  const _LockedNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.pal;
+    return Padding(
+      padding: const EdgeInsets.only(top: 2, right: 8),
+      child: Row(
+        children: [
+          Icon(Icons.lock_outline, size: 13, color: p.dim),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(
+              tr('servers.locked.label'),
+              style: TextStyle(fontSize: 12, color: p.dim),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );
@@ -526,7 +556,8 @@ class _SubMenu extends StatelessWidget {
       itemBuilder: (context) => [
         if (!sub.isLocal) _item('refresh', Icons.refresh, tr('servers.sub.refresh')),
         _item('rename', Icons.edit_outlined, tr('servers.sub.rename')),
-        if (!sub.isLocal) _item('qr', Icons.qr_code_2, platform.isAndroid ? tr('servers.sub.qr_android') : tr('servers.sub.qr_desktop')),
+        // The link of a locked subscription is not given out: no QR code.
+        if (!sub.isLocal && !sub.locked) _item('qr', Icons.qr_code_2, platform.isAndroid ? tr('servers.sub.qr_android') : tr('servers.sub.qr_desktop')),
         _item('delete', Icons.delete_outline, tr('servers.sub.delete'), color: errColor),
       ],
     );

@@ -50,7 +50,11 @@ class _ImportOfferState extends State<_ImportOffer> {
     final link = s.pendingImport;
     if (link == null) return const SizedBox();
     final servers = link.content.isEmpty ? 0 : link.content.split('\n').length;
-    final what = link.url.isNotEmpty ? Uri.tryParse(link.url)?.host ?? '' : (servers == 1 ? tr('import.one_server') : tr('import.servers', {'n': servers}));
+    final what = link.sealed
+        ? tr('import.sealed')
+        : link.url.isNotEmpty
+        ? Uri.tryParse(link.url)?.host ?? ''
+        : (servers == 1 ? tr('import.one_server') : tr('import.servers', {'n': servers}));
     // Hidden characters (text direction overrides, zero-width ones) in the
     // link's name could make it read as something it is not.
     final name = link.name.replaceAll(RegExp(r'[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]'), '').trim();

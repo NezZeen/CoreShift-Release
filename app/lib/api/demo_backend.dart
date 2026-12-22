@@ -735,10 +735,20 @@ class DemoBackend implements Backend {
   /// removed from the list.
   Json _view(Json s) => {
     ...s,
+    // As the service answers for a locked subscription: no link, and no
+    // address, port or transport of a server.
+    if (s['locked'] == true) ...{'url': '', 'insecure': false, 'user_agent': ''},
     'nodes': [
-      for (final n in (s['nodes'] as List).cast<Json>()) {...n, if (_isHidden(s['id'], n)) 'hidden': true},
+      for (final n in (s['nodes'] as List).cast<Json>())
+        {
+          ...n,
+          if (s['locked'] == true) ...{'server': '', 'port': 0, 'transport': '', 'security': ''},
+          if (_isHidden(s['id'], n)) 'hidden': true,
+        },
     ],
   };
+
+  static const _lockedText = "the provider keeps this subscription's settings hidden: its link and servers cannot be shown, copied, exported or edited";
 
   /// The demo's download speeds in Mbit/s: the nearer, the faster.
   static const _speeds = {
@@ -1141,7 +1151,10 @@ class DemoBackend implements Backend {
         await Future.delayed(const Duration(milliseconds: 700));
         final url = (b['url'] as String? ?? '').trim();
         final content = b['content'] as String? ?? '';
-        if (url.isNotEmpty && !url.startsWith('http')) throw const ApiError(400, 'a subscription URL starts with https:// or http://');
+        // A coreshift://crypt/ link: the demo takes any data as a link made
+        // for it, and locks the subscription as the service does.
+        final sealed = url.toLowerCase().startsWith('coreshift://crypt/') && url.length > 'coreshift://crypt/'.length;
+        if (url.isNotEmpty && !url.startsWith('http') && !sealed) throw const ApiError(400, 'a subscription URL starts with https:// or http://');
         if (url.contains('fail')) throw const ApiError(502, 'fetch subscription: server returned 404 Not Found');
         final nodes = url.isNotEmpty
             ? [
@@ -1179,15 +1192,21 @@ class DemoBackend implements Backend {
           sub['display_name'] = (b['name'] as String?)?.isNotEmpty == true ? b['name'] : 'Local nodes';
           sub.remove('next_update');
         }
+        if (sealed) {
+          sub['locked'] = true;
+          sub['display_name'] = (b['name'] as String?)?.isNotEmpty == true ? b['name'] : 'Protected panel';
+        }
         _subs.add(sub);
         _emit({'kind': 'store', 'reason': 'subscription-added', 'subscription': sub['id']});
-        return sub;
+        return _view(sub);
       case 'GET /subscriptions/{id}':
         return _view(_subBy(id()));
       case 'GET /subscriptions/{id}/url':
+        if (_subBy(id())['locked'] == true) throw const ApiError(403, _lockedText);
         return {'url': _subBy(id())['url']};
       case 'PATCH /subscriptions/{id}':
         final s = _subBy(id());
+        if (s['locked'] == true && (b['url'] != null || b['user_agent'] != null || b['content'] != null)) throw const ApiError(403, _lockedText);
         if (b['name'] != null) {
           s['name'] = b['name'];
           s['display_name'] = (b['name'] as String).isNotEmpty ? b['name'] : (s['info']['title'] as String? ?? 'Subscription');

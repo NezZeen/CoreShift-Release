@@ -37,7 +37,7 @@ const stateRu = <String, String>{
   'state.import.qrNoLink': 'В QR-коде нет ссылки на подписку или сервер',
   'state.import.notLink': 'Это не ссылка на подписку или сервер',
   'state.import.alreadyAdded': 'Эта подписка уже добавлена',
-  'state.import.happCrypt': 'Это зашифрованная ссылка Happ: её открывает только Happ. Скопируйте из панели обычную ссылку на подписку.',
+  'state.import.happCrypt': 'Это зашифрованная ссылка Happ (happ://crypt…): её открывает только Happ, CoreShift её не расшифровывает. Попросите у провайдера ссылку для CoreShift (coreshift://crypt/…) или обычную ссылку на подписку.',
 
   'state.settingsDiff.yes': 'да',
   'state.settingsDiff.no': 'нет',
@@ -89,7 +89,7 @@ const stateEn = <String, String>{
   'state.import.qrNoLink': 'The QR code has no subscription or server link',
   'state.import.notLink': 'This is not a subscription or server link',
   'state.import.alreadyAdded': 'This subscription is already added',
-  'state.import.happCrypt': 'This is an encrypted Happ link: only Happ can open it. Copy a regular subscription link from the panel.',
+  'state.import.happCrypt': 'This is an encrypted Happ link (happ://crypt…): only Happ opens it, CoreShift does not decrypt it. Ask your provider for a CoreShift link (coreshift://crypt/…) or a regular subscription link.',
 
   'state.settingsDiff.yes': 'yes',
   'state.settingsDiff.no': 'no',

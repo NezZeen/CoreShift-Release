@@ -564,6 +564,7 @@ class _FirstRunWizardState extends State<FirstRunWizard> with WidgetsBindingObse
 
   /// What the link is, without the part that is the access token.
   String _linkLabel(ImportLink link) {
+    if (link.sealed) return tr('import.sealed');
     if (link.url.isNotEmpty) return maskedUrl(link.url);
     final n = link.content.split('\n').where((l) => l.trim().isNotEmpty).length;
     return WizardStrings.addServersInText(n);

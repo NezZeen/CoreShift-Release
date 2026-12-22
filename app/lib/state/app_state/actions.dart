@@ -299,7 +299,13 @@ extension AppStateActions on AppState {
   /// Adds a subscription URL or a pasted list; returns the error, if any,
   /// for the dialog to show.
   Future<String?> addSubscription({required String source, String name = ''}) async {
-    final isUrl = RegExp(r'^https?://\S+$').hasMatch(source.trim());
+    // A link of another app that only that app opens (happ://crypt…): said
+    // here, with what to do, rather than as a failure of the service.
+    final parsed = source.trim().contains('\n') ? null : parseImportLink(source);
+    if (parsed != null && parsed.error.isNotEmpty) return parsed.error;
+    // A coreshift://crypt/ link goes to the service as it is: only it can
+    // read the address inside, and the interface never gets it.
+    final isUrl = RegExp(r'^https?://\S+$').hasMatch(source.trim()) || isSealedLink(source);
     try {
       final sub = Subscription.fromJson(
         await backend.call('POST', '/v1/subscriptions', {'name': name.trim(), if (isUrl) 'url': source.trim() else 'content': source}) as Json,

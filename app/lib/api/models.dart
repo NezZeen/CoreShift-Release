@@ -477,6 +477,12 @@ class Subscription {
   final DateTime? nextUpdate;
   final String lastError;
 
+  /// The provider keeps the settings hidden (an encrypted link or body, or
+  /// hide-settings): the service gives out neither the link nor the
+  /// servers' addresses and refuses to copy, export or edit them, so the
+  /// app has no buttons for that either.
+  final bool locked;
+
   const Subscription({
     required this.id,
     required this.name,
@@ -494,6 +500,7 @@ class Subscription {
     this.checkedAt,
     this.nextUpdate,
     this.lastError = '',
+    this.locked = false,
   });
 
   factory Subscription.fromJson(Json j) {
@@ -528,9 +535,12 @@ class Subscription {
     checkedAt: _time(j['checked_at']),
     nextUpdate: _time(j['next_update']),
     lastError: j['last_error'] ?? '',
+    locked: j['locked'] == true,
   );
 
-  bool get isLocal => url.isEmpty;
+  /// A pasted list: no link, nothing to refresh. A locked subscription has
+  /// no link in the app either, but its provider still serves it.
+  bool get isLocal => url.isEmpty && !locked;
 
   /// The panel's host, without the path that carries the access token.
   String get host => Uri.tryParse(url)?.host ?? '';
