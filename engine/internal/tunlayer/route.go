@@ -99,6 +99,13 @@ func buildRoute(o Options) obj {
 	if len(o.DNS.BlockRuleSets) > 0 {
 		rules = append(rules, obj{"rule_set": ruleSetTags(o.DNS.BlockRuleSets), "action": "reject"})
 	}
+	if o.provider() != nil {
+		// The user's rules by address go before the provider's, as those
+		// by name do; the provider's end the list, and the proxy is final.
+		rules = append(rules, o.addressRules()...)
+		rules = append(rules, o.providerRules()...)
+		return route(o, rules, tagProxy)
+	}
 	if len(o.DNS.PinnedSuffixes) > 0 {
 		rules = append(rules, obj{"domain_suffix": o.DNS.PinnedSuffixes, "outbound": tagProxy})
 	}

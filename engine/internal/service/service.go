@@ -191,8 +191,14 @@ type Service struct {
 	// coreapply.go); optsPending: the options differ from connOpts.
 	pending     bool
 	optsPending bool
-	lastNode    node.Node // for Reconnect
-	hasLast     bool
+	// connProvider is the provider routing the connection was made with
+	// (providerKey), and providerPending that the subscription's has
+	// changed since: the user turned it on or off, or a refresh brought
+	// another.
+	connProvider    string
+	providerPending bool
+	lastNode        node.Node // for Reconnect
+	hasLast         bool
 	// realityHinted is the connection (gen) realityHint spoke for.
 	realityHinted int
 	// serverIP is the connected server's address, for checkReach;
@@ -576,6 +582,7 @@ func (s *Service) onStoreChange(c store.Change) {
 		s.SetOptions(OptionsFromSettings(s.cfg.Store.Settings()))
 		s.watchVerbose()
 	}
+	s.noteProvider(c)
 	s.noteSubscription(c)
 	s.noteAnnouncement(c)
 	e := Event{Kind: "store", Reason: c.What, Subscription: c.ID}
@@ -669,7 +676,7 @@ func (s *Service) Subscribe(replay bool) (<-chan Event, func()) { return s.hub.s
 func (s *Service) Status() Status {
 	s.mu.Lock()
 	st := s.status
-	st.Pending = (s.pending || s.optsPending) && st.State.active()
+	st.Pending = (s.pending || s.optsPending || s.providerPending) && st.State.active()
 	s.mu.Unlock()
 	// While waiting for the network no core runs yet.
 	if st.State.active() && !st.Waiting {

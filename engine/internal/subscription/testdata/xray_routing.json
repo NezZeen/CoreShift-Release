@@ -1,0 +1,38 @@
+[
+  {
+    "remarks": "Server A",
+    "outbounds": [
+      {"tag": "proxy", "protocol": "vless", "settings": {"address": "a.example", "port": 443, "id": "11111111-1111-4111-8111-111111111111", "encryption": "none"}, "streamSettings": {"network": "tcp", "security": "tls", "tlsSettings": {"serverName": "a.example"}}},
+      {"tag": "DIRECT", "protocol": "freedom"},
+      {"tag": "BLOCK", "protocol": "blackhole"}
+    ],
+    "dns": {"servers": [
+      "https://dns.example/dns-query",
+      {"address": "203.0.113.53", "domains": ["geosite:category-ru", "domain:site.example"], "expectIPs": ["geoip:ru"]},
+      {"address": "198.51.100.53", "domains": ["regexp:^cdn[0-9]+\\.ex\\.example$"]}
+    ]},
+    "routing": {
+      "domainStrategy": "IPIfNonMatch",
+      "balancers": [{"tag": "auto", "selector": ["proxy"]}],
+      "rules": [
+        {"type": "field", "protocol": ["bittorrent"], "outboundTag": "BLOCK"},
+        {"type": "field", "domain": ["geosite:category-ru", "domain:site.example", "full:www.full.example", "keyword:ads", "regexp:^cdn[0-9]+\\.ex\\.example$", "ext:geo.dat:tag"], "outboundTag": "DIRECT"},
+        {"type": "field", "ip": ["geoip:ru", "geoip:private", "192.0.2.0/24", "198.51.100.7"], "outboundTag": "DIRECT"},
+        {"type": "field", "domain": ["geosite:google", "plainword"], "outboundTag": "proxy"},
+        {"type": "field", "port": "25,1000-2000", "network": "tcp", "outboundTag": "BLOCK"},
+        {"type": "field", "source": ["10.0.0.1"], "outboundTag": "DIRECT"},
+        {"type": "field", "inboundTag": ["socks"], "domain": ["geosite:youtube"], "balancerTag": "auto"},
+        {"type": "field", "domain": ["domain:other.example"], "outboundTag": "weird"},
+        {"type": "field", "domain": ["geosite:cn@ads"], "outboundTag": "BLOCK"}
+      ]
+    }
+  },
+  {
+    "remarks": "Server B",
+    "outbounds": [
+      {"tag": "proxy", "protocol": "vless", "settings": {"address": "b.example", "port": 443, "id": "11111111-1111-4111-8111-111111111111", "encryption": "none"}, "streamSettings": {"network": "tcp", "security": "tls", "tlsSettings": {"serverName": "b.example"}}},
+      {"tag": "DIRECT", "protocol": "freedom"}
+    ],
+    "routing": {"rules": [{"type": "field", "domain": ["domain:b-only.example"], "outboundTag": "DIRECT"}]}
+  }
+]

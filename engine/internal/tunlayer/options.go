@@ -106,5 +106,6 @@ func (o Options) ruleSets(all bool) []RuleSet {
 			sets = append(sets, *r.Set)
 		}
 	}
+	sets = append(sets, o.providerRuleSets()...)
 	return sets
 }

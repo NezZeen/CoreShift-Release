@@ -16,6 +16,7 @@ import '../../state/import_link.dart';
 import '../announcement.dart';
 import '../countries.dart';
 import '../qr.dart';
+import 'provider_routing.dart';
 import '../support.dart';
 import '../theme.dart';
 import '../widgets.dart';

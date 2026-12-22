@@ -228,3 +228,31 @@ func TestLastNodeLockedHidesTheServerAddress(t *testing.T) {
 		t.Error("the connected server of a locked subscription is not locked")
 	}
 }
+
+// The routing a panel sends with a locked subscription still applies, but
+// the app sees only its counts: its rules may name the servers.
+func TestLockedSubscriptionShowsNoProviderRules(t *testing.T) {
+	body := fixtureBody(t)
+	for _, hide := range []bool{false, true} {
+		panel := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if hide {
+				w.Header().Set("Hide-Settings", "true")
+			}
+			w.Write([]byte(body))
+		}))
+		_, srv := newStoreAPI(t, nil)
+		rawCall(t, srv, "POST", "/v1/subscriptions", `{"url":"`+panel.URL+`/sub/TOKEN-ABC123"}`)
+		_, list := rawCall(t, srv, "GET", "/v1/subscriptions", "")
+		panel.Close()
+		if !strings.Contains(list, `"provider"`) {
+			t.Fatalf("hide=%v: no provider routing in %s", hide, list)
+		}
+		shown := strings.Contains(list, "site.example")
+		if hide && shown {
+			t.Errorf("a locked subscription shows the panel's rules: %s", list)
+		}
+		if !hide && !shown {
+			t.Errorf("an open subscription hides the panel's rules: %s", list)
+		}
+	}
+}

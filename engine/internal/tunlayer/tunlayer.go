@@ -167,6 +167,11 @@ type Options struct {
 	// and a name decided before is not looked up so.
 	Rules []Rule
 
+	// Provider is the routing the subscription's panel sent (see
+	// provider.go): after the user's lists and rules and the ad block,
+	// before the final rule. Not used with Selective.
+	Provider *Provider
+
 	DNS DNSOptions
 
 	// CacheFile persists fake-IP mappings across restarts; empty disables it.

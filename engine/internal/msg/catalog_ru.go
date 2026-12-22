@@ -123,6 +123,8 @@ var ru = map[string]string{
 
 	// The direct resolver and the check of the DNS settings (dnsfallback.go, dnscheck.go).
 	"dns.local_names":             "имена в доменах сети (доменов: {count}) и имена без точки спрашиваю у DNS сети {dns}; адреса внутри сети — мимо VPN",
+	"provider.applied":            "маршрутизация провайдера: правил {rules} (через VPN {proxy}, напрямую {direct}, блокировка {block})",
+	"provider.lost":               "маршрутизация провайдера: правил без категорий, которые не удалось получить: {count}; они пропущены",
 	"dns.direct_down":             "DNS напрямую ({addr}) недоступен в этой сети ({why}) — использую DNS сети",
 	"dns.direct_restored":         "DNS напрямую ({addr}) снова отвечает",
 	"dns.why.refused":             "соединение отклонено",

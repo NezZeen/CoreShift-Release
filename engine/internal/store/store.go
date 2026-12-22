@@ -62,6 +62,14 @@ type Subscription struct {
 	// Auto is the fingerprints of the servers the panel set up for automatic
 	// selection, in order (see subscription.Result.Auto).
 	Auto []string `json:"auto,omitempty"`
+	// Provider is the routing the panel sent with its servers (an Xray
+	// config's routing and dns), nil when it sent none. It is applied
+	// while the connected server is of this subscription, unless
+	// ProviderOff.
+	Provider *subscription.Routing `json:"provider,omitempty"`
+	// ProviderOff is the user's choice to keep CoreShift's own routing
+	// instead of the panel's. It survives refreshes.
+	ProviderOff bool `json:"provider_off,omitempty"`
 	// Hidden is the fingerprints of the servers the user removed from the
 	// list. The panel still sends them; they stay out of the list, the
 	// latency test and the switch to another server across refreshes, until

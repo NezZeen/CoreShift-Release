@@ -578,6 +578,8 @@ class _SubMenu extends StatelessWidget {
           case 'rename':
             final name = await _askText(context, tr('servers.sub.rename'), sub.name.isEmpty ? sub.displayName : sub.name);
             if (name != null) state.renameSubscription(sub.id, name);
+          case 'provider':
+            await showProviderRouting(context, state, sub.id);
           case 'qr':
             final url = await state.subscriptionUrl(sub.id);
             if (url != null && context.mounted) await showSubscriptionQr(context, sub, url);
@@ -596,6 +598,7 @@ class _SubMenu extends StatelessWidget {
       itemBuilder: (context) => [
         if (!sub.isLocal) _item('refresh', Icons.refresh, tr('servers.sub.refresh')),
         _item('rename', Icons.edit_outlined, tr('servers.sub.rename')),
+        if (sub.provider != null) _item('provider', Icons.alt_route, tr('provider.menu')),
         // The link of a locked subscription is not given out: no QR code.
         if (!sub.isLocal && !sub.locked) _item('qr', Icons.qr_code_2, platform.isAndroid ? tr('servers.sub.qr_android') : tr('servers.sub.qr_desktop')),
         _item('delete', Icons.delete_outline, tr('servers.sub.delete'), color: errColor),

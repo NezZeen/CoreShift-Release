@@ -59,6 +59,7 @@ func parseXrayJSON(configs []fields) (Result, error) {
 		}
 	}
 	res.Nodes = dropTagTwins(res.Nodes, byTag)
+	res.Routing = xrayRouting(configs)
 	if len(res.Nodes) == 0 && res.SkippedTotal == 0 && template {
 		return res, errors.New("this is a Remnawave template, not a subscription: the panel adds the servers when it serves it to an app")
 	}

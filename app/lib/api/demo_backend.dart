@@ -211,6 +211,33 @@ class DemoBackend implements Backend {
         total: 500 * _gib,
         expireDays: 47,
         announce: 'В пятницу с 02:00 до 04:00 по Москве обновляем серверы в Германии. Соединение может прерваться на пару минут: переподключитесь.',
+        provider: {
+          // What the panel's Xray template says, in the daemon's words.
+          'enabled': true,
+          'strategy': 'ipifnonmatch',
+          'rules': 6,
+          'proxy': 2,
+          'direct': 2,
+          'block': 2,
+          'dns': 2,
+          'skipped': 1,
+          'skipped_items': 2,
+          'skipped_dns': 0,
+          'samples': [
+            {
+              'action': 'direct',
+              'rules': ['geosite:category-ru, domain:site.example, full:www.full.example, keyword:bank', 'geoip:ru, geoip:private, 192.0.2.0/24'],
+            },
+            {
+              'action': 'proxy',
+              'rules': ['geosite:google, geosite:youtube', 'regexp:^cdn[0-9]+\\.media\\.example\$'],
+            },
+            {
+              'action': 'block',
+              'rules': ['bittorrent', 'port 25; tcp'],
+            },
+          ],
+        },
       ),
     );
     _subs.add(
@@ -270,6 +297,7 @@ class DemoBackend implements Backend {
     double total = 0,
     int expireDays = 0,
     String announce = '',
+    Json? provider,
   }) {
     final now = DateTime.now();
     return {
@@ -291,7 +319,8 @@ class DemoBackend implements Backend {
         // The provider's announcement and its link.
         if (announce.isNotEmpty) ...{'announce': announce, 'announce_url': 'https://northlink.example/news/maintenance'},
       },
-      'format': 'base64',
+      'format': provider != null ? 'xray-json' : 'base64',
+      'provider': ?provider,
       'nodes': nodes.map(_node).toList(),
       'added_at': now.subtract(const Duration(days: 20)).toUtc().toIso8601String(),
       'updated_at': now.subtract(const Duration(minutes: 12)).toUtc().toIso8601String(),
@@ -1428,6 +1457,9 @@ class DemoBackend implements Backend {
         if (b['name'] != null) {
           s['name'] = b['name'];
           s['display_name'] = (b['name'] as String).isNotEmpty ? b['name'] : (s['info']['title'] as String? ?? 'Subscription');
+        }
+        if (b['provider_routing'] != null && s['provider'] is Map) {
+          (s['provider'] as Json)['enabled'] = b['provider_routing'] == true;
         }
         _emit({'kind': 'store', 'reason': 'subscription-updated', 'subscription': id()});
         return _view(s);

@@ -17,6 +17,8 @@ type Edit struct {
 	UserAgent *string `json:"user_agent"`
 	// Content replaces the nodes of a pasted list.
 	Content *string `json:"content"`
+	// ProviderRouting turns the routing the panel sent on or off.
+	ProviderRouting *bool `json:"provider_routing"`
 }
 
 func (s *Store) Edit(ctx context.Context, id string, e Edit) (Subscription, error) {
@@ -27,6 +29,9 @@ func (s *Store) Edit(ctx context.Context, id string, e Edit) (Subscription, erro
 	refetch := false
 	if e.Name != nil {
 		sub.Name = strings.TrimSpace(*e.Name)
+	}
+	if e.ProviderRouting != nil {
+		sub.ProviderOff = !*e.ProviderRouting
 	}
 	if e.UserAgent != nil {
 		ua := strings.TrimSpace(*e.UserAgent)

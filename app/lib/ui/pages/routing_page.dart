@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'android_apps.dart';
 import 'direct_apps.dart';
+import 'provider_routing.dart';
 import 'proxy_mode.dart';
 import 'rule_lists.dart';
 import 'user_rules.dart';
@@ -132,6 +133,7 @@ class _RoutingPageState extends State<RoutingPage> {
           ],
         ),
         _notice(context, tun),
+        _provider(),
         if (full) ...[
           _modePanel(context, selected),
           const SizedBox(height: 18),
@@ -161,6 +163,17 @@ class _RoutingPageState extends State<RoutingPage> {
           },
         ),
       ],
+    );
+  }
+
+  /// The routing the panel of the selected server's subscription sent, with
+  /// its switch and the rules; nothing when it sent none.
+  Widget _provider() {
+    final sub = s.subscriptionById(s.selection.subscription);
+    if (sub?.provider == null) return const SizedBox();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: ProviderRoutingPanel(state: s, sub: sub!),
     );
   }
 
@@ -409,6 +422,7 @@ class _RoutingPageState extends State<RoutingPage> {
           ],
         ),
         _notice(context, tun),
+        _provider(),
         if (full) ...[
           _modePanel(context, selected),
           const SizedBox(height: 14),

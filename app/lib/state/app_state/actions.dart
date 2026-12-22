@@ -424,6 +424,15 @@ extension AppStateActions on AppState {
     }
   }
 
+  /// Turns the routing the panel of subscription [id] sent on or off: with
+  /// it off the connection goes by CoreShift's own rules. Takes effect at the
+  /// next connection, which the daemon tells as pending.
+  Future<void> setProviderRouting(String id, bool on) => _act(() async {
+    final sub = Subscription.fromJson(await backend.call('PATCH', '/v1/subscriptions/$id', {'provider_routing': on}) as Json);
+    subscriptions = [for (final s in subscriptions) s.id == id ? sub : s];
+    _notify();
+  });
+
   Future<void> renameSubscription(String id, String name) => _act(() async {
     final sub = Subscription.fromJson(await backend.call('PATCH', '/v1/subscriptions/$id', {'name': name}) as Json);
     subscriptions = [for (final s in subscriptions) s.id == id ? sub : s];

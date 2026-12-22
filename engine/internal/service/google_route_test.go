@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"net/netip"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -19,6 +21,9 @@ type conn struct {
 	fakeIP bool
 	ip     netip.Addr
 	port   int
+	// network ("tcp" or "udp") and protocol (sniffed) are told by the
+	// tests of the provider's rules; "" is none known.
+	network, protocol string
 }
 
 // router walks the generated route rules the way sing-box does for the
@@ -91,8 +96,37 @@ func (r *router) matches(t *testing.T, rule map[string]any, c conn, ip netip.Add
 	for k, v := range rule {
 		switch k {
 		case "action", "outbound", "server", "strategy", "no_drop", "type", "mode":
-		case "protocol", "process_path", "process_path_regex":
+		case "process_path", "process_path_regex":
 			matched = false // no DNS here, and apps are not the point
+		case "protocol":
+			matched = matched && c.protocol != "" && slices.Contains(strs(v), c.protocol)
+		case "network":
+			matched = matched && (c.network == "" || c.network == v.(string) || slices.Contains(strs(v), c.network))
+		case "domain":
+			hasDest = true
+			dest = dest || slices.Contains(strs(v), c.domain)
+		case "domain_keyword":
+			hasDest = true
+			for _, k := range strs(v) {
+				dest = dest || c.domain != "" && strings.Contains(c.domain, k)
+			}
+		case "domain_regex":
+			hasDest = true
+			for _, p := range strs(v) {
+				dest = dest || c.domain != "" && regexp.MustCompile(p).MatchString(c.domain)
+			}
+		case "ip_is_private":
+			hasDest = true
+			dest = dest || ip.IsValid() && ip.IsPrivate()
+		case "port_range":
+			ok := false
+			for _, rg := range strs(v) {
+				lo, hi, _ := strings.Cut(rg, ":")
+				a, _ := strconv.Atoi(lo)
+				b, _ := strconv.Atoi(hi)
+				ok = ok || c.port >= a && c.port <= b
+			}
+			matched = matched && ok
 		case "domain_suffix":
 			hasDest = true
 			dest = dest || c.domain != "" && suffixMatch(c.domain, strs(v))
@@ -111,7 +145,16 @@ func (r *router) matches(t *testing.T, rule map[string]any, c conn, ip netip.Add
 				dest = dest || f(c.domain, ip)
 			}
 		case "port":
-			matched = matched && int(v.(float64)) == c.port
+			ok := false
+			switch p := v.(type) {
+			case float64:
+				ok = int(p) == c.port
+			case []any:
+				for _, e := range p {
+					ok = ok || int(e.(float64)) == c.port
+				}
+			}
+			matched = matched && ok
 		default:
 			t.Fatalf("the test does not know %q in %v", k, rule)
 		}

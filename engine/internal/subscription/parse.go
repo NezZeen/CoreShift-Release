@@ -40,6 +40,9 @@ type Result struct {
 	// into an automatic selection group (an Xray balancer): when one of them
 	// stops answering, the next is to take over. Empty when there is none.
 	Auto []string
+	// Routing is the split of traffic the panel sent with its servers (an
+	// Xray config's routing and dns), nil when it sent none.
+	Routing *Routing
 }
 
 // Skipped describes an entry that could not be used. It never contains

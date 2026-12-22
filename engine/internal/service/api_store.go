@@ -244,6 +244,9 @@ type subscriptionView struct {
 	// Auto is the fingerprints of the servers the panel set up for automatic
 	// selection: the connection moves down them when a server stops answering.
 	Auto []string `json:"auto,omitempty"`
+	// Provider is the routing the panel sent with its servers, when it sent
+	// one.
+	Provider *providerView `json:"provider,omitempty"`
 	// Locked: the provider keeps the settings hidden (api_locked.go); the
 	// link and the servers' parameters are not in this view, and the app
 	// shows no button for what would give them out.
@@ -343,6 +346,7 @@ func (a *api) subscriptionView(sub *store.Subscription, set store.Settings) subs
 		Info: sub.Info, Format: sub.Format, Nodes: make([]nodeView, len(sub.Nodes)), Skipped: sub.Skipped, Auto: sub.Auto,
 		AddedAt: sub.AddedAt, UpdatedAt: sub.UpdatedAt, CheckedAt: sub.CheckedAt,
 		NextUpdate: store.NextRefresh(sub, set), LastError: sub.LastError,
+		Provider: providerSummary(sub),
 	}
 	locked := sub.IsLocked()
 	if locked {
@@ -351,6 +355,11 @@ func (a *api) subscriptionView(sub *store.Subscription, set store.Settings) subs
 		// word with the address.
 		v.URL, v.Insecure, v.Skipped, v.UserAgent = "", false, nil, ""
 		v.Locked = true
+		if v.Provider != nil {
+			// The panel's rules may name the servers' addresses: only the
+			// counts are shown.
+			v.Provider.Samples, v.Provider.Notes = []providerSample{}, nil
+		}
 		if v.LastError != "" {
 			v.LastError = lockedError
 		}

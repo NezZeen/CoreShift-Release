@@ -517,6 +517,55 @@ String maskedUrl(String url) {
   return '$head/…${String.fromCharCodes(r.sublist(r.length - 4))}';
 }
 
+/// The split of traffic a panel sent with its servers (an Xray config's
+/// routing): the rules it groups by what they do, and what CoreShift could
+/// not take over. [enabled] is the user's switch.
+class ProviderRouting {
+  final bool enabled;
+  final String strategy;
+  final int rules, proxy, direct, block, dns;
+
+  /// Rules, single matchers and DNS servers left out.
+  final int skipped, skippedItems, skippedDns;
+
+  /// The first rules of each kind, in words: 'direct', 'proxy', 'block'.
+  final Map<String, List<String>> samples;
+
+  const ProviderRouting({
+    this.enabled = true,
+    this.strategy = 'asis',
+    this.rules = 0,
+    this.proxy = 0,
+    this.direct = 0,
+    this.block = 0,
+    this.dns = 0,
+    this.skipped = 0,
+    this.skippedItems = 0,
+    this.skippedDns = 0,
+    this.samples = const {},
+  });
+
+  factory ProviderRouting.fromJson(Json j) => ProviderRouting(
+    enabled: j['enabled'] != false,
+    strategy: j['strategy'] ?? 'asis',
+    rules: (j['rules'] as num?)?.toInt() ?? 0,
+    proxy: (j['proxy'] as num?)?.toInt() ?? 0,
+    direct: (j['direct'] as num?)?.toInt() ?? 0,
+    block: (j['block'] as num?)?.toInt() ?? 0,
+    dns: (j['dns'] as num?)?.toInt() ?? 0,
+    skipped: (j['skipped'] as num?)?.toInt() ?? 0,
+    skippedItems: (j['skipped_items'] as num?)?.toInt() ?? 0,
+    skippedDns: (j['skipped_dns'] as num?)?.toInt() ?? 0,
+    samples: {for (final s in ((j['samples'] as List?) ?? []).whereType<Map>()) '${s['action']}': _strings(s['rules'])},
+  );
+
+  int count(String action) => switch (action) {
+    'direct' => direct,
+    'block' => block,
+    _ => proxy,
+  };
+}
+
 class Subscription {
   final String id;
   final String name;
@@ -544,6 +593,9 @@ class Subscription {
   /// The servers (fingerprints) the panel set up for automatic selection:
   /// when one stops answering, the connection moves to the next of them.
   final List<String> auto;
+
+  /// The routing the panel sent, null when it sent none.
+  final ProviderRouting? provider;
   final DateTime? updatedAt;
   final DateTime? checkedAt;
   final DateTime? nextUpdate;
@@ -571,6 +623,7 @@ class Subscription {
     this.hiddenNodes = const [],
     required this.skipped,
     this.auto = const [],
+    this.provider,
     this.updatedAt,
     this.checkedAt,
     this.nextUpdate,
@@ -607,6 +660,7 @@ class Subscription {
     hiddenNodes: hidden,
     skipped: _strings(j['skipped']),
     auto: _strings(j['auto']),
+    provider: j['provider'] is Map ? ProviderRouting.fromJson((j['provider'] as Map).cast()) : null,
     updatedAt: _time(j['updated_at']),
     checkedAt: _time(j['checked_at']),
     nextUpdate: _time(j['next_update']),

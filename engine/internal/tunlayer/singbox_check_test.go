@@ -119,6 +119,18 @@ func TestSingBoxAcceptsConfig(t *testing.T) {
 			o.Selective = true
 			o.DNS.ProxyRuleSets = []RuleSet{{Tag: "geosite-media-ru-blocked", Path: geosite}}
 		},
+		"provider routing, names then addresses": func(o *Options) {
+			*o = providerWith(*o, "ipifnonmatch", geosite, geoip)
+		},
+		"provider routing in order, IPv6 refused": func(o *Options) {
+			*o = providerWith(*o, "ipondemand", geosite, geoip)
+			o.RefuseIPv6 = true
+			o.ExcludeLAN = true
+		},
+		"provider routing, no lookups, no fake IP": func(o *Options) {
+			*o = providerWith(*o, "asis", geosite, geoip)
+			o.DNS.FakeIP = false
+		},
 		"ipv6": func(o *Options) {
 			o.Address6 = netip.MustParsePrefix("fdfe:dcba:9876::1/126")
 		},
@@ -213,4 +225,30 @@ func compileRuleSet(t *testing.T, bin, rule string) string {
 		t.Fatalf("compile rule set: %v\n%s", err, b)
 	}
 	return out
+}
+
+// providerWith is o with the provider's routing of testProvider, its sets
+// the files given, and some of the user's own.
+func providerWith(o Options, strategy, geosite, geoip string) Options {
+	o.Provider = testProvider(strategy)
+	files := map[string]string{"geosite-category-ru": geosite, "geosite-google": geosite, "geoip-ru": geoip}
+	fix := func(sets []RuleSet) {
+		for i := range sets {
+			sets[i].Path = files[sets[i].Tag]
+		}
+	}
+	for i := range o.Provider.Rules {
+		fix(o.Provider.Rules[i].Names.Sets)
+		fix(o.Provider.Rules[i].IPSets)
+	}
+	for i := range o.Provider.DNS {
+		fix(o.Provider.DNS[i].Names.Sets)
+		fix(o.Provider.DNS[i].ExpectSet)
+	}
+	o.DNS.ProxySuffixes = []string{"user-proxy.example"}
+	o.DNS.DirectSuffixes = []string{"user-direct.example"}
+	o.DNS.BlockSuffixes = []string{"blocked.example"}
+	o.DirectApps = []string{"qbittorrent.exe"}
+	o.Rules = []Rule{{Action: ActionDirect, Domains: []string{"rule-direct.example"}}, {Action: ActionBlock, Set: &RuleSet{Tag: "user-geoip-cn", Path: geoip}, SetIP: true}}
+	return o
 }

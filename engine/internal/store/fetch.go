@@ -38,6 +38,7 @@ func (s *Store) Refresh(ctx context.Context, id string) (Subscription, error) {
 		}
 		// Keep edits made while fetching; take only what the fetch produced.
 		cur.Info, cur.Format, cur.Nodes, cur.Skipped, cur.Auto = sub.Info, sub.Format, sub.Nodes, sub.Skipped, sub.Auto
+		cur.Provider = sub.Provider
 		cur.UpdatedAt, cur.CheckedAt, cur.LastError = sub.UpdatedAt, sub.CheckedAt, ""
 		cur.Sealed, cur.HideSettings = cur.Sealed || sub.Sealed, sub.HideSettings
 		reconcile(cur)
@@ -109,6 +110,7 @@ func (s *Store) load(ctx context.Context, sub *Subscription, content string) err
 	sub.Info = infoOf(f.Info)
 	sub.Sealed, sub.HideSettings = sub.Sealed || f.Sealed, f.HideSettings
 	sub.Format, sub.Nodes, sub.Skipped, sub.Auto = string(f.Format), f.Nodes, nil, f.Auto
+	sub.Provider = f.Routing
 	for _, sk := range f.Skipped {
 		sub.Skipped = append(sub.Skipped, sk.String())
 	}

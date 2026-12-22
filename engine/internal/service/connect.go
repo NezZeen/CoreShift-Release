@@ -116,6 +116,7 @@ func (s *Service) connectNode(ctx context.Context, n node.Node, mayKeep bool) er
 	}
 	gen, opts := s.gen, s.opts
 	s.pending, s.optsPending, s.connOpts = false, false, opts
+	s.providerPending, s.connProvider = false, s.providerKey(n, opts)
 	s.lastNode, s.hasLast = n, true
 	s.mu.Unlock()
 	pol := opts.policy()
@@ -418,7 +419,7 @@ func (s *Service) connectLocked(ctx context.Context, n node.Node, gen int, o Opt
 	}
 
 	if o.TUN && keep {
-		opts := s.tunOptions(ctx, o, direct, resolvers, domains)
+		opts := s.tunOptions(ctx, n, o, direct, resolvers, domains)
 		if s.tunReusable(opts, o) {
 			// The route first: the core dials the new server as soon as it
 			// starts, and its traffic must not enter the tunnel it serves.
@@ -448,7 +449,7 @@ func (s *Service) connectLocked(ctx context.Context, n node.Node, gen int, o Opt
 		return connectResult{serverIP: serverIP, gen: gen}, nil
 	}
 
-	opts := s.tunOptions(ctx, o, direct, resolvers, domains)
+	opts := s.tunOptions(ctx, n, o, direct, resolvers, domains)
 	if len(domains) > 0 && opts.DNS.LocalResolver.IsValid() {
 		// How many, not which: a journal sent to support would name the
 		// company the user works at.
@@ -461,6 +462,9 @@ func (s *Service) connectLocked(ctx context.Context, n node.Node, gen int, o Opt
 			// itself, and a switch of servers restarts it.
 			opts.BypassAddresses = []netip.Prefix{netip.PrefixFrom(serverIP, serverIP.BitLen())}
 		}
+	}
+	if rt := s.providerOf(n, o); rt != nil && opts.Provider != nil {
+		s.providerNote(rt, opts.Provider)
 	}
 	started := time.Now()
 	inst, err := tun.Start(ctx, opts)
@@ -519,7 +523,7 @@ type tunLookups struct {
 // routed into the TUN), domains the network's own names. The server itself
 // is not here: it is routed around the tunnel by addServerRoute, or, where
 // routes are not managed, carried in BypassAddresses by the caller.
-func (s *Service) tunOptions(ctx context.Context, o Options, direct string, resolvers []netip.Addr, domains []string) tunlayer.Options {
+func (s *Service) tunOptions(ctx context.Context, n node.Node, o Options, direct string, resolvers []netip.Addr, domains []string) tunlayer.Options {
 	opts := tunlayer.Options{
 		StrictRoute:     true,
 		Upstream:        s.cfg.Listen,
@@ -541,7 +545,17 @@ func (s *Service) tunOptions(ctx context.Context, o Options, direct string, reso
 		LogLevel:  o.logLevel(),
 	}
 	// The core is up, so a blocked source can be reached through it.
+	// The provider's routing, where the subscription has one and the user
+	// keeps it on, takes the place of CoreShift's own presets (the Russian
+	// one): it is the split. The user's lists and rules stay above it.
+	rt := s.providerOf(n, o)
+	if rt != nil {
+		o.DNS.RussiaDirect, o.DNS.RussiaAbroad = false, false
+	}
 	applyRouting(&opts, o, s.rules.routing(ctx, o, s.proxyURL()))
+	if rt != nil {
+		opts.Provider, _ = s.rules.providerSets(ctx, o, rt, s.proxyURL())
+	}
 	if self, err := os.Executable(); err == nil {
 		// The daemon resolves proxy servers, e.g. for latency tests.
 		opts.DirectDNSProcesses = []string{self}

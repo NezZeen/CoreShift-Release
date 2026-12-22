@@ -158,6 +158,27 @@ func buildDNS(o Options) (obj, error) {
 	if len(o.DNS.BlockRuleSets) > 0 {
 		rules = append(rules, obj{"rule_set": ruleSetTags(o.DNS.BlockRuleSets), "action": "predefined", "rcode": "NXDOMAIN"})
 	}
+	if p := o.provider(); p != nil {
+		srv, rs := o.providerDNSServers()
+		servers, rules = append(servers, srv...), append(rules, rs...)
+		for _, r := range p.Rules {
+			if !r.nameOnly() {
+				continue
+			}
+			for _, c := range r.Names.conditions() {
+				for key, value := range c {
+					switch r.Action {
+					case ActionBlock:
+						rules = append(rules, obj{key: value, "action": "predefined", "rcode": "NXDOMAIN"})
+					case ActionDirect:
+						direct(key, value)
+					default:
+						proxied(key, value)
+					}
+				}
+			}
+		}
+	}
 	if len(o.DNS.PinnedSuffixes) > 0 {
 		proxied("domain_suffix", o.DNS.PinnedSuffixes)
 	}
