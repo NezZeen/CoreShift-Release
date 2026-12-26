@@ -230,7 +230,42 @@ func fetchSet(tag string, fetch func(url string) ([]byte, error), lists map[stri
 	return ruleset.FromDat(dat, ruleset.IsIP(tag), category)
 }
 
+// downloadRuleSet retries a few times: the scheduled CI run failed on a
+// passing 503 from the list host.
 func downloadRuleSet(url string) ([]byte, error) {
+	var err error
+	for attempt := 0; attempt < 4; attempt++ {
+		if attempt > 0 {
+			time.Sleep(time.Duration(attempt*attempt) * 10 * time.Second)
+		}
+		var b []byte
+		var retry bool
+		if b, retry, err = downloadRuleSetOnce(url); err == nil || !retry {
+			return b, err
+		}
+	}
+	return nil, err
+}
+
+func downloadRuleSetOnce(url string) (_ []byte, retry bool, _ error) {
+	b, err := fetchRuleSet(url)
+	var st statusError
+	if errors.As(err, &st) {
+		return nil, st.code == http.StatusTooManyRequests || st.code >= 500, err
+	}
+	return b, err != nil && !errors.Is(err, errTooLarge), err
+}
+
+type statusError struct {
+	code   int
+	status string
+}
+
+func (e statusError) Error() string { return "server returned " + e.status }
+
+var errTooLarge = errors.New("too large")
+
+func fetchRuleSet(url string) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	// A v2ray list holds every category.
@@ -248,14 +283,14 @@ func downloadRuleSet(url string) ([]byte, error) {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("server returned %s", resp.Status)
+		return nil, statusError{resp.StatusCode, resp.Status}
 	}
 	var buf bytes.Buffer
 	if _, err := io.Copy(&buf, io.LimitReader(resp.Body, limit+1)); err != nil {
 		return nil, err
 	}
 	if int64(buf.Len()) > limit {
-		return nil, errors.New("too large")
+		return nil, errTooLarge
 	}
 	return buf.Bytes(), nil
 }
