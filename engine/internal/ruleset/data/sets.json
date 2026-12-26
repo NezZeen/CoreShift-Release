@@ -1,25 +1,25 @@
 {
-  "fetched": "2026-12-22T22:17:57Z",
+  "fetched": "2026-12-26T01:03:08Z",
   "sets": {
     "geoip-ru": {
       "sha256": "77bc1d9328af24e5e79cac3e0c6e6964695a7049c4d65e4beea858f0845595eb",
       "size": 51341
     },
     "geosite-category-ads-all": {
-      "sha256": "2739373914279a6755c76a94cb65eebf66e170cf4522b6f11ccf9efc4a05111c",
-      "size": 1776177
+      "sha256": "61cf7e43d66ae274c91903913d5c9cc49d1f3aeca13ef5d0190ad3228b42a5d0",
+      "size": 1775899
     },
     "geosite-category-media-ru-blocked": {
       "sha256": "e38f564045044c2e36cbcfb62d1ca3999f2148bde0128884f9b963868d0c7158",
       "size": 1249
     },
     "geosite-category-ru": {
-      "sha256": "ce29af1056713c7581bf712f7ebf393613562004d2bb51a70b6372950011a0a7",
-      "size": 9228
+      "sha256": "bcfd4375725ac0bcf3441384da58c3912eb18b7061ac1695cf71c4c1e1d8db3e",
+      "size": 9235
     },
     "geosite-google": {
-      "sha256": "f768416f8b07568a0f92ed004732f3ebec335240b75833839758a770f070bc7e",
-      "size": 7840
+      "sha256": "cc377257dc24af067510e66dcaebc4617a1daca9d6982029e570ed2453f360a3",
+      "size": 7843
     },
     "geosite-ru-blocked": {
       "sha256": "641b13db6067f62641cbc282b4879b02ce221667ff6c895243902474a9627ae3",
