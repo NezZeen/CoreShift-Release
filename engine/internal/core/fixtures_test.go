@@ -113,5 +113,33 @@ func fixturesWithEdits(t *testing.T) map[string]node.Node {
 		n.Name = base + "-edited"
 		out[n.Name] = n
 	}
+	// A Hysteria2 server as a Remnawave Xray JSON subscription writes it
+	// (node.Node.Native): Xray runs the panel's outbound, port hopping as a
+	// "udphop" UDP mask and all.
+	n := out["hy2"]
+	n.Native = map[string]json.RawMessage{"xray": json.RawMessage(panelHysteria2)}
+	n.Name = "hy2-panel"
+	out[n.Name] = n
 	return out
 }
+
+// panelHysteria2 is the outbound Remnawave 3.4 writes for a Hysteria2 host
+// with Salamander and port hopping, on the hy2 fixture's address.
+const panelHysteria2 = `{
+  "tag": "proxy",
+  "protocol": "hysteria",
+  "settings": {"address": "203.0.113.10", "port": 443, "version": 2},
+  "streamSettings": {
+    "network": "hysteria",
+    "hysteriaSettings": {"version": 2, "auth": "auth"},
+    "security": "tls",
+    "tlsSettings": {"serverName": "h.example.com", "alpn": ["h3"]},
+    "finalmask": {
+      "udp": [
+        {"type": "salamander", "settings": {"password": "ob"}},
+        {"type": "udphop", "settings": {"remotePorts": "20000-30000", "interval": "20-40", "mode": "intervalRemote"}}
+      ],
+      "quicParams": {"udpHop": {"ports": "20000-30000", "interval": 30}}
+    }
+  }
+}`

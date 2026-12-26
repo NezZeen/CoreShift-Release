@@ -51,6 +51,13 @@ func parseXrayJSON(configs []fields) (Result, error) {
 				res.skip(Skipped{Index: idx, Kind: skipKind(o.str("protocol")), Reason: err.Error()})
 				continue
 			}
+			if n.Protocol == node.Hysteria2 {
+				// The fields hold what sing-box and mihomo need; Xray gets
+				// the panel's own outbound, finalmask and all.
+				if raw, err := nativeXray(o); err == nil {
+					n.Native = map[string]json.RawMessage{"xray": raw}
+				}
+			}
 			res.Nodes = append(res.Nodes, n)
 			byTag = append(byTag, len(proxies) > 1 && strings.TrimSpace(o.str("remarks", "name")) == "")
 			if inBalancer(o.str("tag"), selectors) {
@@ -64,6 +71,32 @@ func parseXrayJSON(configs []fields) (Result, error) {
 		return res, errors.New("this is a Remnawave template, not a subscription: the panel adds the servers when it serves it to an app")
 	}
 	return res, nil
+}
+
+// nativeXray is a panel's proxy outbound as CoreShift's Xray config can
+// carry it: under the tag the config's routing leads to, and without links
+// to the panel's other outbounds (a dialer proxy or proxySettings), which
+// that config does not have.
+func nativeXray(o fields) (json.RawMessage, error) {
+	b, err := json.Marshal(o)
+	if err != nil {
+		return nil, err
+	}
+	var c map[string]any
+	if err := json.Unmarshal(b, &c); err != nil {
+		return nil, err
+	}
+	c["tag"] = "proxy"
+	delete(c, "proxySettings")
+	if ss, ok := c["streamSettings"].(map[string]any); ok {
+		if so, ok := ss["sockopt"].(map[string]any); ok {
+			delete(so, "dialerProxy")
+			if len(so) == 0 {
+				delete(ss, "sockopt")
+			}
+		}
+	}
+	return json.Marshal(c)
 }
 
 // dropTagTwins leaves out the nodes named by their tag (byTag) that are
@@ -228,8 +261,11 @@ func xrayWireGuard(n node.Node, s fields) (node.Node, error) {
 //	  "finalmask": {"udp": [{"type": "salamander", "settings": {"password": …}}],
 //	    "quicParams": {"congestion", "brutalUp", "brutalDown", "udpHop": {"ports", "interval"}}}}
 //
-// Only these options are read. A UDP mask other than Salamander, which the
-// server would expect and no other client speaks, makes the server unusable.
+// Only these options are read; Xray itself runs the outbound as the panel
+// wrote it (nativeXray). Port hopping comes as quicParams.udpHop or as a
+// "udphop" UDP mask (Remnawave 3.4+). A UDP mask other than Salamander and
+// udphop, which the server would expect and no other client speaks, makes
+// the server unusable.
 func xrayHysteria(n node.Node, settings, ss fields) (node.Node, error) {
 	n.Protocol = node.Hysteria2
 	hs := ss.sub("hysteriaSettings")
@@ -290,6 +326,18 @@ func xrayFinalMask(fm fields) (node.Hysteria2Options, error) {
 			if o.ObfsPassword == "" {
 				return o, errors.New("hysteria: salamander without a password")
 			}
+		case "udphop":
+			// Port hopping as a UDP mask (Xray 26.x, Remnawave): the ports
+			// to hop over; quicParams.udpHop, when also there, says the same.
+			ports := m.sub("settings").str("remotePorts", "ports")
+			if ports == "" {
+				return o, errors.New("hysteria: udphop without ports")
+			}
+			p, err := node.NormalizePorts(ports)
+			if err != nil {
+				return o, fmt.Errorf("hysteria: port hopping: %w", err)
+			}
+			o.Ports = p
 		default:
 			return o, fmt.Errorf("hysteria: UDP mask %q is not supported", typ)
 		}

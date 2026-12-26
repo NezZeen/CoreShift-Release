@@ -182,3 +182,40 @@ func TestMaskInboundsHidesTheEnginesKey(t *testing.T) {
 		}
 	}
 }
+
+// A panel's own Hysteria2 outbound (node.Node.Native) is what Xray runs and
+// what the JSON editor starts from; a run changes only the address in it.
+// It is not part of the server's fingerprint.
+func TestPanelOutboundRunsAsWritten(t *testing.T) {
+	n := fixturesWithEdits(t)["hy2-panel"]
+	cfg, err := xray{}.Render(&n, Options{ServerAddr: "198.51.100.7", Version: "26.11.9"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(cfg)
+	for _, want := range []string{`"udphop"`, `"intervalRemote"`, `"20-40"`, `"salamander"`, `"address": "198.51.100.7"`, `"h3"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("config lacks %s:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "203.0.113.10") {
+		t.Errorf("the server's name or address stayed besides the resolved one:\n%s", got)
+	}
+	shown, _ := Outbound(Xray, &n)
+	if !strings.Contains(string(shown), `"udphop"`) {
+		t.Errorf("the editor does not start from the panel's outbound:\n%s", shown)
+	}
+	plain := fixtures(t)["hy2"]
+	if n.Fingerprint() != plain.Fingerprint() {
+		t.Error("the panel's outbound changed the server's fingerprint")
+	}
+	// An Xray known to be older than the panel's flat settings keeps
+	// CoreShift's own outbound.
+	old, err := xray{}.Render(&n, Options{Version: "26.3.27"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(old), `"udphop"`) {
+		t.Errorf("an old Xray got the panel's outbound:\n%s", old)
+	}
+}

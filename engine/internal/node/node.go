@@ -69,6 +69,13 @@ type Node struct {
 	// (store.Override); it is not part of the node: never saved with it,
 	// nor in its fingerprint.
 	Override map[string]json.RawMessage `json:"-"`
+
+	// Native is the outbound a panel wrote for a core ("xray"), kept when
+	// the fields above cannot say all of it (a Hysteria2 server's finalmask
+	// with udphop): that core runs it as written, with what a connection
+	// changes (the resolved address) patched in. Saved with the node, but
+	// not part of its fingerprint.
+	Native map[string]json.RawMessage `json:"native,omitempty"`
 }
 
 type Transport struct {
@@ -230,6 +237,7 @@ func (n *Node) Validate() error {
 func (n *Node) Fingerprint() string {
 	c := *n
 	c.Name = ""
+	c.Native = nil
 	b, _ := json.Marshal(c) // struct field order is fixed and map keys are sorted
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:8])

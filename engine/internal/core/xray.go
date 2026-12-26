@@ -92,10 +92,22 @@ func (x xray) Render(n *node.Node, o Options) ([]byte, error) {
 			"streamSettings": obj{"sockopt": obj{"tcpNoDelay": true}},
 		})
 	}
+	if native, ok := nativeOf(n, Xray); ok && (o.Version == "" || AtLeast(o.Version, xrayFlatSince)) {
+		// The panel's own outbound, as it wrote it, with what this run
+		// changes in the one CoreShift makes (the resolved address, the
+		// fragment) changed in it too. An Xray known to be older than the
+		// flat settings panels write keeps CoreShift's own.
+		gen, err := xrayOutbound(n, Options{}.withDefaults())
+		if err != nil {
+			return nil, err
+		}
+		cfg["outbounds"].([]any)[0] = withOverride(native, gen, out)
+	}
 	if user, ok, err := overrideOf(n, Xray); err != nil {
 		return nil, err
 	} else if ok {
-		cfg["outbounds"].([]any)[0] = withOverride(user, mustBase(Xray, n), out)
+		run := cfg["outbounds"].([]any)[0].(obj)
+		cfg["outbounds"].([]any)[0] = withOverride(user, mustBase(Xray, n), run)
 	}
 	return json.MarshalIndent(cfg, "", "  ")
 }

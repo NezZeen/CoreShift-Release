@@ -136,6 +136,46 @@ func TestHysteria2Loopback(t *testing.T) {
 					t.Fatal(err)
 				}
 			})
+			t.Run("panel-outbound", func(t *testing.T) {
+				// The outbound a Remnawave Xray JSON subscription writes
+				// (node.Node.Native): Salamander and udphop as UDP masks,
+				// run as written, against a server with Salamander.
+				if a.Kind() != Xray {
+					t.Skip("only Xray runs a panel's own outbound")
+				}
+				var so *server
+				for i := range servers {
+					if servers[i].obfs {
+						so = &servers[i]
+						break
+					}
+				}
+				if so == nil {
+					t.Skip("no server with Salamander")
+				}
+				n := client(a, *so)
+				hop := fmt.Sprintf("%d-%d", so.port, so.port)
+				n.Hysteria2 = &node.Hysteria2Options{Obfs: "salamander", ObfsPassword: obfsPass, Ports: hop}
+				native, _ := json.Marshal(obj{
+					"tag": "proxy", "protocol": "hysteria",
+					"settings": obj{"address": "127.0.0.1", "port": so.port, "version": 2},
+					"streamSettings": obj{
+						"network": "hysteria", "hysteriaSettings": obj{"version": 2, "auth": auth},
+						"security": "tls", "tlsSettings": obj{"serverName": sni, "alpn": []string{"h3"}, "pinnedPeerCertSha256": pin},
+						"finalmask": obj{
+							"udp": []any{
+								obj{"type": "salamander", "settings": obj{"password": obfsPass}},
+								obj{"type": "udphop", "settings": obj{"remotePorts": hop, "interval": "20-40", "mode": "intervalRemote"}},
+							},
+							"quicParams": obj{"udpHop": obj{"ports": hop, "interval": 30}},
+						},
+					},
+				})
+				n.Native = map[string]json.RawMessage{"xray": native}
+				if err := fetchThrough(t, a, bin, n, web.URL, 10*time.Second); err != nil {
+					t.Fatal(err)
+				}
+			})
 			t.Run(s.name+"/wrong-auth", func(t *testing.T) {
 				n := client(a, s)
 				n.Password = "wrong"

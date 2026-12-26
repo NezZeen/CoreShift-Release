@@ -1,6 +1,7 @@
 package subscription
 
 import (
+	"strings"
 	"testing"
 
 	"coreshift/engine/internal/node"
@@ -163,5 +164,48 @@ func TestHysteria2LinkPin(t *testing.T) {
 	}
 	if _, err := ParseLink("hysteria2://pw@hy.example.com:443/?pinSHA256=zz#Bad"); err == nil {
 		t.Error("a link with a pin that is not a SHA-256 was accepted")
+	}
+}
+
+// Remnawave 3.4 writes port hopping as a "udphop" UDP mask. The server is
+// kept, with the ports for sing-box and mihomo and the panel's outbound for
+// Xray, without links to the panel's other outbounds.
+func TestParseRemnawaveHysteria2UDPHop(t *testing.T) {
+	body := `[{"remarks": "HY2", "outbounds": [{
+	  "tag": "proxy", "protocol": "hysteria",
+	  "settings": {"address": "hy.example", "port": 8447, "version": 2},
+	  "streamSettings": {
+	    "network": "hysteria",
+	    "hysteriaSettings": {"version": 2, "auth": "11111111-2222-3333-4444-555555555555"},
+	    "security": "tls",
+	    "tlsSettings": {"serverName": "hy.example", "alpn": ["h3"]},
+	    "sockopt": {"dialerProxy": "fragment"},
+	    "finalmask": {
+	      "udp": [{"type": "salamander", "settings": {"password": "obfs-pw"}},
+	              {"type": "udphop", "settings": {"remotePorts": "24700-24799", "interval": "20-40", "mode": "intervalRemote"}}],
+	      "quicParams": {"udpHop": {"ports": "24700-24799", "interval": 30}}
+	    }
+	  }
+	}, {"tag": "direct", "protocol": "freedom"}]}]`
+	n, err := parseOne(t, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n.Protocol != node.Hysteria2 || n.Hysteria2 == nil || n.Hysteria2.Ports != "24700-24799" || n.Hysteria2.Obfs != "salamander" {
+		t.Fatalf("node %+v, hysteria2 %+v", n, n.Hysteria2)
+	}
+	raw := string(n.Native["xray"])
+	for _, want := range []string{`"udphop"`, `"intervalRemote"`, `"tag":"proxy"`} {
+		if !strings.Contains(raw, want) {
+			t.Errorf("the panel's outbound lacks %s: %s", want, raw)
+		}
+	}
+	if strings.Contains(raw, "dialerProxy") {
+		t.Errorf("the panel's outbound still leads to an outbound CoreShift's config lacks: %s", raw)
+	}
+	// Without the mask only quicParams gives the ports; an unknown mask still
+	// makes the server unusable.
+	if _, err := parseOne(t, strings.Replace(body, `"type": "udphop"`, `"type": "noise"`, 1)); err == nil {
+		t.Error("an unknown UDP mask was accepted")
 	}
 }

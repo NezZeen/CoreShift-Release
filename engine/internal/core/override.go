@@ -53,6 +53,9 @@ func baseObj(k Kind, n *node.Node) (obj, error) {
 	}
 	o := Options{}.withDefaults()
 	if k == Xray {
+		if native, ok := nativeOf(n, Xray); ok {
+			return native, nil
+		}
 		return xrayOutbound(n, o)
 	}
 	if n.Protocol == node.WireGuard {
@@ -119,6 +122,20 @@ func tagLine(text []byte) int {
 		return lineAt(text, i)
 	}
 	return 1
+}
+
+// nativeOf returns the outbound the panel wrote for k (node.Node.Native),
+// when it has one that reads as an outbound.
+func nativeOf(n *node.Node, k Kind) (obj, bool) {
+	raw, ok := n.Native[string(k)]
+	if !ok || len(raw) == 0 {
+		return nil, false
+	}
+	m, err := ParseOutbound(raw)
+	if err != nil {
+		return nil, false
+	}
+	return m, true
 }
 
 // overrideOf returns n's own outbound for k, if it has one.
