@@ -284,9 +284,16 @@ type nodeView struct {
 	LatencyAt        time.Time `json:"latency_at,omitzero"`
 	// The last speed test of the server (nodespeed.go): its download speed
 	// in Mbit/s, or the error, and when; kept across restarts.
-	SpeedMbps      float64        `json:"speed_mbps,omitempty"`
-	SpeedBytes     int64          `json:"speed_bytes,omitempty"`
-	SpeedSource    string         `json:"speed_source,omitempty"`
+	SpeedMbps   float64 `json:"speed_mbps,omitempty"`
+	SpeedBytes  int64   `json:"speed_bytes,omitempty"`
+	SpeedSource string  `json:"speed_source,omitempty"`
+	// SpeedUpMbps is the upload speed, when the test measured it;
+	// SpeedLatencyMS the delay to the speedtest.net server and SpeedServer,
+	// SpeedCountry which one it was.
+	SpeedUpMbps    float64        `json:"speed_up_mbps,omitempty"`
+	SpeedLatencyMS int64          `json:"speed_latency_ms,omitempty"`
+	SpeedServer    string         `json:"speed_server,omitempty"`
+	SpeedCountry   string         `json:"speed_country,omitempty"`
 	SpeedError     string         `json:"speed_error,omitempty"`
 	SpeedErrorCode string         `json:"speed_error_code,omitempty"`
 	SpeedErrorArgs map[string]any `json:"speed_error_args,omitempty"`
@@ -327,6 +334,7 @@ func (a *api) nodeView(subID string, n *node.Node, fp string, locked bool) nodeV
 	}
 	if sp, ok := a.svc.NodeSpeed(subID, v.Fingerprint); ok {
 		v.SpeedMbps, v.SpeedBytes, v.SpeedSource, v.SpeedAt = sp.Mbps, sp.Bytes, sp.Source, sp.TestedAt
+		v.SpeedUpMbps, v.SpeedLatencyMS, v.SpeedServer, v.SpeedCountry = sp.UpMbps, sp.LatencyMS, sp.Server, sp.Country
 		v.SpeedError, v.SpeedErrorCode, v.SpeedErrorArgs = sp.Error, sp.ErrorCode, sp.ErrorArgs
 	}
 	if locked {

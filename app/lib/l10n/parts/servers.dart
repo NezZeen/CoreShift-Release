@@ -44,7 +44,7 @@ const serversRu = <String, String>{
   'servers.speed.button': 'Скорость',
   'servers.speed.stop': 'Остановить',
   'servers.speed.stop_tip': 'Остановить проверку скорости',
-  'servers.speed.start_tip': 'Проверить скорость скачивания показанных серверов ({n})',
+  'servers.speed.start_tip': 'Проверить скорость показанных серверов ({n})',
 
   // The row's menu and the removed servers (ui/pages/servers/actions.dart).
   'servers.connected': 'Подключён',
@@ -166,7 +166,10 @@ const serversRu = <String, String>{
   // The speed test (ui/pages/servers/speed.dart).
   'servers.mbps': '{value} Мбит/с',
   'servers.speed.failed': 'сбой',
-  'servers.speed.sample': 'Скачивание через сервер, {bytes} за пробу{ago}',
+  'servers.speed.sample': 'Через сервер, {bytes} трафика за пробу{ago}',
+  'servers.speed.sample.server': 'Сервер замера: {server}{country}, задержка {ms} мс',
+  'servers.speed.sample.both': 'Скачивание {down}, отдача {up}',
+  'servers.speed.both': '↓ {down} · ↑ {up} Мбит/с',
   'servers.speed.ping_legend': 'Зелёный — до 200 мс, жёлтый — до 500 мс',
   'servers.speed.column_ping': 'Пинг',
   'servers.speed.legend': 'Скорость скачивания через сервер: зелёный — от {good} Мбит/с, жёлтый — от {fair}',
@@ -175,6 +178,10 @@ const serversRu = <String, String>{
   'servers.speed.ask_title': 'Проверить скорость?',
   'servers.speed.ask': '{estimate}. Продолжить?',
   'servers.speed.mobile': 'Вы на мобильной сети',
+  'servers.speed.mobile.heavy': 'Вы на мобильной сети: такая проверка может съесть заметную часть пакета трафика',
+  'servers.speed.heavy': 'Этот способ расходует много трафика (примерно {mb} МБ на сервер). Способ замера можно изменить в настройках.',
+  'servers.speed.to_settings': 'Открыть настройки проверки',
+  'servers.speed.no_ask': 'Больше не показывать',
   'servers.speed.continue': 'Продолжить',
 
   // The quick pick (ui/pages/home/quick_pick.dart).
@@ -199,6 +206,8 @@ const serversRu = <String, String>{
   'servers.unit.gb': '{n} ГБ',
   'servers.unit.mb': '{n} МБ',
   'servers.speed.estimate': '{servers} {servers|сервер|сервера|серверов} × {each} МБ ≈ {total} трафика',
+  'servers.speed.estimate.about': '{servers} {servers|сервер|сервера|серверов} × ~{each} МБ ≈ {total} трафика (примерно: зависит от скорости)',
+  'servers.speed.log.start.full': 'проверка скорости: {servers} {servers|сервер|сервера|серверов}, {mode}, по {s} с',
   'servers.speed.log.start': 'проверка скорости: {servers} {servers|сервер|сервера|серверов} по {mb} МБ',
   'servers.speed.log.done': 'проверено {done} из {total}, использовано {traffic} трафика',
   'servers.speed.log.stopped': 'остановлено: проверено {done} из {total}, использовано {traffic} трафика',
@@ -296,7 +305,7 @@ const serversEn = <String, String>{
   'servers.speed.button': 'Speed',
   'servers.speed.stop': 'Stop',
   'servers.speed.stop_tip': 'Stop the speed test',
-  'servers.speed.start_tip': 'Test the download speed of the servers shown ({n})',
+  'servers.speed.start_tip': 'Test the speed of the servers shown ({n})',
 
   // The row's menu and the removed servers (ui/pages/servers/actions.dart).
   'servers.connected': 'Connected',
@@ -419,7 +428,10 @@ const serversEn = <String, String>{
   // The speed test (ui/pages/servers/speed.dart).
   'servers.mbps': '{value} Mbit/s',
   'servers.speed.failed': 'failed',
-  'servers.speed.sample': 'Download through the server, {bytes} per sample{ago}',
+  'servers.speed.sample': 'Through the server, {bytes} of traffic per sample{ago}',
+  'servers.speed.sample.server': 'Test server: {server}{country}, latency {ms} ms',
+  'servers.speed.sample.both': 'Download {down}, upload {up}',
+  'servers.speed.both': '↓ {down} · ↑ {up} Mbit/s',
   'servers.speed.ping_legend': 'Green: up to 200 ms, yellow: up to 500 ms',
   'servers.speed.column_ping': 'Ping',
   'servers.speed.legend': 'Download speed through the server: green from {good} Mbit/s, yellow from {fair}',
@@ -428,6 +440,10 @@ const serversEn = <String, String>{
   'servers.speed.ask_title': 'Test speed?',
   'servers.speed.ask': '{estimate}. Continue?',
   'servers.speed.mobile': 'You are on a mobile network',
+  'servers.speed.mobile.heavy': 'You are on a mobile network: this test may use up a noticeable part of your data plan',
+  'servers.speed.heavy': 'This way uses a lot of traffic (about {mb} MB per server). The way of measuring can be changed in the settings.',
+  'servers.speed.to_settings': 'Open the test settings',
+  'servers.speed.no_ask': 'Do not show again',
   'servers.speed.continue': 'Continue',
 
   // The quick pick (ui/pages/home/quick_pick.dart).
@@ -452,6 +468,8 @@ const serversEn = <String, String>{
   'servers.unit.gb': '{n} GB',
   'servers.unit.mb': '{n} MB',
   'servers.speed.estimate': '{servers} {servers|server|servers} × {each} MB ≈ {total} of traffic',
+  'servers.speed.estimate.about': '{servers} {servers|server|servers} × ~{each} MB ≈ {total} of traffic (roughly: it depends on the speed)',
+  'servers.speed.log.start.full': 'speed test: {servers} {servers|server|servers}, {mode}, {s} s each',
   'servers.speed.log.start': 'speed test: {servers} {servers|server|servers}, {mb} MB each',
   'servers.speed.log.done': 'checked {done} of {total}, used {traffic} of traffic',
   'servers.speed.log.stopped': 'stopped: checked {done} of {total}, used {traffic} of traffic',

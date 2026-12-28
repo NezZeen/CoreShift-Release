@@ -73,10 +73,15 @@ type Event struct {
 	// downloaded (Bytes), the file's name (Source) and the core, or Error;
 	// Reason "done" or "stopped" last, with Bytes all that was downloaded;
 	// Reason "testing" says which server (Subscription, Fingerprint) is
-	// being measured now.
-	Mbps  float64 `json:"mbps,omitempty"`
-	Bytes int64   `json:"bytes,omitempty"`
-	Total int     `json:"total,omitempty"`
+	// being measured now, and Reason "rate" its running speed (DownRate or
+	// UpRate, bytes per second). A "node" event of a full test adds UpMbps,
+	// LatencyMS and the speedtest.net server (TestServer, TestCountry).
+	Mbps        float64 `json:"mbps,omitempty"`
+	UpMbps      float64 `json:"up_mbps,omitempty"`
+	TestServer  string  `json:"test_server,omitempty"`
+	TestCountry string  `json:"test_country,omitempty"`
+	Bytes       int64   `json:"bytes,omitempty"`
+	Total       int     `json:"total,omitempty"`
 	// Step and Status of a "checkup" event: which step finished and how
 	// (CheckOK, CheckWarn, CheckFail, CheckSkipped).
 	Step   string `json:"step,omitempty"`

@@ -69,6 +69,9 @@ class DemoBackend implements Backend {
       'latency_test': 'proxy', // ping on Android, set by the constructor
       'latency_version': 1,
       'speed_mb': 10,
+      'speed_mode': 'full',
+      'speed_seconds': 5,
+      'speed_no_ask': false,
       'fragment': false,
       'switch_server': true,
     },
@@ -1019,8 +1022,18 @@ class DemoBackend implements Backend {
       }
       if (mbps == 0 && !name.endsWith('Istanbul') && name.length % 3 != 0) mbps = 5.0 + (name.length * 7 % 60);
       final bad = mbps == 0 || core.isEmpty;
-      // At the speed it measured, five seconds download, but never over the cap.
-      final bytes = bad ? 0 : min(each, (mbps * 1e6 / 8 * 5).round());
+      final cores = _settings['cores'] as Json;
+      final mode = cores['speed_mode'] as String? ?? 'quick';
+      final secs = (cores['speed_seconds'] as num?)?.toInt() ?? 5;
+      final quick = mode == 'quick';
+      // A full test measures the upload too, at about two fifths of the
+      // download, against the speedtest.net server near the exit.
+      final down = mode == 'upload' ? 0.0 : mbps;
+      final up = quick || mode == 'download' ? 0.0 : (mbps * 0.4 * 10).roundToDouble() / 10;
+      // At the speed it measured: a quick test five seconds of download,
+      // never over the cap; the others each phase for its seconds.
+      final bytes = bad ? 0 : (quick ? min(each, (mbps * 1e6 / 8 * 5).round()) : ((down + up) * 1e6 / 8 * secs).round());
+      final test = quick ? null : {'server': 'Demo Speedtest (Frankfurt)', 'country': 'Germany', 'ms': 20 + name.length};
       final at = DateTime.now().toUtc().toIso8601String();
       final err = {
         'code': 'raw',
@@ -1029,6 +1042,10 @@ class DemoBackend implements Backend {
       final args = {'err': err};
       n
         ..remove('speed_mbps')
+        ..remove('speed_up_mbps')
+        ..remove('speed_latency_ms')
+        ..remove('speed_server')
+        ..remove('speed_country')
         ..remove('speed_error')
         ..remove('speed_error_code')
         ..remove('speed_error_args');
@@ -1037,9 +1054,15 @@ class DemoBackend implements Backend {
         n['speed_error_code'] = 'speed.nodata';
         n['speed_error_args'] = args;
       } else {
-        n['speed_mbps'] = mbps;
+        if (down > 0) n['speed_mbps'] = down;
+        if (up > 0) n['speed_up_mbps'] = up;
         n['speed_bytes'] = bytes;
-        n['speed_source'] = 'cloudflare';
+        n['speed_source'] = quick ? 'cloudflare' : 'speedtest.net';
+        if (test != null) {
+          n['speed_server'] = test['server'];
+          n['speed_country'] = test['country'];
+          n['speed_latency_ms'] = test['ms'];
+        }
       }
       n['speed_at'] = at;
       _speedDone++;
@@ -1050,7 +1073,17 @@ class DemoBackend implements Backend {
         'subscription': s['id'],
         'fingerprint': n['fingerprint'],
         'core': core,
-        if (bad) ...{'error': n['speed_error'], 'code': 'speed.nodata', 'args': args} else ...{'mbps': mbps, 'bytes': bytes, 'source': 'cloudflare'},
+        if (bad) ...{
+          'error': n['speed_error'],
+          'code': 'speed.nodata',
+          'args': args,
+        } else ...{
+          'mbps': down,
+          'up_mbps': up,
+          'bytes': bytes,
+          'source': n['speed_source'],
+          if (test != null) ...{'test_server': test['server'], 'test_country': test['country'], 'latency_ms': test['ms']},
+        },
       });
     }
     final stopped = _speedStop;

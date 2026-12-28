@@ -18,7 +18,10 @@ void main() {
   const phone = Size(390, 844);
   const desktop = Size(1400, 900);
 
-  Future<AppState> pumpApp(WidgetTester tester, {Size size = desktop, DemoBackend? backend}) async {
+  /// The app on [backend]; its speed test the quick way unless [speedMode]
+  /// says otherwise (most tests here are of the quick way, older than the
+  /// full one).
+  Future<AppState> pumpApp(WidgetTester tester, {Size size = desktop, DemoBackend? backend, String speedMode = 'quick'}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -34,6 +37,7 @@ void main() {
       for (var i = 0; i < 750 && !ready(); i++) {
         await Future.delayed(const Duration(milliseconds: 20));
       }
+      if (state.speedMode != speedMode) await state.updateSettings((s) => s['cores']['speed_mode'] = speedMode);
     });
     await tester.pumpWidget(CoreShiftApp(state: state));
     await tester.pump();
@@ -381,15 +385,15 @@ void main() {
         await tester.tap(find.text('Подключение'));
         await tester.pumpAndSettle();
       }
-      expect(find.text('Проверка скорости'), findsOneWidget);
-      await tester.ensureVisible(find.text('Проверка скорости', skipOffstage: false));
+      expect(find.text('Объём быстрой проверки'), findsOneWidget);
+      await tester.ensureVisible(find.text('Объём быстрой проверки', skipOffstage: false));
       await tester.pump();
       expect(state.speedVolumeMB, 10);
       expect(find.text('5 МБ'), findsOneWidget);
       expect(find.text('10 МБ'), findsOneWidget);
       expect(find.text('25 МБ'), findsOneWidget);
       // Beside the switch of the latency test.
-      expect(tester.getTopLeft(find.text('Проверка задержки')).dy, lessThan(tester.getTopLeft(find.text('Проверка скорости')).dy));
+      expect(tester.getTopLeft(find.text('Проверка задержки')).dy, lessThan(tester.getTopLeft(find.text('Объём быстрой проверки')).dy));
       await tester.runAsync(() async {
         await tester.tap(find.text('25 МБ'));
         await Future.delayed(const Duration(milliseconds: 300));
@@ -416,4 +420,113 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     });
   }
+
+  group('the full test', () {
+    test('its traffic is guessed from the servers\' last speeds, or 100 and 50 Mbit/s', () {
+      final state = AppState(DemoBackend());
+      state.nodeSpeeds['s/a'] = const NodeSpeed(mbps: 80, upMbps: 40);
+      expect(state.speedMegabytesOf('s/a', 'full', 5), 80 * 5 / 8 + 40 * 5 / 8);
+      expect(state.speedMegabytesOf('s/a', 'download', 5), 80 * 5 / 8);
+      expect(state.speedMegabytesOf('s/a', 'upload', 10), 40 * 10 / 8);
+      expect(state.speedMegabytesOf('s/new', 'full', 5), 100 * 5 / 8 + 50 * 5 / 8);
+      const plan = SpeedPlan(servers: 3, megabytesEach: 94, mode: 'full');
+      expect(plan.estimate, '3 сервера × ~94 МБ ≈ 282 МБ трафика (примерно: зависит от скорости)');
+    });
+
+    test('a result shows both ways, or the upload alone', () {
+      expect(speedLabel(const NodeSpeed(mbps: 94.3, upMbps: 37.7)), '↓ 94 · ↑ 38 Мбит/с');
+      expect(speedLabel(const NodeSpeed(upMbps: 8.2)), '↑ 8.2 Мбит/с');
+      expect(speedLabel(const NodeSpeed(mbps: 48)), '48 Мбит/с');
+      expect(const NodeSpeed(upMbps: 8.2).ok, isTrue);
+    });
+
+    testWidgets('the desktop warns of the traffic until told not to, then measures both ways', (tester) async {
+      final state = await pumpApp(tester, speedMode: 'full');
+      await openServers(tester, phone: false);
+      expect(state.speedMode, 'full');
+      await tester.tap(speedButton(phone: false));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Этот способ расходует много трафика (примерно'), findsOneWidget);
+      expect(find.textContaining('(примерно: зависит от скорости). Продолжить?'), findsOneWidget);
+      expect(find.text('Открыть настройки проверки'), findsOneWidget);
+      expect(find.text('Вы на мобильной сети'), findsNothing);
+      await tester.tap(find.text('Больше не показывать'));
+      await tester.pump();
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Продолжить'));
+        await Future.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(state.testingSpeed, isTrue);
+      expect(state.speedNoAsk, isTrue);
+      await run(tester, 40);
+      expect(state.testingSpeed, isFalse);
+      expect(find.descendant(of: rowOf('Amsterdam'), matching: find.text('↓ 94 · ↑ 38 Мбит/с')), findsOneWidget);
+      final amsterdam = state.subscriptions.expand((s) => s.nodes).firstWhere((x) => x.name.endsWith('Amsterdam'));
+      expect(state.speedOf(state.subscriptions.first.id, amsterdam.fingerprint)?.server, 'Demo Speedtest (Frankfurt)');
+
+      // Told not to: the next test starts at once.
+      await tester.runAsync(() async {
+        await tester.tap(speedButton(phone: false));
+        await Future.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pump();
+      expect(find.text('Проверить скорость?'), findsNothing);
+      expect(state.testingSpeed, isTrue);
+      await run(tester, 40);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('mobile data is always warned of, sternly, with no way to silence it', (tester) async {
+      final backend = DemoBackend()..mobileData = true;
+      final state = await pumpApp(tester, size: phone, backend: backend, speedMode: 'full');
+      await tester.runAsync(() => state.updateSettings((s) => s['cores']['speed_no_ask'] = true));
+      await openServers(tester, phone: true);
+      await tapSpeed(tester, phone: true);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Этот способ расходует много трафика'), findsOneWidget);
+      expect(find.textContaining('Вы на мобильной сети: такая проверка'), findsOneWidget);
+      expect(find.text('Больше не показывать'), findsNothing);
+      await tester.tap(find.text('Отмена'));
+      await tester.pumpAndSettle();
+      expect(state.testingSpeed, isFalse);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('the warning leads to the settings, where the way and the duration are chosen', (tester) async {
+      final state = await pumpApp(tester, speedMode: 'full');
+      await openServers(tester, phone: false);
+      await tester.tap(speedButton(phone: false));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Открыть настройки проверки'));
+      await tester.pumpAndSettle();
+      expect(state.testingSpeed, isFalse);
+      expect(find.text('Проверка скорости серверов'), findsOneWidget);
+      await tester.ensureVisible(find.text('Проверка скорости серверов'));
+      await tester.pump();
+      for (final label in ['Полный', 'Приём', 'Отдача', 'Быстрый', '3 с', '5 с', '10 с']) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      expect(find.text('Предупреждать о расходе трафика'), findsOneWidget);
+      expect(find.text('Объём быстрой проверки'), findsNothing);
+      await tester.runAsync(() async {
+        await tester.tap(find.text('10 с'));
+        await Future.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pump();
+      expect(state.speedSeconds, 10);
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Быстрый'));
+        await Future.delayed(const Duration(milliseconds: 300));
+      });
+      await tester.pump();
+      expect(state.speedMode, 'quick');
+      // The quick way has a volume and no warning of its own on the desktop.
+      expect(find.text('Объём быстрой проверки'), findsOneWidget);
+      expect(find.text('Предупреждать о расходе трафика'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 10));
+    });
+  });
 }

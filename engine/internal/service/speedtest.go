@@ -123,20 +123,33 @@ func (s *Service) ooklaSpeedTest(ctx context.Context, proxy *url.URL, res SpeedR
 	res.LatencyMS = max(srv.Latency.Milliseconds(), 1)
 	s.hub.publish(Event{Kind: "speedtest", Reason: "latency", LatencyMS: res.LatencyMS})
 
-	res.DownloadBps, err = s.ooklaPhase(ctx, t, "download", speedDownFor, t.Download)
+	res.DownloadBps, err = s.ooklaPhase(ctx, t, "download", speedDownFor, t.Download, s.speedRate("download"))
 	if err != nil {
 		if ctx.Err() == nil && t.Moved() == 0 {
 			return res, fmt.Errorf("%w: %w", errOoklaUnusable, err)
 		}
 		return res, err
 	}
-	res.UploadBps, err = s.ooklaPhase(ctx, t, "upload", speedUpFor, t.Upload)
+	res.UploadBps, err = s.ooklaPhase(ctx, t, "upload", speedUpFor, t.Upload, s.speedRate("upload"))
 	return res, err
 }
 
-// ooklaPhase runs a phase of t for up to d, publishing its rate as it
+// speedRate publishes the home page test's running rate of phase.
+func (s *Service) speedRate(phase string) func(int64) {
+	return func(r int64) {
+		e := Event{Kind: "speedtest", Reason: phase}
+		if phase == "download" {
+			e.DownRate = r
+		} else {
+			e.UpRate = r
+		}
+		s.hub.publish(e)
+	}
+}
+
+// ooklaPhase runs a phase of t for up to d, telling onRate its rate as it
 // goes. A phase that moved nothing failed, whatever the library said.
-func (s *Service) ooklaPhase(ctx context.Context, t ooklaTest, phase string, d time.Duration, run func(context.Context, time.Duration) (int64, error)) (int64, error) {
+func (s *Service) ooklaPhase(ctx context.Context, t ooklaTest, phase string, d time.Duration, run func(context.Context, time.Duration) (int64, error), onRate func(int64)) (int64, error) {
 	type result struct {
 		rate int64
 		err  error
@@ -172,13 +185,7 @@ func (s *Service) ooklaPhase(ctx context.Context, t ooklaTest, phase string, d t
 			// The library's workers wind down once t is closed.
 			return 0, fmt.Errorf("%s: %w", phase, ctx.Err())
 		case <-tick.C:
-			e := Event{Kind: "speedtest", Reason: phase}
-			if phase == "download" {
-				e.DownRate = t.Rate()
-			} else {
-				e.UpRate = t.Rate()
-			}
-			s.hub.publish(e)
+			onRate(t.Rate())
 		}
 	}
 }

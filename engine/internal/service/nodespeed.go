@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -15,14 +16,28 @@ import (
 	"sync"
 	"time"
 
+	"coreshift/engine/internal/core"
 	"coreshift/engine/internal/msg"
 	"coreshift/engine/internal/node"
+	"coreshift/engine/internal/store"
 )
 
-// The download speed of the servers in the list, one after another, as
-// Throne's speed test does: a test core for the server, a download through
-// it for a few seconds or a few megabytes, whichever comes first, the core
-// stopped. One server at a time, so that they do not compete for the line.
+// The speed of the servers in the list, one after another, as Throne's
+// speed test does: a test core for the server, a measurement through it, the
+// core stopped. One server at a time, so that they do not compete for the
+// line. How it measures is the setting cores.speed_mode:
+//
+//   - full, download, upload: as the home page's test, against the
+//     speedtest.net server nearest to the server's exit (found through the
+//     server itself), over several connections, for cores.speed_seconds a
+//     phase, the ramp-up left out (the library's steady rate);
+//   - quick: one download from Cloudflare of cores.speed_mb or
+//     cores.speed_seconds, whichever comes first. Cheap, and good for
+//     comparing servers, but one connection on a long path never reaches
+//     the line's speed in a few megabytes.
+//
+// A full or download test whose speedtest.net cannot be used for a server
+// measures that server the quick way instead (Source says which).
 
 var (
 	// ErrNodeSpeedRunning means a speed test of the servers is in progress.
@@ -44,8 +59,9 @@ const (
 
 // How long a server downloads; tests shorten these.
 var (
-	// nodeSpeedWindow is the longest a download goes on, from the first byte.
-	nodeSpeedWindow = 5 * time.Second
+	// nodeSpeedWindow is the longest a quick download goes on, from the
+	// first byte, whatever cores.speed_seconds says.
+	nodeSpeedWindow = 10 * time.Second
 	// nodeSpeedWarm is what is left out of the figure at the start: TCP slow
 	// start would make every server look slow.
 	nodeSpeedWarm = 500 * time.Millisecond
@@ -84,8 +100,15 @@ type NodeSpeed struct {
 	// Mbps is the download speed in megabits per second (10^6), zero for a
 	// server that failed.
 	Mbps float64 `json:"mbps,omitempty"`
-	// Bytes is what the test downloaded through the server.
+	// Bytes is what the test moved through the server, both ways.
 	Bytes int64 `json:"bytes,omitempty"`
+	// UpMbps is the upload speed, when the test measured it.
+	UpMbps float64 `json:"up_mbps,omitempty"`
+	// LatencyMS is the delay to the speedtest.net server; Server and Country
+	// say which it was. Empty for a quick test.
+	LatencyMS int64  `json:"latency_ms,omitempty"`
+	Server    string `json:"server,omitempty"`
+	Country   string `json:"country,omitempty"`
 	// Error says why nothing was measured; ErrorCode and ErrorArgs say it
 	// in the app's language (internal/msg).
 	Error     string         `json:"error,omitempty"`
@@ -100,16 +123,24 @@ type NodeSpeedRequest struct {
 	Subscription string `json:"subscription"`
 	// Nodes limits it to these fingerprints, empty for every server.
 	Nodes []string `json:"nodes"`
-	// Bytes is the most one server downloads; zero means the setting
-	// cores.speed_mb.
+	// Bytes is the most one server downloads in a quick test; zero means
+	// the setting cores.speed_mb.
 	Bytes int64 `json:"bytes"`
+	// Mode and Seconds stand in for cores.speed_mode and
+	// cores.speed_seconds when set.
+	Mode    string `json:"mode,omitempty"`
+	Seconds int    `json:"seconds,omitempty"`
 }
 
 // NodeSpeedStart is what a started test tells at once.
 type NodeSpeedStart struct {
-	Total    int   `json:"total"`
-	Bytes    int64 `json:"bytes"`
-	Estimate int64 `json:"estimate"`
+	Total int   `json:"total"`
+	Bytes int64 `json:"bytes"`
+	// Estimate is the traffic a quick test may use at most; zero for the
+	// others, whose traffic depends on the line's speed.
+	Estimate int64  `json:"estimate"`
+	Mode     string `json:"mode"`
+	Seconds  int    `json:"seconds"`
 }
 
 // NodeSpeedStatus is how the test of the servers stands.
@@ -236,13 +267,28 @@ func (s *Service) StartNodeSpeed(req NodeSpeedRequest) (NodeSpeedStart, error) {
 	if st == nil {
 		return NodeSpeedStart{}, errors.New("no store")
 	}
+	cs := st.Settings().Cores
+	mode, secs := cs.SpeedMode, cs.SpeedSeconds
+	if req.Mode != "" {
+		mode = req.Mode
+	}
+	if req.Seconds != 0 {
+		secs = req.Seconds
+	}
+	if !slices.Contains(store.SpeedModes, mode) {
+		return NodeSpeedStart{}, fmt.Errorf("mode: %q is not one of %v", mode, store.SpeedModes)
+	}
+	if !slices.Contains(store.SpeedDurations, secs) {
+		return NodeSpeedStart{}, fmt.Errorf("seconds: %d is not one of %v", secs, store.SpeedDurations)
+	}
 	limit := req.Bytes
 	if limit == 0 {
-		limit = int64(st.Settings().Cores.SpeedMB) << 20
+		limit = int64(cs.SpeedMB) << 20
 	}
 	if limit < nodeSpeedMinBytes || limit > nodeSpeedMaxBytes {
 		return NodeSpeedStart{}, fmt.Errorf("bytes: %d is outside %d to %d", limit, nodeSpeedMinBytes, nodeSpeedMaxBytes)
 	}
+	plan := nodeSpeedPlan{mode: mode, phase: time.Duration(secs) * time.Second, limit: limit}
 
 	type ref struct{ sub, fp string }
 	var nodes []node.Node
@@ -312,15 +358,27 @@ func (s *Service) StartNodeSpeed(req NodeSpeedRequest) (NodeSpeedStart, error) {
 		for i, r := range refs {
 			subs[i], fps[i] = r.sub, r.fp
 		}
-		s.runNodeSpeed(ctx, nodes, subs, fps, limit, req.Subscription)
+		s.runNodeSpeed(ctx, nodes, subs, fps, plan, req.Subscription)
 	}()
-	return NodeSpeedStart{Total: len(nodes), Bytes: limit, Estimate: limit * int64(len(nodes))}, nil
+	start := NodeSpeedStart{Total: len(nodes), Bytes: limit, Mode: mode, Seconds: secs}
+	if mode == store.SpeedQuick {
+		start.Estimate = limit * int64(len(nodes))
+	}
+	return start, nil
 }
 
 // StopNodeSpeed ends the running test early.
 func (s *Service) StopNodeSpeed() { s.stopNodeSpeed() }
 
-func (s *Service) runNodeSpeed(ctx context.Context, nodes []node.Node, subs, fps []string, limit int64, subID string) {
+// nodeSpeedPlan is how a run measures: its mode (store.SpeedFull…), how
+// long a phase lasts, and the quick test's cap.
+type nodeSpeedPlan struct {
+	mode  string
+	phase time.Duration
+	limit int64
+}
+
+func (s *Service) runNodeSpeed(ctx context.Context, nodes []node.Node, subs, fps []string, plan nodeSpeedPlan, subID string) {
 	l := &s.nodeSpeed
 	stopped := false
 	defer func() {
@@ -346,7 +404,12 @@ func (s *Service) runNodeSpeed(ctx context.Context, nodes []node.Node, subs, fps
 			break
 		}
 		s.hub.publish(Event{Kind: "nodespeed", Reason: "testing", Subscription: subs[i], Fingerprint: fps[i]})
-		res := s.measureNodeSpeed(ctx, &nodes[i], addrs[i], limit, sources)
+		var res NodeSpeed
+		if plan.mode == store.SpeedQuick {
+			res = s.measureNodeSpeed(ctx, &nodes[i], addrs[i], plan.limit, min(plan.phase, nodeSpeedWindow), sources)
+		} else {
+			res = s.measureNodeOokla(ctx, &nodes[i], addrs[i], plan, sources, subs[i], fps[i])
+		}
 		l.mu.Lock()
 		l.bytes += res.Bytes // what a stopped server downloaded was used too
 		l.mu.Unlock()
@@ -363,7 +426,8 @@ func (s *Service) runNodeSpeed(ctx context.Context, nodes []node.Node, subs, fps
 		s.saveNodeSpeedLocked()
 		l.mu.Unlock()
 		e := Event{Kind: "nodespeed", Reason: "node", Subscription: res.Subscription, Fingerprint: res.Fingerprint,
-			Core: res.Core, Source: res.Source, Mbps: res.Mbps, Bytes: res.Bytes}
+			Core: res.Core, Source: res.Source, Mbps: res.Mbps, UpMbps: res.UpMbps, Bytes: res.Bytes,
+			LatencyMS: res.LatencyMS, TestServer: res.Server, TestCountry: res.Country}
 		if res.Error != "" {
 			e.Error, e.Code, e.Args = res.Error, res.ErrorCode, res.ErrorArgs
 		}
@@ -374,31 +438,16 @@ func (s *Service) runNodeSpeed(ctx context.Context, nodes []node.Node, subs, fps
 
 // measureNodeSpeed downloads through n's test core from the first of
 // sources that sends anything.
-func (s *Service) measureNodeSpeed(ctx context.Context, n *node.Node, serverAddr string, limit int64, sources []speedSource) NodeSpeed {
+func (s *Service) measureNodeSpeed(ctx context.Context, n *node.Node, serverAddr string, limit int64, window time.Duration, sources []speedSource) NodeSpeed {
 	var res NodeSpeed
 	k, err := s.sup.WithNodeProxy(ctx, n, serverAddr, func(ctx context.Context, proxy *url.URL) error {
-		tr := newTransport(proxy)
-		tr.DisableCompression = true
-		defer tr.CloseIdleConnections()
-		client := &http.Client{Transport: tr}
-		var errs []error
-		for _, src := range sources {
-			if ctx.Err() != nil {
-				break
-			}
-			mbps, got, err := downloadSpeed(ctx, client, src, limit)
-			res.Bytes += got
-			if err == nil {
-				res.Mbps, res.Source = mbps, src.Name
-				return nil
-			}
-			errs = append(errs, fmt.Errorf("%s: %w", src.Name, err))
-		}
-		if len(errs) == 0 {
-			return ctx.Err()
-		}
-		return errors.Join(errs...)
+		return quickSpeed(ctx, proxy, limit, window, sources, &res)
 	})
+	return res.finish(k, err)
+}
+
+// finish fills in the core a test ran on and, when it failed, why.
+func (res NodeSpeed) finish(k core.Kind, err error) NodeSpeed {
 	res.Core = string(k)
 	if err != nil {
 		m := msg.New("speed.nodata", "err", err)
@@ -407,8 +456,112 @@ func (s *Service) measureNodeSpeed(ctx context.Context, n *node.Node, serverAddr
 	return res
 }
 
+// quickSpeed downloads through proxy from the first of sources that sends
+// anything, into res.
+func quickSpeed(ctx context.Context, proxy *url.URL, limit int64, window time.Duration, sources []speedSource, res *NodeSpeed) error {
+	tr := newTransport(proxy)
+	tr.DisableCompression = true
+	defer tr.CloseIdleConnections()
+	client := &http.Client{Transport: tr}
+	var errs []error
+	for _, src := range sources {
+		if ctx.Err() != nil {
+			break
+		}
+		mbps, got, err := downloadSpeed(ctx, client, src, limit, window)
+		res.Bytes += got
+		if err == nil {
+			res.Mbps, res.Source = mbps, src.Name
+			return nil
+		}
+		errs = append(errs, fmt.Errorf("%s: %w", src.Name, err))
+	}
+	if len(errs) == 0 {
+		return ctx.Err()
+	}
+	return errors.Join(errs...)
+}
+
+// nodeSpeedFallback caps the quick download a full or download test falls
+// back to when speedtest.net cannot be used through a server.
+const nodeSpeedFallback = 25 << 20
+
+// measureNodeOokla measures n against the speedtest.net server nearest to
+// its exit, as plan says, publishing the running rate as "nodespeed" events
+// of Reason "rate".
+func (s *Service) measureNodeOokla(ctx context.Context, n *node.Node, serverAddr string, plan nodeSpeedPlan, sources []speedSource, subID, fp string) NodeSpeed {
+	var res NodeSpeed
+	newTest := s.cfg.ookla
+	if newTest == nil {
+		newTest = newOoklaTest
+	}
+	k, err := s.sup.WithNodeProxy(ctx, n, serverAddr, func(ctx context.Context, proxy *url.URL) error {
+		err := s.nodeOokla(ctx, newTest(proxy), plan, &res, subID, fp)
+		if err == nil || !errors.Is(err, errOoklaUnusable) || ctx.Err() != nil || plan.mode == store.SpeedUpload {
+			return err
+		}
+		// speedtest.net failed before it measured anything: the server is
+		// measured the quick way instead, which Source names.
+		res = NodeSpeed{Bytes: res.Bytes}
+		return quickSpeed(ctx, proxy, nodeSpeedFallback, min(plan.phase, nodeSpeedWindow), sources, &res)
+	})
+	return res.finish(k, err)
+}
+
+// nodeOokla runs the phases plan asks for on t, into res.
+func (s *Service) nodeOokla(ctx context.Context, t ooklaTest, plan nodeSpeedPlan, res *NodeSpeed, subID, fp string) error {
+	defer t.Close()
+	srv, err := t.Pick(ctx)
+	if err != nil {
+		return fmt.Errorf("%w: %w", errOoklaUnusable, err)
+	}
+	res.Server, res.Country = srv.Sponsor, srv.Country
+	if res.Server == "" {
+		res.Server = srv.Name
+	} else if srv.Name != "" {
+		res.Server += " (" + srv.Name + ")"
+	}
+	res.LatencyMS = max(srv.Latency.Milliseconds(), 1)
+	res.Source = "speedtest.net"
+	rate := func(phase string) func(int64) {
+		return func(r int64) {
+			e := Event{Kind: "nodespeed", Reason: "rate", Subscription: subID, Fingerprint: fp}
+			if phase == "download" {
+				e.DownRate = r
+			} else {
+				e.UpRate = r
+			}
+			s.hub.publish(e)
+		}
+	}
+	if plan.mode != store.SpeedUpload {
+		bps, err := s.ooklaPhase(ctx, t, "download", plan.phase, t.Download, rate("download"))
+		moved := t.Moved()
+		res.Bytes += moved
+		if err != nil {
+			if ctx.Err() == nil && moved == 0 {
+				return fmt.Errorf("%w: %w", errOoklaUnusable, err)
+			}
+			return err
+		}
+		res.Mbps = mbpsOf(bps)
+	}
+	if plan.mode != store.SpeedDownload {
+		bps, err := s.ooklaPhase(ctx, t, "upload", plan.phase, t.Upload, rate("upload"))
+		res.Bytes += t.Moved()
+		if err != nil {
+			return err
+		}
+		res.UpMbps = mbpsOf(bps)
+	}
+	return nil
+}
+
+// mbpsOf is bytes per second in megabits per second, to a tenth.
+func mbpsOf(bps int64) float64 { return math.Round(float64(bps)*8/1e5) / 10 }
+
 // downloadSpeed downloads from src through client, at most limit bytes and
-// for at most nodeSpeedWindow after the first byte, and returns the speed in
+// for at most windowFor after the first byte, and returns the speed in
 // megabits per second and the bytes received.
 //
 // The figure leaves out the start, which TCP slow start makes slow
@@ -416,7 +569,7 @@ func (s *Service) measureNodeSpeed(ctx context.Context, n *node.Node, serverAddr
 // start coming: it counts the time bytes were arriving and nothing else,
 // the way a long download shows its speed. When the download is over
 // before the start is, it is the whole of it.
-func downloadSpeed(ctx context.Context, client *http.Client, src speedSource, limit int64) (float64, int64, error) {
+func downloadSpeed(ctx context.Context, client *http.Client, src speedSource, limit int64, windowFor time.Duration) (float64, int64, error) {
 	parent := ctx
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -464,7 +617,7 @@ loop:
 			if k > 0 {
 				if m.total == 0 {
 					firstTimer.Stop()
-					window = time.AfterFunc(nodeSpeedWindow, cancel)
+					window = time.AfterFunc(windowFor, cancel)
 				}
 				m.add(int64(k), now, last)
 				last = now

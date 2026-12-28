@@ -246,9 +246,36 @@ class SettingsPage extends StatelessWidget {
                 onChanged: (v) => state.updateSettings((s) => s['cores']['latency_test'] = v),
               ),
             ),
-          if (state.hasSetting('cores.speed_mb'))
+          // The speed test of the servers: how it measures, for how long,
+          // and, for the quick way, how much a server may download.
+          if (state.hasSetting('cores.speed_mode'))
             SettingRow(
+              key: const ValueKey('speed-mode'),
               first: !rowsBefore && !state.hasSetting('cores.latency_test'),
+              title: tr('settings.speed.mode.title'),
+              description: tr('settings.speed.mode.desc.${state.speedMode}'),
+              trailing: Seg<String>(
+                value: state.speedMode,
+                options: [for (final m in speedModes) (m, tr('settings.speed.mode.$m'))],
+                onChanged: (v) => state.updateSettings((s) => s['cores']['speed_mode'] = v),
+              ),
+            ),
+          if (state.hasSetting('cores.speed_seconds'))
+            SettingRow(
+              key: const ValueKey('speed-seconds'),
+              title: tr('settings.speed.seconds.title'),
+              description: tr(state.speedMode == 'quick' ? 'settings.speed.seconds.desc.quick' : 'settings.speed.seconds.desc'),
+              trailing: Seg<int>(
+                value: state.speedSeconds,
+                options: [
+                  for (final n in speedDurations) (n, tr('settings.speed.seconds', {'n': n})),
+                ],
+                onChanged: (v) => state.updateSettings((s) => s['cores']['speed_seconds'] = v),
+              ),
+            ),
+          if (state.hasSetting('cores.speed_mb') && state.speedMode == 'quick')
+            SettingRow(
+              first: !rowsBefore && !state.hasSetting('cores.latency_test') && !state.hasSetting('cores.speed_mode'),
               title: tr('settings.speed.title'),
               description: tr('settings.speed.desc'),
               trailing: Seg<int>(
@@ -258,6 +285,13 @@ class SettingsPage extends StatelessWidget {
                 ],
                 onChanged: (v) => state.updateSettings((s) => s['cores']['speed_mb'] = v),
               ),
+            ),
+          if (state.hasSetting('cores.speed_no_ask') && state.speedMode != 'quick')
+            SettingRow(
+              key: const ValueKey('speed-ask'),
+              title: tr('settings.speed.ask.title'),
+              description: tr('settings.speed.ask.desc'),
+              trailing: Switch(value: !state.speedNoAsk, onChanged: (v) => state.updateSettings((s) => s['cores']['speed_no_ask'] = !v)),
             ),
           _LeakGuard(state: state, first: !rowsBefore && !state.hasSetting('cores.latency_test') && !state.hasSetting('cores.speed_mb')),
           // The test of what the switch guards against, beside it.

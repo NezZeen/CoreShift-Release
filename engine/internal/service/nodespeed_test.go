@@ -104,7 +104,7 @@ func plainClient() *http.Client { return &http.Client{Transport: &http.Transport
 func TestDownloadSpeedMath(t *testing.T) {
 	shortNodeSpeed(t, 1500*time.Millisecond, 300*time.Millisecond, 5*time.Second)
 	rs := newRateServer(t, 50_000, 50*time.Millisecond)
-	mbps, got, err := downloadSpeed(context.Background(), plainClient(), speedSource{URL: rs.URL + "/file"}, 100<<20)
+	mbps, got, err := downloadSpeed(context.Background(), plainClient(), speedSource{URL: rs.URL + "/file"}, 100<<20, nodeSpeedWindow)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestDownloadSpeedLeavesOutTheStart(t *testing.T) {
 	shortNodeSpeed(t, 2*time.Second, 600*time.Millisecond, 5*time.Second)
 	rs := newRateServer(t, 100_000, 50*time.Millisecond)
 	rs.first, rs.slow = 500*time.Millisecond, 20_000 // 3.2 Mbit/s at first
-	mbps, _, err := downloadSpeed(context.Background(), plainClient(), speedSource{URL: rs.URL + "/file"}, 100<<20)
+	mbps, _, err := downloadSpeed(context.Background(), plainClient(), speedSource{URL: rs.URL + "/file"}, 100<<20, nodeSpeedWindow)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,14 +139,14 @@ func TestDownloadSpeedByteCap(t *testing.T) {
 	shortNodeSpeed(t, 5*time.Second, 100*time.Millisecond, 5*time.Second)
 
 	rs := newRateServer(t, 64<<10, 0)
-	_, got, err := downloadSpeed(context.Background(), plainClient(), speedSource{URL: rs.URL + "/file"}, 1<<20)
+	_, got, err := downloadSpeed(context.Background(), plainClient(), speedSource{URL: rs.URL + "/file"}, 1<<20, nodeSpeedWindow)
 	if err != nil || got != 1<<20 {
 		t.Errorf("one file: %d bytes, %v; want exactly the cap", got, err)
 	}
 
 	rs = newRateServer(t, 64<<10, 0)
 	src := speedSource{URL: rs.URL + "/down?bytes=%d", Chunk: 300_000}
-	_, got, err = downloadSpeed(context.Background(), plainClient(), src, 1<<20)
+	_, got, err = downloadSpeed(context.Background(), plainClient(), src, 1<<20, nodeSpeedWindow)
 	if err != nil || got != 1<<20 {
 		t.Errorf("pieces: %d bytes, %v; want exactly the cap", got, err)
 	}
@@ -166,7 +166,7 @@ func TestDownloadSpeedTimeCap(t *testing.T) {
 	shortNodeSpeed(t, time.Second, 200*time.Millisecond, 5*time.Second)
 	rs := newRateServer(t, 10_000, 100*time.Millisecond) // 0.8 Mbit/s
 	begin := time.Now()
-	mbps, got, err := downloadSpeed(context.Background(), plainClient(), speedSource{URL: rs.URL + "/file"}, 100<<20)
+	mbps, got, err := downloadSpeed(context.Background(), plainClient(), speedSource{URL: rs.URL + "/file"}, 100<<20, nodeSpeedWindow)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestDownloadSpeedFailures(t *testing.T) {
 	}))
 	defer silent.Close()
 	begin := time.Now()
-	if _, got, err := downloadSpeed(context.Background(), plainClient(), speedSource{URL: silent.URL}, 1<<20); err == nil || got != 0 {
+	if _, got, err := downloadSpeed(context.Background(), plainClient(), speedSource{URL: silent.URL}, 1<<20, nodeSpeedWindow); err == nil || got != 0 {
 		t.Errorf("a silent source: %d bytes, %v", got, err)
 	} else if !strings.Contains(err.Error(), "nothing came") || time.Since(begin) > 2*time.Second {
 		t.Errorf("a silent source: %v after %v", err, time.Since(begin))
@@ -195,13 +195,13 @@ func TestDownloadSpeedFailures(t *testing.T) {
 		http.Error(w, "slow down", http.StatusTooManyRequests)
 	}))
 	defer limited.Close()
-	if _, _, err := downloadSpeed(context.Background(), plainClient(), speedSource{URL: limited.URL}, 1<<20); err == nil || !strings.Contains(err.Error(), "429") {
+	if _, _, err := downloadSpeed(context.Background(), plainClient(), speedSource{URL: limited.URL}, 1<<20, nodeSpeedWindow); err == nil || !strings.Contains(err.Error(), "429") {
 		t.Errorf("a source that limits: %v", err)
 	}
 	// Stopping is the caller's, not a figure.
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, _, err := downloadSpeed(ctx, plainClient(), speedSource{URL: silent.URL}, 1<<20); err == nil {
+	if _, _, err := downloadSpeed(ctx, plainClient(), speedSource{URL: silent.URL}, 1<<20, nodeSpeedWindow); err == nil {
 		t.Error("a cancelled download has a result")
 	}
 }
@@ -212,7 +212,15 @@ func speedRig(t *testing.T, rs *rateServer, sources []speedSource) (*harness, *h
 	t.Helper()
 	u, _ := url.Parse(rs.URL)
 	t.Setenv("FAKECORE_FORWARD", "speed.test="+u.Host)
-	h, srv := newStoreAPI(t, func(c *Config) { c.speedSources = sources })
+	h, srv := newStoreAPI(t, func(c *Config) {
+		c.speedSources = sources
+		// These tests are of the quick way; the full one has its own.
+		set := c.Store.Settings()
+		set.Cores.SpeedMode = store.SpeedQuick
+		if _, err := c.Store.SetSettings(set); err != nil {
+			t.Fatal(err)
+		}
+	})
 	return h, srv
 }
 

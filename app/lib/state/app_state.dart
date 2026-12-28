@@ -382,6 +382,11 @@ class AppState extends ChangeNotifier {
   int speedBytes = 0;
   String? speedCurrent;
 
+  /// The running speed of [speedCurrent] in a full test, Mbit/s, upload
+  /// when [speedLiveUp]; 0 when none came yet.
+  double speedLiveMbps = 0;
+  bool speedLiveUp = false;
+
   /// Whether the servers page has already tested latency on its own this
   /// session, so opening it again does not start another test.
   bool latencyAutoTested = false;

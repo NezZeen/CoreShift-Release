@@ -90,6 +90,23 @@ var SpeedVolumes = []int{5, 10, 25}
 
 const DefaultSpeedMB = 10
 
+// The ways the node list measures speed (CoreSettings.SpeedMode).
+const (
+	SpeedFull     = "full"
+	SpeedDownload = "download"
+	SpeedUpload   = "upload"
+	SpeedQuick    = "quick"
+)
+
+// SpeedModes are the choices of CoreSettings.SpeedMode, the default first.
+var SpeedModes = []string{SpeedFull, SpeedDownload, SpeedUpload, SpeedQuick}
+
+// SpeedDurations are the choices of CoreSettings.SpeedSeconds.
+var SpeedDurations = []int{3, 5, 10}
+
+// DefaultSpeedSeconds is Throne's: 5 s a phase.
+const DefaultSpeedSeconds = 5
+
 // latencyVersion is the version of CoreSettings.LatencyTest's defaults:
 // 1 made the test through the server the desktop's default.
 const latencyVersion = 1
@@ -168,6 +185,19 @@ type CoreSettings struct {
 	// the user chose. Zero in a file saved before the setting means the
 	// default.
 	SpeedMB int `json:"speed_mb"`
+	// SpeedMode is how the node list measures speed: SpeedFull (download,
+	// then upload, against the nearest speedtest.net server, over several
+	// connections, as the home page and Throne do), SpeedDownload or
+	// SpeedUpload (one of the two), or SpeedQuick (one download of SpeedMB
+	// from Cloudflare: cheap, for comparing servers). Empty in a file saved
+	// before the setting means SpeedFull.
+	SpeedMode string `json:"speed_mode"`
+	// SpeedSeconds is how long each phase of a full, download or upload
+	// test goes on, and the longest a quick one does: one of SpeedDurations.
+	SpeedSeconds int `json:"speed_seconds"`
+	// SpeedNoAsk means the user asked not to be warned of a speed test's
+	// traffic again; mobile data is warned of regardless.
+	SpeedNoAsk bool `json:"speed_no_ask"`
 	// Fragment splits the TLS ClientHello to the server to get past DPI
 	// (core.Options.Fragment).
 	Fragment bool `json:"fragment"`
@@ -326,6 +356,8 @@ func Defaults() Settings {
 			LatencyTest:     DefaultLatencyTest(),
 			LatencyVersion:  latencyVersion,
 			SpeedMB:         DefaultSpeedMB,
+			SpeedMode:       SpeedFull,
+			SpeedSeconds:    DefaultSpeedSeconds,
 			SwitchServer:    true,
 		},
 		DNS: DNSSettings{
@@ -394,6 +426,17 @@ func (s Settings) normalize() (Settings, error) {
 		c.SpeedMB = DefaultSpeedMB
 	} else if !slices.Contains(SpeedVolumes, c.SpeedMB) {
 		errs = append(errs, fmt.Errorf("cores.speed_mb: %d is not one of %v", c.SpeedMB, SpeedVolumes))
+	}
+	c.SpeedMode = strings.ToLower(strings.TrimSpace(c.SpeedMode))
+	if c.SpeedMode == "" {
+		c.SpeedMode = SpeedFull
+	} else if !slices.Contains(SpeedModes, c.SpeedMode) {
+		errs = append(errs, fmt.Errorf("cores.speed_mode: %q is not one of %v", c.SpeedMode, SpeedModes))
+	}
+	if c.SpeedSeconds == 0 {
+		c.SpeedSeconds = DefaultSpeedSeconds
+	} else if !slices.Contains(SpeedDurations, c.SpeedSeconds) {
+		errs = append(errs, fmt.Errorf("cores.speed_seconds: %d is not one of %v", c.SpeedSeconds, SpeedDurations))
 	}
 	c.HealthURL = strings.TrimSpace(c.HealthURL)
 	if u, err := url.Parse(c.HealthURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {

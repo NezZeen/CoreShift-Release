@@ -148,8 +148,13 @@ class Event {
   /// A "nodespeed" event (the speed test of the servers): [mbps] of the
   /// server [fingerprint], the [bytes] it downloaded, the servers [total];
   /// on "done" and "stopped" [bytes] is all that was downloaded. [source]
-  /// names the file downloaded.
+  /// names the file downloaded. A full test adds [upMbps] and the
+  /// speedtest.net server ([testServer], [testCountry]); "rate" events carry
+  /// the running speed in [downRate] or [upRate].
   final double mbps;
+  final double upMbps;
+  final String testServer;
+  final String testCountry;
   final int bytes;
   final int total;
 
@@ -185,6 +190,9 @@ class Event {
     this.upRate = 0,
     this.downRate = 0,
     this.mbps = 0,
+    this.upMbps = 0,
+    this.testServer = '',
+    this.testCountry = '',
     this.bytes = 0,
     this.total = 0,
     this.step = '',
@@ -219,6 +227,9 @@ class Event {
     upRate: (j['up_rate'] as num?)?.toInt() ?? 0,
     downRate: (j['down_rate'] as num?)?.toInt() ?? 0,
     mbps: (j['mbps'] as num?)?.toDouble() ?? 0,
+    upMbps: (j['up_mbps'] as num?)?.toDouble() ?? 0,
+    testServer: j['test_server'] ?? '',
+    testCountry: j['test_country'] ?? '',
     bytes: (j['bytes'] as num?)?.toInt() ?? 0,
     total: (j['total'] as num?)?.toInt() ?? 0,
     step: j['step'] ?? '',
@@ -268,23 +279,46 @@ class Latency {
 /// [errorText]. [bytes] is what the test downloaded, [at] when.
 class NodeSpeed {
   final double mbps;
+
+  /// The upload speed, when the test measured it; [latencyMs] the delay to
+  /// the speedtest.net server [server] in [country]. Empty for a quick test.
+  final double upMbps;
+  final int latencyMs;
+  final String server;
+  final String country;
   final int bytes;
   final String source;
   final String error;
   final String errorCode;
   final Map<String, dynamic> errorArgs;
   final DateTime? at;
-  const NodeSpeed({this.mbps = 0, this.bytes = 0, this.source = '', this.error = '', this.errorCode = '', this.errorArgs = const {}, this.at});
+  const NodeSpeed({
+    this.mbps = 0,
+    this.upMbps = 0,
+    this.latencyMs = 0,
+    this.server = '',
+    this.country = '',
+    this.bytes = 0,
+    this.source = '',
+    this.error = '',
+    this.errorCode = '',
+    this.errorArgs = const {},
+    this.at,
+  });
 
-  bool get ok => error.isEmpty && mbps > 0;
+  bool get ok => error.isEmpty && (mbps > 0 || upMbps > 0);
 
   /// [error] in the app's language.
   String get errorText => engineText(errorCode, errorArgs, error);
 
   /// The result from a node's JSON, null when it was never tested.
-  static NodeSpeed? fromNode(Json j) => j['speed_mbps'] != null || j['speed_error'] != null
+  static NodeSpeed? fromNode(Json j) => j['speed_mbps'] != null || j['speed_up_mbps'] != null || j['speed_error'] != null
       ? NodeSpeed(
           mbps: (j['speed_mbps'] as num?)?.toDouble() ?? 0,
+          upMbps: (j['speed_up_mbps'] as num?)?.toDouble() ?? 0,
+          latencyMs: (j['speed_latency_ms'] as num?)?.toInt() ?? 0,
+          server: j['speed_server'] ?? '',
+          country: j['speed_country'] ?? '',
           bytes: (j['speed_bytes'] as num?)?.toInt() ?? 0,
           source: j['speed_source'] ?? '',
           error: j['speed_error'] ?? '',

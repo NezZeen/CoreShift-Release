@@ -26,6 +26,10 @@ type fakeOokla struct {
 	downMoved, upMoved int64
 	downErr, upErr     error
 	block              bool
+	// fixed, when set, is how long a phase lasts instead of its d.
+	fixed time.Duration
+	// ups counts the upload phases run.
+	ups atomic.Int32
 
 	proxy  atomic.Pointer[url.URL]
 	rate   atomic.Int64
@@ -54,6 +58,9 @@ func (f *fakeOokla) phase(ctx context.Context, d time.Duration, rate, moved int6
 		<-ctx.Done()
 		return 0, ctx.Err()
 	}
+	if f.fixed > 0 {
+		d = f.fixed
+	}
 	select {
 	case <-time.After(d):
 	case <-ctx.Done():
@@ -67,6 +74,7 @@ func (f *fakeOokla) Download(ctx context.Context, d time.Duration) (int64, error
 }
 
 func (f *fakeOokla) Upload(ctx context.Context, d time.Duration) (int64, error) {
+	f.ups.Add(1)
 	return f.phase(ctx, d, f.upRate, f.upMoved, f.upErr, false)
 }
 

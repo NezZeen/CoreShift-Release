@@ -81,11 +81,30 @@ const settingsRu = <String, String>{
   'settings.latency.ping': 'TCP-пинг',
   'settings.latency.proxy.long': 'Через сервер (точнее)',
   'settings.latency.ping.long': 'TCP-пинг (быстрее)',
-  'settings.speed.title': 'Проверка скорости',
+  'settings.speed.title': 'Объём быстрой проверки',
   'settings.speed.desc':
-      'Сколько данных скачивает один сервер при проверке скорости на странице «Серверы»: проверка идёт до 5 секунд или до этого объёма. '
+      'Сколько данных скачивает один сервер при быстрой проверке скорости на странице «Серверы»: проверка идёт до этого объёма или до заданного времени. '
       'Больше — точнее, но и трафика уходит больше',
   'settings.speed.mb': '{n} МБ',
+  'settings.speed.mode.title': 'Проверка скорости серверов',
+  'settings.speed.mode.full': 'Полный',
+  'settings.speed.mode.download': 'Приём',
+  'settings.speed.mode.upload': 'Отдача',
+  'settings.speed.mode.quick': 'Быстрый',
+  'settings.speed.mode.desc.full':
+      'Как проверка на главной: скачивание, затем отдача через ближайший к выходу сервер speedtest.net, в несколько потоков. '
+      'Показывает настоящую скорость, но расходует много трафика',
+  'settings.speed.mode.desc.download': 'Только скачивание через ближайший к выходу сервер speedtest.net, в несколько потоков',
+  'settings.speed.mode.desc.upload': 'Только отдача через ближайший к выходу сервер speedtest.net, в несколько потоков',
+  'settings.speed.mode.desc.quick':
+      'Одно скачивание небольшого файла в один поток: мало трафика, годится для сравнения серверов между собой, '
+      'но на дальних серверах показывает меньше настоящей скорости',
+  'settings.speed.seconds.title': 'Длительность замера',
+  'settings.speed.seconds.desc': 'Сколько длится скачивание и сколько отдача для каждого сервера. Дольше — точнее, но больше трафика',
+  'settings.speed.seconds.desc.quick': 'Дольше этого скачивание не идёт, даже если объём ещё не набран',
+  'settings.speed.seconds': '{n} с',
+  'settings.speed.ask.title': 'Предупреждать о расходе трафика',
+  'settings.speed.ask.desc': 'Перед проверкой скорости показывать, сколько трафика она примерно израсходует. На мобильной сети предупреждение есть всегда',
 
   // Settings page: «Дополнительно».
   'settings.more.title': 'Дополнительно',
@@ -386,11 +405,30 @@ const settingsEn = <String, String>{
   'settings.latency.ping': 'TCP ping',
   'settings.latency.proxy.long': 'Through server (exact)',
   'settings.latency.ping.long': 'TCP ping (faster)',
-  'settings.speed.title': 'Speed check',
+  'settings.speed.title': 'Quick test volume',
   'settings.speed.desc':
-      'How much data one server downloads during a speed test on the “Servers” page: the test runs up to 5 seconds or until this amount. '
+      'How much data one server downloads during a quick speed test on the “Servers” page: the test runs until this amount or the set time. '
       'More is more exact, but uses more data',
   'settings.speed.mb': '{n} MB',
+  'settings.speed.mode.title': 'Server speed test',
+  'settings.speed.mode.full': 'Full',
+  'settings.speed.mode.download': 'Down',
+  'settings.speed.mode.upload': 'Up',
+  'settings.speed.mode.quick': 'Quick',
+  'settings.speed.mode.desc.full':
+      'Like the test on the home page: download, then upload through the speedtest.net server nearest to the exit, over several connections. '
+      'Shows the real speed but uses a lot of traffic',
+  'settings.speed.mode.desc.download': 'Download only, through the speedtest.net server nearest to the exit, over several connections',
+  'settings.speed.mode.desc.upload': 'Upload only, through the speedtest.net server nearest to the exit, over several connections',
+  'settings.speed.mode.desc.quick':
+      'One small download over one connection: little traffic, fine for comparing servers with each other, '
+      'but distant servers show less than their real speed',
+  'settings.speed.seconds.title': 'Test duration',
+  'settings.speed.seconds.desc': 'How long the download and the upload last for each server. Longer is more accurate but uses more traffic',
+  'settings.speed.seconds.desc.quick': 'The download stops after this long even if the volume is not reached',
+  'settings.speed.seconds': '{n} s',
+  'settings.speed.ask.title': 'Warn about traffic',
+  'settings.speed.ask.desc': 'Before a speed test, show roughly how much traffic it will use. On a mobile network the warning is always shown',
 
   // Settings page: «Дополнительно».
   'settings.more.title': 'Advanced',
