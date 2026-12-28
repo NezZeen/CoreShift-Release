@@ -1,13 +1,13 @@
 {
-  "fetched": "2026-12-26T01:03:08Z",
+  "fetched": "2026-12-28T20:33:35Z",
   "sets": {
     "geoip-ru": {
       "sha256": "77bc1d9328af24e5e79cac3e0c6e6964695a7049c4d65e4beea858f0845595eb",
       "size": 51341
     },
     "geosite-category-ads-all": {
-      "sha256": "61cf7e43d66ae274c91903913d5c9cc49d1f3aeca13ef5d0190ad3228b42a5d0",
-      "size": 1775899
+      "sha256": "111cd6a1febb69dfef588911c748f657dc4d774a0f5f1c87b33183f08c06618b",
+      "size": 1788824
     },
     "geosite-category-media-ru-blocked": {
       "sha256": "e38f564045044c2e36cbcfb62d1ca3999f2148bde0128884f9b963868d0c7158",
